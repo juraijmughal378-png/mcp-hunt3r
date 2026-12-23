@@ -1,0 +1,39 @@
+# Example: scan MCP configs in CI and upload SARIF to code scanning.
+name: MCP security scan
+
+on:
+  pull_request:
+    paths:
+      - ".mcp.json"
+      - "**/mcp*.json"
+      - ".github/workflows/example-mcp-scan.yml"
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  mcp-hunt3r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan MCP config
+        id: scan
+        continue-on-error: true
+        uses: juraijmughal378-png/mcp-hunt3r@main
+        with:
+          config: .mcp.json
+          fail-on: high
+          sarif-file: mcp-hunt3r.sarif
+      - name: Upload SARIF
+        if: always() && hashFiles('mcp-hunt3r.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: mcp-hunt3r.sarif
+      - name: Fail on findings
+        if: steps.scan.outputs.exit-code == '2'
+        run: |
+          echo "MCP-HUNT3R found issues at or above the fail-on severity."
+          exit 1
