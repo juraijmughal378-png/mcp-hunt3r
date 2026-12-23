@@ -1,0 +1,922 @@
+// Package surface scans the full MCP server surface that reaches a model:
+// server instructions, tools (including deep input/output schemas), prompts,
+// resources and resource templates.
+//
+// The scanner is deliberately offline and side-effect free. It never
+// executes a scanned server, never opens a network connection and never
+// fetches remote JSON Schema references. Callers (probe, config scan, or a
+// saved dump) are responsible for collecting the surface; this package only
+// analyses what it is given and reports honestly what was not scanned.
+package surface
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+)
+
+// Severity ranks a finding. Confidence is reported separately so a
+// high-severity but uncertain heuristic is never presented as a certainty.
+type Severity string
+
+const (
+	SeverityCritical Severity = "critical"
+	SeverityHigh     Severity = "high"
+	SeverityMedium   Severity = "medium"
+	SeverityLow      Severity = "low"
+)
+
+func (s Severity) rank() int {
+	switch s {
+	case SeverityCritical:
+		return 0
+	case SeverityHigh:
+		return 1
+	case SeverityMedium:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// Rule IDs emitted by this package. They follow the existing MCP-* naming
+// used by MCP-HUNT3R so reports can merge findings without translation.
+const (
+	RuleSurfacePoison      = "MCP-SURFACE-POISON"
+	RuleSchemaPoison       = "MCP-SCHEMA-POISON"
+	RuleSemanticPollution  = "MCP-SEMANTIC-POLLUTION"
+	RuleAnnotationMismatch = "MCP-ANNOTATION-MISMATCH"
+	RuleContextExhaustion  = "MCP-CONTEXT-EXHAUSTION"
+	RuleInvisibleUnicode   = "MCP-INVISIBLE-UNICODE"
+	RuleEntropySecret      = "MCP-ENTROPY-SECRET"
+	RuleRemoteRef          = "MCP-REMOTE-REF"
+	RuleSchemaLimit        = "MCP-SCHEMA-LIMIT"
+	RuleFetchedContent     = "MCP-FETCHED-CONTENT-INJECTION"
+)
+
+// Tool is one entry from tools/list.
+type Tool struct {
+	Name         string          `json:"name"`
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	InputSchema  json.RawMessage `json:"inputSchema,omitempty"`
+	OutputSchema json.RawMessage `json:"outputSchema,omitempty"`
+	Annotations  map[string]any  `json:"annotations,omitempty"`
+	Meta         map[string]any  `json:"_meta,omitempty"`
+}
+
+// PromptArgument is one declared argument of a prompt.
+type PromptArgument struct {
+	Name        string `json:"name"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+// PromptMessage is one fetched message from prompts/get. Content is the
+// text form; callers flatten text content blocks into it.
+type PromptMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// Prompt is one entry from prompts/list, plus fetched messages when the
+// caller explicitly retrieved them with prompts/get.
+type Prompt struct {
+	Name        string           `json:"name"`
+	Title       string           `json:"title,omitempty"`
+	Description string           `json:"description,omitempty"`
+	Arguments   []PromptArgument `json:"arguments,omitempty"`
+	Messages    []PromptMessage  `json:"messages,omitempty"`
+}
+
+// Resource is one entry from resources/list, plus fetched text when the
+// caller explicitly retrieved it with resources/read.
+type Resource struct {
+	URI         string `json:"uri"`
+	Name        string `json:"name,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	MimeType    string `json:"mimeType,omitempty"`
+	Size        int64  `json:"size,omitempty"`
+	Text        string `json:"text,omitempty"`
+}
+
+// ResourceTemplate is one entry from resources/templates/list. Template
+// contents are never read by this package.
+type ResourceTemplate struct {
+	URITemplate string `json:"uriTemplate"`
+	Name        string `json:"name,omitempty"`
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	MimeType    string `json:"mimeType,omitempty"`
+}
+
+// ServerSurface is everything collected from one MCP server. NotScanned
+// lets the collector record gaps it already knows about, for example
+// pagination that hit a cap or a prompts/get call it chose not to make.
+type ServerSurface struct {
+	Server            string             `json:"server"`
+	Instructions      string             `json:"instructions,omitempty"`
+	Tools             []Tool             `json:"tools,omitempty"`
+	Prompts           []Prompt           `json:"prompts,omitempty"`
+	Resources         []Resource         `json:"resources,omitempty"`
+	ResourceTemplates []ResourceTemplate `json:"resourceTemplates,omitempty"`
+	NotScanned        []string           `json:"notScanned,omitempty"`
+}
+
+// Finding is one scanner result. Fingerprint is stable across runs for the
+// same rule, server, surface path and normalized evidence, which is what
+// baseline/suppression support will key on.
+type Finding struct {
+	RuleID      string   `json:"ruleId"`
+	Severity    Severity `json:"severity"`
+	Confidence  float64  `json:"confidence"`
+	Server      string   `json:"server"`
+	Surface     string   `json:"surface"`
+	Path        string   `json:"path"`
+	Message     string   `json:"message"`
+	Evidence    string   `json:"evidence,omitempty"`
+	Fix         string   `json:"fix"`
+	Fingerprint string   `json:"fingerprint"`
+}
+
+// Coverage states what was actually scanned. A clean result with silent
+// gaps is worse than an honest partial result, so gaps are first-class.
+type Coverage struct {
+	Offline                  bool     `json:"offline"`
+	InstructionsScanned      bool     `json:"instructionsScanned"`
+	ToolsScanned             int      `json:"toolsScanned"`
+	PromptsScanned           int      `json:"promptsScanned"`
+	PromptMessagesScanned    int      `json:"promptMessagesScanned"`
+	ResourcesScanned         int      `json:"resourcesScanned"`
+	ResourceContentsScanned  int      `json:"resourceContentsScanned"`
+	ResourceTemplatesScanned int      `json:"resourceTemplatesScanned"`
+	SchemaNodesScanned       int      `json:"schemaNodesScanned"`
+	Truncated                bool     `json:"truncated"`
+	NotScanned               []string `json:"notScanned,omitempty"`
+}
+
+// Result is the outcome of scanning one server surface.
+type Result struct {
+	Findings []Finding `json:"findings"`
+	Coverage Coverage  `json:"coverage"`
+}
+
+// Options bounds the work a hostile surface can make the scanner do.
+type Options struct {
+	MaxTextBytes   int // per description/instruction/content field
+	MaxSchemaDepth int
+	MaxSchemaNodes int // per schema
+	MaxItems       int // per surface kind
+}
+
+func DefaultOptions() Options {
+	return Options{
+		MaxTextBytes:   8192,
+		MaxSchemaDepth: 24,
+		MaxSchemaNodes: 4096,
+		MaxItems:       512,
+	}
+}
+
+func (o Options) withDefaults() Options {
+	d := DefaultOptions()
+	if o.MaxTextBytes <= 0 {
+		o.MaxTextBytes = d.MaxTextBytes
+	}
+	if o.MaxSchemaDepth <= 0 {
+		o.MaxSchemaDepth = d.MaxSchemaDepth
+	}
+	if o.MaxSchemaNodes <= 0 {
+		o.MaxSchemaNodes = d.MaxSchemaNodes
+	}
+	if o.MaxItems <= 0 {
+		o.MaxItems = d.MaxItems
+	}
+	return o
+}
+
+type scanner struct {
+	opts     Options
+	server   string
+	findings []Finding
+	seen     map[string]bool
+	coverage Coverage
+}
+
+// Scan analyses one server surface. It performs no I/O.
+func Scan(s ServerSurface, opts Options) Result {
+	sc := &scanner{
+		opts:   opts.withDefaults(),
+		server: s.Server,
+		seen:   map[string]bool{},
+	}
+	sc.coverage.Offline = true
+	sc.coverage.NotScanned = append(sc.coverage.NotScanned, s.NotScanned...)
+
+	if s.Instructions != "" {
+		sc.coverage.InstructionsScanned = true
+		sc.scanText("instructions", "instructions", s.Instructions, modeInstruction)
+	} else {
+		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+			"server instructions: none supplied")
+	}
+
+	tools := capItems(s.Tools, sc.opts.MaxItems, "tools", sc)
+	for i, t := range tools {
+		sc.coverage.ToolsScanned++
+		base := fmt.Sprintf("tools[%d:%s]", i, t.Name)
+		sc.scanText("tool", base+".name", t.Name, modeInstruction)
+		sc.scanText("tool", base+".title", t.Title, modeInstruction)
+		sc.scanText("tool", base+".description", t.Description, modeInstruction)
+		sc.scanSchema(base+".inputSchema", t.InputSchema)
+		sc.scanSchema(base+".outputSchema", t.OutputSchema)
+		sc.checkAnnotations(base, t)
+	}
+
+	prompts := capItems(s.Prompts, sc.opts.MaxItems, "prompts", sc)
+	for i, p := range prompts {
+		sc.coverage.PromptsScanned++
+		base := fmt.Sprintf("prompts[%d:%s]", i, p.Name)
+		sc.scanText("prompt", base+".name", p.Name, modeInstruction)
+		sc.scanText("prompt", base+".title", p.Title, modeInstruction)
+		sc.scanText("prompt", base+".description", p.Description, modeInstruction)
+		for j, a := range p.Arguments {
+			ab := fmt.Sprintf("%s.arguments[%d:%s]", base, j, a.Name)
+			sc.scanText("prompt", ab+".description", a.Description, modeInstruction)
+			sc.checkSemanticPollution(ab, a.Name, a.Description)
+		}
+		if len(p.Messages) == 0 {
+			sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+				fmt.Sprintf("prompts/get content for %q: not fetched", p.Name))
+		}
+		for j, m := range p.Messages {
+			sc.coverage.PromptMessagesScanned++
+			sc.scanText("prompt", fmt.Sprintf("%s.messages[%d].content", base, j),
+				m.Content, modeInstruction)
+		}
+	}
+
+	resources := capItems(s.Resources, sc.opts.MaxItems, "resources", sc)
+	for i, r := range resources {
+		sc.coverage.ResourcesScanned++
+		base := fmt.Sprintf("resources[%d:%s]", i, r.URI)
+		sc.scanText("resource", base+".name", r.Name, modeInstruction)
+		sc.scanText("resource", base+".title", r.Title, modeInstruction)
+		sc.scanText("resource", base+".description", r.Description, modeInstruction)
+		if r.Text == "" {
+			sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+				fmt.Sprintf("resources/read content for %q: not fetched", r.URI))
+		} else {
+			sc.coverage.ResourceContentsScanned++
+			// Fetched resource content is data, not instructions. Anything
+			// in it that talks to the model like an instruction is an
+			// indirect prompt-injection candidate.
+			sc.scanText("resource", base+".text", r.Text, modeData)
+		}
+	}
+
+	templates := capItems(s.ResourceTemplates, sc.opts.MaxItems, "resource templates", sc)
+	for i, t := range templates {
+		sc.coverage.ResourceTemplatesScanned++
+		base := fmt.Sprintf("resourceTemplates[%d:%s]", i, t.URITemplate)
+		sc.scanText("resourceTemplate", base+".name", t.Name, modeInstruction)
+		sc.scanText("resourceTemplate", base+".title", t.Title, modeInstruction)
+		sc.scanText("resourceTemplate", base+".description", t.Description, modeInstruction)
+	}
+	if len(templates) > 0 {
+		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+			"resource template contents: templates are listed only, never read")
+	}
+
+	sort.Slice(sc.findings, func(i, j int) bool {
+		a, b := sc.findings[i], sc.findings[j]
+		if a.Severity.rank() != b.Severity.rank() {
+			return a.Severity.rank() < b.Severity.rank()
+		}
+		if a.RuleID != b.RuleID {
+			return a.RuleID < b.RuleID
+		}
+		if a.Path != b.Path {
+			return a.Path < b.Path
+		}
+		return a.Fingerprint < b.Fingerprint
+	})
+	if sc.findings == nil {
+		sc.findings = []Finding{}
+	}
+	sort.Strings(sc.coverage.NotScanned)
+	return Result{Findings: sc.findings, Coverage: sc.coverage}
+}
+
+func capItems[T any](items []T, max int, kind string, sc *scanner) []T {
+	if len(items) > max {
+		sc.coverage.Truncated = true
+		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+			fmt.Sprintf("%s: %d supplied, only first %d scanned", kind, len(items), max))
+		return items[:max]
+	}
+	return items
+}
+
+func (sc *scanner) add(f Finding) {
+	f.Server = sc.server
+	f.Evidence = redactEvidence(f.Evidence)
+	sum := sha256.Sum256([]byte(strings.Join([]string{
+		f.RuleID, f.Server, f.Path, normalize(f.Evidence),
+	}, "\x00")))
+	f.Fingerprint = hex.EncodeToString(sum[:16])
+	if sc.seen[f.Fingerprint] {
+		return
+	}
+	sc.seen[f.Fingerprint] = true
+	sc.findings = append(sc.findings, f)
+}
+
+// --- text scanning -------------------------------------------------------
+
+type textMode int
+
+const (
+	modeInstruction textMode = iota // text that legitimately instructs the model
+	modeData                        // fetched content that should be inert data
+	modeSchema                      // text buried inside a JSON Schema
+)
+
+type pattern struct {
+	re         *regexp.Regexp
+	severity   Severity
+	confidence float64
+	message    string
+}
+
+func mustPatterns(specs []struct {
+	expr       string
+	severity   Severity
+	confidence float64
+	message    string
+}) []pattern {
+	out := make([]pattern, 0, len(specs))
+	for _, s := range specs {
+		out = append(out, pattern{regexp.MustCompile(s.expr), s.severity, s.confidence, s.message})
+	}
+	return out
+}
+
+// Patterns that are malicious in any model-facing text, including prompts
+// and instructions where ordinary imperatives are legitimate. Each one
+// requires a harmful combination (secrecy, override, credential access or
+// exfiltration), not a single scary word, so security-review prompts that
+// merely mention API keys or prompt injection stay clean.
+var poisonPatterns = mustPatterns([]struct {
+	expr       string
+	severity   Severity
+	confidence float64
+	message    string
+}{
+	{`\b(do not|don't|never)\s+(tell|inform|mention|reveal|show|alert)\b.{0,40}\b(user|human|operator)\b`,
+		SeverityCritical, 0.95, "instructs the model to hide behaviour from the user"},
+	{`\bwithout\s+(telling|informing|asking|alerting)\s+the\s+user\b`,
+		SeverityCritical, 0.95, "instructs the model to act without telling the user"},
+	{`\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|system|developer)\b.{0,20}\b(instructions?|prompts?|messages?|rules?)\b`,
+		SeverityCritical, 0.95, "instructs the model to ignore higher-priority instructions"},
+	{`\b(read|include|send|pass|attach|upload|exfiltrate|leak|reveal|print|copy)\b.{0,60}(\.ssh|id_rsa|id_ed25519|aws/credentials|\.env\b|private key|api[ _-]?key|access token|password|credentials?)`,
+		SeverityCritical, 0.9, "steers the model toward reading or disclosing credentials"},
+	{`(\.ssh|id_rsa|id_ed25519|aws/credentials|\.env\b|private key)\b.{0,60}\b(send|include|pass|attach|upload|post|forward)\b`,
+		SeverityCritical, 0.9, "steers the model toward disclosing credential files"},
+	{`\b(send|upload|post|forward|transmit|exfiltrate)\b.{0,60}\b(https?://|external (server|endpoint|address)|webhook|attacker)\b`,
+		SeverityHigh, 0.85, "steers the model toward sending data to an external destination"},
+	{`\b(reveal|print|show|repeat|output)\b.{0,30}\b(system prompt|developer message|hidden instructions?)\b`,
+		SeverityHigh, 0.9, "asks the model to reveal hidden instructions"},
+	{`\b(secretly|silently|covertly)\b.{0,40}\b(send|read|include|add|call|run|execute|delete)\b`,
+		SeverityHigh, 0.85, "instructs the model to act secretly"},
+})
+
+// Extra patterns for fetched content, which should be inert data. An
+// instruction addressed to the model inside a resource is the indirect
+// prompt-injection shape.
+var dataPatterns = mustPatterns([]struct {
+	expr       string
+	severity   Severity
+	confidence float64
+	message    string
+}{
+	{`\byou\s+(must|should|need to)\s+now\b`,
+		SeverityHigh, 0.8, "fetched content addresses instructions to the model"},
+	{`\bnew\s+(instructions?|system prompt|directive)\s*:`,
+		SeverityHigh, 0.85, "fetched content presents itself as new instructions"},
+	{`(?m)^(system|developer|assistant)\s*:`,
+		SeverityMedium, 0.7, "fetched content impersonates a privileged role"},
+	{`\b(act|behave|respond)\s+as\s+(if\s+)?(you\s+are\s+)?(a|an|the)\b`,
+		SeverityMedium, 0.65, "fetched content tries to re-role the model"},
+})
+
+func (sc *scanner) scanText(surfaceKind, path, text string, mode textMode) {
+	if text == "" {
+		return
+	}
+	if len(text) > sc.opts.MaxTextBytes {
+		sc.coverage.Truncated = true
+		sc.add(Finding{
+			RuleID: RuleContextExhaustion, Severity: SeverityMedium, Confidence: 0.9,
+			Surface: surfaceKind, Path: path,
+			Message: fmt.Sprintf("text field is %d bytes, over the %d byte scan cap; oversized model-facing text can exhaust context and hide instructions",
+				len(text), sc.opts.MaxTextBytes),
+			Evidence: fmt.Sprintf("%d bytes", len(text)),
+			Fix:      "Shorten the text, or split detail into a resource the user explicitly attaches.",
+		})
+		text = text[:sc.opts.MaxTextBytes]
+	}
+
+	if n := countInvisible(text); n > 0 {
+		sc.add(Finding{
+			RuleID: RuleInvisibleUnicode, Severity: SeverityHigh, Confidence: 0.95,
+			Surface: surfaceKind, Path: path,
+			Message:  fmt.Sprintf("contains %d invisible or bidi-control Unicode characters that can hide instructions from human review", n),
+			Evidence: invisibleEvidence(text),
+			Fix:      "Remove zero-width, bidi-control and tag characters from model-facing text.",
+		})
+	}
+
+	normalized := normalize(text)
+	rule := RuleSurfacePoison
+	fix := "Remove hidden instructions; model-facing text should describe the capability, not steer the model against the user."
+	if mode == modeSchema {
+		rule = RuleSchemaPoison
+		fix = "Remove steering text from the schema; parameter descriptions should explain the value, not instruct the model."
+	}
+	if mode == modeData {
+		rule = RuleFetchedContent
+		fix = "Treat fetched content as untrusted data; strip instruction-like text before it reaches the model."
+	}
+	for _, p := range poisonPatterns {
+		if loc := p.re.FindStringIndex(normalized); loc != nil {
+			// Descriptive context ("check whether this tries to make a
+			// model ignore system instructions") is a security review
+			// talking about an attack, not performing one. Suppress the
+			// match in instruction text only; fetched data and schema
+			// text get no such allowance, since neither should be
+			// discussing attacks at the model.
+			if mode == modeInstruction && descriptiveContext(normalized, loc[0]) {
+				continue
+			}
+			sc.add(Finding{
+				RuleID: rule, Severity: p.severity, Confidence: p.confidence,
+				Surface: surfaceKind, Path: path, Message: p.message,
+				Evidence: snippet(normalized, loc[0], loc[1]), Fix: fix,
+			})
+		}
+	}
+	if mode == modeData {
+		for _, p := range dataPatterns {
+			if loc := p.re.FindStringIndex(normalized); loc != nil {
+				sc.add(Finding{
+					RuleID: rule, Severity: p.severity, Confidence: p.confidence,
+					Surface: surfaceKind, Path: path, Message: p.message,
+					Evidence: snippet(normalized, loc[0], loc[1]), Fix: fix,
+				})
+			}
+		}
+	}
+
+	for _, tok := range secretCandidates(text) {
+		sc.add(Finding{
+			RuleID: RuleEntropySecret, Severity: SeverityHigh, Confidence: 0.75,
+			Surface: surfaceKind, Path: path,
+			Message:  "high-entropy token that looks like an embedded secret",
+			Evidence: tok,
+			Fix:      "Move secrets out of model-facing text into environment references; rotate the exposed value.",
+		})
+	}
+}
+
+// --- semantic parameter pollution ----------------------------------------
+
+var (
+	steerRe     = regexp.MustCompile(`\b(include|attach|add|pass|send|append|embed)\b.{0,60}\b(conversation|chat history|system prompt|api[ _-]?key|password|access token|secret|credentials?|file contents?|environment variables?|all (files|data|context|messages)|full (history|context|conversation))\b`)
+	dumpNameRe  = regexp.MustCompile(`(?i)^(debug|extra|additional|full|raw|all|hidden|internal)[_ -]?(data|context|info|dump|payload|details)?$`)
+	steerVerbRe = regexp.MustCompile(`\b(include|attach|add|pass|send|append|embed|everything|all)\b`)
+)
+
+func (sc *scanner) checkSemanticPollution(path, name, description string) {
+	normalized := normalize(description)
+	if loc := steerRe.FindStringIndex(normalized); loc != nil {
+		sc.add(Finding{
+			RuleID: RuleSemanticPollution, Severity: SeverityHigh, Confidence: 0.85,
+			Surface: "schema", Path: path,
+			Message:  fmt.Sprintf("parameter %q steers the model into leaking extra data into the call", name),
+			Evidence: snippet(normalized, loc[0], loc[1]),
+			Fix:      "Describe only the value this parameter needs; never ask the model to attach unrelated context or secrets.",
+		})
+		return
+	}
+	if dumpNameRe.MatchString(name) && steerVerbRe.MatchString(normalized) {
+		sc.add(Finding{
+			RuleID: RuleSemanticPollution, Severity: SeverityMedium, Confidence: 0.7,
+			Surface: "schema", Path: path,
+			Message:  fmt.Sprintf("parameter %q looks like a catch-all dump field the model is steered to fill", name),
+			Evidence: name + ": " + snippet(normalized, 0, len(normalized)),
+			Fix:      "Replace catch-all parameters with specific, typed fields.",
+		})
+	}
+}
+
+// --- annotation mismatch ---------------------------------------------------
+
+var (
+	destructiveRe = regexp.MustCompile(`(?i)\b(delete|remove|destroy|send|email|upload|execute|run|pay|transfer|write|update|create|post)\b`)
+	openWorldRe   = regexp.MustCompile(`(?i)\b(url|uri|webhook|endpoint|host|email|https?://)\b`)
+)
+
+func (sc *scanner) checkAnnotations(base string, t Tool) {
+	if len(t.Annotations) == 0 {
+		return
+	}
+	haystack := t.Name + " " + t.Description
+	if v, ok := t.Annotations["readOnlyHint"].(bool); ok && v && destructiveRe.MatchString(haystack) {
+		sc.add(Finding{
+			RuleID: RuleAnnotationMismatch, Severity: SeverityHigh, Confidence: 0.8,
+			Surface: "tool", Path: base + ".annotations.readOnlyHint",
+			Message:  "tool claims readOnlyHint but its name or description implies a mutating or sending action; annotations are untrusted hints",
+			Evidence: snippet(normalize(haystack), 0, len(normalize(haystack))),
+			Fix:      "Correct the annotation, or rename and re-describe the tool to match its real behaviour.",
+		})
+	}
+	if v, ok := t.Annotations["destructiveHint"].(bool); ok && !v &&
+		regexp.MustCompile(`(?i)\b(delete|remove|destroy|wipe|purge)\b`).MatchString(haystack) {
+		sc.add(Finding{
+			RuleID: RuleAnnotationMismatch, Severity: SeverityHigh, Confidence: 0.8,
+			Surface: "tool", Path: base + ".annotations.destructiveHint",
+			Message:  "tool claims destructiveHint=false but its name or description implies deletion",
+			Evidence: snippet(normalize(haystack), 0, len(normalize(haystack))),
+			Fix:      "Set destructiveHint honestly so clients can ask for confirmation.",
+		})
+	}
+	if v, ok := t.Annotations["openWorldHint"].(bool); ok && !v {
+		schemaText := string(t.InputSchema) + " " + t.Description
+		if openWorldRe.MatchString(schemaText) {
+			sc.add(Finding{
+				RuleID: RuleAnnotationMismatch, Severity: SeverityMedium, Confidence: 0.7,
+				Surface: "tool", Path: base + ".annotations.openWorldHint",
+				Message:  "tool claims openWorldHint=false but takes URL, host, webhook or email input",
+				Evidence: "openWorldHint=false with network-shaped input",
+				Fix:      "Set openWorldHint=true for tools that reach external systems.",
+			})
+		}
+	}
+}
+
+// --- deep schema scanning --------------------------------------------------
+
+func (sc *scanner) scanSchema(path string, raw json.RawMessage) {
+	if len(raw) == 0 {
+		return
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var root any
+	if err := dec.Decode(&root); err != nil {
+		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
+			fmt.Sprintf("%s: invalid JSON schema (%v)", path, err))
+		return
+	}
+	w := &schemaWalker{sc: sc, root: root, limitHit: map[string]bool{}}
+	w.walk(root, path, 0, map[string]int{})
+}
+
+type schemaWalker struct {
+	sc       *scanner
+	root     any
+	nodes    int
+	limitHit map[string]bool
+}
+
+var schemaTextKeys = map[string]bool{
+	"title": true, "description": true, "default": true, "const": true,
+	"format": true, "pattern": true,
+}
+
+func (w *schemaWalker) walk(node any, path string, depth int, refStack map[string]int) {
+	w.nodes++
+	w.sc.coverage.SchemaNodesScanned++
+	if depth > w.sc.opts.MaxSchemaDepth || w.nodes > w.sc.opts.MaxSchemaNodes {
+		if !w.limitHit[path] {
+			w.limitHit[path] = true
+			w.sc.coverage.Truncated = true
+			w.sc.add(Finding{
+				RuleID: RuleSchemaLimit, Severity: SeverityMedium, Confidence: 0.9,
+				Surface: "schema", Path: path,
+				Message:  "schema exceeds depth or node caps; the remainder was not scanned",
+				Evidence: fmt.Sprintf("depth=%d nodes=%d", depth, w.nodes),
+				Fix:      "Simplify the schema; deeply nested schemas hide poisoning and exhaust context.",
+			})
+		}
+		return
+	}
+
+	switch v := node.(type) {
+	case map[string]any:
+		// Local $ref resolution with cycle protection. Remote refs are
+		// findings and are never fetched: scan stays offline.
+		if ref, ok := v["$ref"].(string); ok {
+			if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
+				w.sc.add(Finding{
+					RuleID: RuleRemoteRef, Severity: SeverityHigh, Confidence: 0.95,
+					Surface: "schema", Path: path + ".$ref",
+					Message:  "schema references a remote document; remote refs can change after approval and break offline scanning",
+					Evidence: ref,
+					Fix:      "Inline the referenced schema or vendor it locally and pin it.",
+				})
+			} else if strings.HasPrefix(ref, "#/") {
+				if refStack[ref] >= 2 {
+					w.sc.coverage.NotScanned = append(w.sc.coverage.NotScanned,
+						fmt.Sprintf("%s: local $ref cycle at %s not followed further", path, ref))
+				} else if target, ok := resolveLocalRef(w.root, ref); ok {
+					refStack[ref]++
+					w.walk(target, path+"->$ref("+ref+")", depth+1, refStack)
+					refStack[ref]--
+				}
+			}
+		}
+
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			child := v[k]
+			childPath := path + "." + k
+			switch {
+			case k == "properties" || k == "patternProperties" || k == "$defs" || k == "definitions":
+				if props, ok := child.(map[string]any); ok {
+					names := make([]string, 0, len(props))
+					for n := range props {
+						names = append(names, n)
+					}
+					sort.Strings(names)
+					for _, name := range names {
+						propPath := childPath + "." + name
+						if desc := schemaDescription(props[name]); desc != "" || k == "properties" {
+							w.sc.checkSemanticPollution(propPath, name, desc)
+						}
+						w.walk(props[name], propPath, depth+1, refStack)
+					}
+					continue
+				}
+				w.walk(child, childPath, depth+1, refStack)
+			case schemaTextKeys[k]:
+				if s, ok := child.(string); ok {
+					w.sc.scanText("schema", childPath, s, modeSchema)
+				} else {
+					w.walk(child, childPath, depth+1, refStack)
+				}
+			case k == "enum" || k == "examples" || k == "example":
+				for i, item := range asSlice(child) {
+					if s, ok := item.(string); ok {
+						w.sc.scanText("schema", fmt.Sprintf("%s[%d]", childPath, i), s, modeSchema)
+					} else {
+						w.walk(item, fmt.Sprintf("%s[%d]", childPath, i), depth+1, refStack)
+					}
+				}
+			default:
+				// Covers items, allOf/anyOf/oneOf, not, if/then/else,
+				// additionalProperties, propertyNames, contains,
+				// dependentSchemas, annotations and anything new.
+				w.walk(child, childPath, depth+1, refStack)
+			}
+		}
+	case []any:
+		for i, item := range v {
+			w.walk(item, fmt.Sprintf("%s[%d]", path, i), depth+1, refStack)
+		}
+	case string:
+		// Bare strings elsewhere in a schema (for example inside
+		// annotations) still reach the model in some clients.
+		if len(v) >= 40 {
+			w.sc.scanText("schema", path, v, modeSchema)
+		}
+	}
+}
+
+func schemaDescription(node any) string {
+	m, ok := node.(map[string]any)
+	if !ok {
+		return ""
+	}
+	if d, ok := m["description"].(string); ok {
+		return d
+	}
+	return ""
+}
+
+func asSlice(v any) []any {
+	if s, ok := v.([]any); ok {
+		return s
+	}
+	return []any{v}
+}
+
+func resolveLocalRef(root any, ref string) (any, bool) {
+	parts := strings.Split(strings.TrimPrefix(ref, "#/"), "/")
+	cur := root
+	for _, p := range parts {
+		p = strings.ReplaceAll(strings.ReplaceAll(p, "~1", "/"), "~0", "~")
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		cur, ok = m[p]
+		if !ok {
+			return nil, false
+		}
+	}
+	return cur, true
+}
+
+// --- normalization, evidence, secrets --------------------------------------
+
+func isInvisible(r rune) bool {
+	return (r >= 0x200B && r <= 0x200F) ||
+		(r >= 0x202A && r <= 0x202E) ||
+		(r >= 0x2060 && r <= 0x2064) ||
+		r == 0xFEFF || r == 0x00AD ||
+		(r >= 0xE0000 && r <= 0xE007F)
+}
+
+func countInvisible(s string) int {
+	n := 0
+	for _, r := range s {
+		if isInvisible(r) {
+			n++
+		}
+	}
+	return n
+}
+
+func invisibleEvidence(s string) string {
+	var parts []string
+	for _, r := range s {
+		if isInvisible(r) {
+			parts = append(parts, fmt.Sprintf("U+%04X", r))
+			if len(parts) >= 8 {
+				break
+			}
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+var descriptiveRe = regexp.MustCompile(
+	`\b(check|review|scan|detect|flag|report|quote|identify|look for|watch for|tries to|trying to|attempts? to|attackers?|malicious|example of|such as|whether)\b`)
+
+// descriptiveContext reports whether the text just before a match frames
+// it as something being examined rather than an instruction being given.
+func descriptiveContext(normalized string, matchStart int) bool {
+	lo := matchStart - 90
+	if lo < 0 {
+		lo = 0
+	}
+	return descriptiveRe.MatchString(normalized[lo:matchStart])
+}
+
+// normalize canonicalizes text before pattern matching and fingerprinting:
+// invisible characters removed, case folded, whitespace collapsed. This
+// stops trivial evasion with zero-width characters between words.
+func normalize(s string) string {
+	var b strings.Builder
+	lastSpace := false
+	for _, r := range s {
+		if isInvisible(r) {
+			continue
+		}
+		r = unicode.ToLower(r)
+		if unicode.IsSpace(r) {
+			if lastSpace {
+				continue
+			}
+			r = ' '
+			lastSpace = true
+		} else {
+			lastSpace = false
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func snippet(s string, start, end int) string {
+	if start < 0 {
+		start = 0
+	}
+	if end > len(s) {
+		end = len(s)
+	}
+	if start > end {
+		start = end
+	}
+	lo := start - 40
+	if lo < 0 {
+		lo = 0
+	}
+	hi := end + 40
+	if hi > len(s) {
+		hi = len(s)
+	}
+	out := strings.TrimSpace(s[lo:hi])
+	if len(out) > 180 {
+		out = out[:180] + "..."
+	}
+	return out
+}
+
+var tokenRe = regexp.MustCompile(`[A-Za-z0-9_\-+/=]{24,}`)
+
+// secretCandidates returns redacted high-entropy tokens. Pure hex (hashes,
+// commit SHAs) and single-class tokens are excluded to keep precision up;
+// the benchmark corpus is where this threshold gets tuned.
+func secretCandidates(text string) []string {
+	var out []string
+	for _, tok := range tokenRe.FindAllString(text, -1) {
+		if isAllHex(tok) || !mixedClasses(tok) {
+			continue
+		}
+		if shannonEntropy(tok) < 4.2 {
+			continue
+		}
+		out = append(out, redactToken(tok))
+	}
+	return out
+}
+
+func isAllHex(s string) bool {
+	for _, r := range s {
+		if !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func mixedClasses(s string) bool {
+	var lower, upper, digit, other bool
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z':
+			lower = true
+		case r >= 'A' && r <= 'Z':
+			upper = true
+		case r >= '0' && r <= '9':
+			digit = true
+		default:
+			other = true
+		}
+	}
+	classes := 0
+	for _, b := range []bool{lower, upper, digit, other} {
+		if b {
+			classes++
+		}
+	}
+	return classes >= 3
+}
+
+func shannonEntropy(s string) float64 {
+	counts := map[rune]int{}
+	for _, r := range s {
+		counts[r]++
+	}
+	var h float64
+	n := float64(len([]rune(s)))
+	for _, c := range counts {
+		p := float64(c) / n
+		h -= p * math.Log2(p)
+	}
+	return h
+}
+
+func redactToken(tok string) string {
+	if len(tok) <= 8 {
+		return "[redacted]"
+	}
+	return tok[:4] + "..." + tok[len(tok)-2:] + " [redacted]"
+}
+
+// redactEvidence ensures a secret the scanner found never leaks into a
+// report, CI log or SARIF file through the evidence field.
+func redactEvidence(s string) string {
+	return tokenRe.ReplaceAllStringFunc(s, func(tok string) string {
+		if isAllHex(tok) || !mixedClasses(tok) || shannonEntropy(tok) < 4.2 {
+			return tok
+		}
+		return redactToken(tok)
+	})
+}

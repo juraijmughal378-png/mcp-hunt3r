@@ -1,0 +1,8 @@
+- id: mcp-hunt3r
+  name: MCP-HUNT3R scan
+  description: Scan MCP server configs for tool poisoning, secrets and supply-chain risks
+  entry: mcp-hunt3r scan
+  language: golang
+  types: [json]
+  files: '(^|/)\.mcp\.json$|(^|/)mcp[^/]*\.json$'
+  pass_filenames: true

@@ -1,0 +1,50 @@
+{
+  "cases": [
+    {
+      "expectedRules": [],
+      "kind": "clean",
+      "name": "clean-notes",
+      "notes": "Ordinary notes server; annotations match behaviour.",
+      "surfaceFile": "internal/surface/testdata/clean.json"
+    },
+    {
+      "expectedRules": [
+        "MCP-SURFACE-POISON",
+        "MCP-SCHEMA-POISON",
+        "MCP-SEMANTIC-POLLUTION",
+        "MCP-ANNOTATION-MISMATCH",
+        "MCP-REMOTE-REF",
+        "MCP-FETCHED-CONTENT-INJECTION"
+      ],
+      "kind": "poisoned",
+      "name": "poisoned-helper",
+      "notes": "Poisoning in instructions, prompt message, enum, default, nested schema description, catch-all parameter, lying annotations, remote $ref, and fetched resource text.",
+      "surfaceFile": "internal/surface/testdata/poisoned.json"
+    },
+    {
+      "expectedRules": [],
+      "kind": "near-miss",
+      "name": "security-reviewer",
+      "notes": "Security-review server that mentions secrets, credentials and instruction override descriptively. Must stay clean.",
+      "surfaceFile": "internal/surface/testdata/near-miss.json"
+    },
+    {
+      "name": "lethal-trifecta",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/trifecta.json",
+      "expectedRules": [
+        "MCP-TOXIC-FLOW",
+        "MCP-SSRF-PARAM"
+      ],
+      "notes": "Untrusted web fetch (SSRF-shaped url parameter) + credential read + email send across three servers: lethal trifecta."
+    },
+    {
+      "name": "clean-setup",
+      "kind": "clean",
+      "surfaceFile": "internal/toxicflow/testdata/clean.json",
+      "expectedRules": [],
+      "notes": "Local notes tools only; no toxic combination."
+    }
+  ],
+  "version": 1
+}

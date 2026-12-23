@@ -20,7 +20,7 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
 )
 
-const version = "0.2.0"
+const version = "1.0.0"
 
 func main() { os.Exit(run(os.Args[1:])) }
 
@@ -31,13 +31,25 @@ func run(args []string) int {
 	}
 	switch args[0] {
 	case "scan":
-		return cmdScan(args[1:])
+		return cmdScanV2(args[1:])
+	case "fix":
+		return cmdFix(args[1:])
+	case "guard":
+		return cmdGuard(args[1:])
+	case "toxicflow":
+		return cmdToxicFlow(args[1:])
+	case "supplychain":
+		return cmdSupplyChain(args[1:])
+	case "sourcescan":
+		return cmdSourceScan(args[1:])
+	case "benchmark":
+		return cmdBenchmark(args[1:])
 	case "pin":
 		return cmdPin(args[1:])
 	case "verify":
 		return cmdVerify(args[1:])
 	case "probe":
-		return cmdProbe(args[1:])
+		return cmdProbeV2(args[1:])
 	case "discover":
 		return cmdDiscover()
 	case "version", "--version", "-v":

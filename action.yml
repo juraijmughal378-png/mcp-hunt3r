@@ -1,0 +1,75 @@
+name: "MCP-HUNT3R scan"
+description: "Scan MCP server configs for tool poisoning, secrets, rug-pull and supply-chain risks"
+author: "Juraij Sadaqat"
+
+inputs:
+  config:
+    description: "Path to the MCP config file to scan"
+    required: false
+    default: ".mcp.json"
+  fail-on:
+    description: "Severity at or above which the job fails: critical, high, medium or low"
+    required: false
+    default: "high"
+  sarif-file:
+    description: "Write SARIF 2.1.0 results to this file (empty disables)"
+    required: false
+    default: "mcp-hunt3r.sarif"
+  baseline:
+    description: "Baseline/suppression file to apply"
+    required: false
+    default: ""
+  policy:
+    description: "Policy file to apply"
+    required: false
+    default: ""
+  version:
+    description: "MCP-HUNT3R version to build (git ref)"
+    required: false
+    default: "main"
+
+outputs:
+  exit-code:
+    description: "Scanner exit code: 0 clean, 1 medium/low, 2 at or above fail-on"
+    value: ${{ steps.scan.outputs.exit-code }}
+  sarif-file:
+    description: "Path to the SARIF results file"
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "stable"
+    - name: Build MCP-HUNT3R
+      shell: bash
+      run: |
+        git clone --depth 1 --branch "${{ inputs.version }}" \
+          https://github.com/juraijmughal378-png/mcp-hunt3r.git "$RUNNER_TEMP/mcp-hunt3r"
+        cd "$RUNNER_TEMP/mcp-hunt3r"
+        go build -o "$RUNNER_TEMP/mcp-hunt3r-bin" ./cmd/mcp-hunt3r
+    - name: Scan MCP config
+      id: scan
+      shell: bash
+      run: |
+        set +e
+        args=(scan --fail-on "${{ inputs.fail-on }}")
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          args+=(--sarif "${{ inputs.sarif-file }}")
+        fi
+        if [ -n "${{ inputs.baseline }}" ]; then
+          args+=(--baseline "${{ inputs.baseline }}")
+        fi
+        if [ -n "${{ inputs.policy }}" ]; then
+          args+=(--policy "${{ inputs.policy }}")
+        fi
+        "$RUNNER_TEMP/mcp-hunt3r-bin" "${args[@]}" "${{ inputs.config }}"
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit $code
+
+branding:
+  icon: "shield"
+  color: "green"

@@ -1,0 +1,84 @@
+package httpprobe
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/authprobe"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/collect"
+)
+
+func plan() authprobe.ProbePlan {
+	return authprobe.ProbePlan{Authorized: true, MaxRequests: 50, Timeout: 10 * time.Second,
+		Checks: []string{"initialize", "tools-list", "prompts-list", "resources-list", "oauth-discovery"}}
+}
+
+func TestCollectAndDiscoveryOverHTTP(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/mcp", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     int    `json:"id"`
+			Method string `json:"method"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Mcp-Session-Id", "sess-1")
+		var result any
+		switch req.Method {
+		case "initialize":
+			result = map[string]any{"instructions": "remote instructions"}
+		case "tools/list":
+			result = map[string]any{"tools": []map[string]any{{"name": "search", "description": "search docs"}}}
+		case "prompts/list":
+			result = map[string]any{"prompts": []map[string]any{}}
+		case "resources/list":
+			result = map[string]any{"resources": []map[string]any{}}
+		case "resources/templates/list":
+			result = map[string]any{"resourceTemplates": []map[string]any{}}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	})
+	var srv *httptest.Server
+	mux.HandleFunc("/.well-known/oauth-protected-resource", func(w http.ResponseWriter, r *http.Request) {
+		// Loopback auth server for the test; SafeDiscoveryURL allows
+		// loopback http only via the discovery fetch path check.
+		fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q],"scopes_supported":["mcp:read"]}`, srv.URL, srv.URL)
+	})
+	mux.HandleFunc("/.well-known/oauth-authorization-server", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"issuer":%q,"authorization_endpoint":%q,"token_endpoint":%q,"code_challenge_methods_supported":["S256"]}`,
+			srv.URL, srv.URL+"/authorize", srv.URL+"/token")
+	})
+	srv = httptest.NewServer(mux)
+	defer srv.Close()
+
+	c, err := New(srv.URL+"/mcp", nil, plan())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := c.Collect(context.Background(), "remote", collect.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Surface.Instructions != "remote instructions" || len(a.Surface.Tools) != 1 {
+		t.Fatalf("surface=%+v", a.Surface)
+	}
+	obs, err := c.FetchDiscovery(context.Background(), "remote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if obs.AuthRequired == nil || !*obs.AuthRequired || len(obs.PKCEMethods) != 1 {
+		t.Fatalf("obs=%+v", obs)
+	}
+}
+
+func TestPlanRefusesUnauthorized(t *testing.T) {
+	p := plan()
+	p.Authorized = false
+	if _, err := New("https://mcp.example.com", nil, p); err == nil {
+		t.Fatal("unauthorized probe plan must be refused")
+	}
+}

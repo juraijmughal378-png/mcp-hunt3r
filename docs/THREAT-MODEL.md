@@ -1,0 +1,48 @@
+# MCP-HUNT3R threat model
+
+## What we defend
+
+AI agents read everything an MCP server shows them — tool descriptions,
+schemas, prompts, resources, server instructions and tool results —
+while users usually see only names. MCP-HUNT3R finds the ways that
+surface can be abused, mapped to the OWASP MCP Top 10:
+
+| Threat | Where it is caught |
+| --- | --- |
+| Tool poisoning (MCP03) | surface scan: instructions, descriptions, deep schema text, semantic parameter pollution |
+| Prompt injection via contextual payloads (MCP06) | fetched resource/prompt content scan, guard result inspection |
+| Rug pulls | pin/verify, guard tools/list drift detection |
+| Toxic combinations | toxic-flow analysis incl. multi-turn chaining, cross-server confused deputy |
+| Token mismanagement (MCP01) | config secret rules, entropy scanning, guard argument inspection, evidence redaction everywhere |
+| Privilege escalation via scope creep (MCP02) | auth probe scope checks, annotation mismatch |
+| Supply chain (MCP04) | typosquat, pinning, integrity/provenance, registry mismatch, SBOM/AIBOM |
+| Command injection (MCP05) | source scanning, shell-launcher and dangerous-command config rules |
+| Insufficient auth (MCP07) | auth/transport checks: no-auth, audience, token passthrough, PKCE, confused deputy, session handling |
+| Lack of audit (MCP08) | guard hash-chained audit log, coverage reporting |
+| Shadow servers (MCP09) | discover, allowlist policy |
+| Context over-sharing (MCP10) | context-exhaustion caps, semantic pollution, result size caps |
+
+## Trust boundaries
+
+- **Scan is offline and executes nothing.** Configs, dumps and source
+  are untrusted input; parsers are capped (size, depth, nodes, items)
+  and fuzzed. Evidence is redacted so reports never leak secrets.
+- **Probe is explicit-only and authorized-target only**, enforced by
+  plan validation: allowlisted checks, request and timeout caps.
+  Registry metadata fetched during probing is a claim to verify, not
+  proof.
+- **Guard sits between model and server**, so its failure mode is an
+  explicit policy choice (fail-open vs fail-closed), its audit log
+  holds verdicts and rule IDs only, and its pins make mid-session
+  definition changes visible.
+- **Fixes are diff-first.** Nothing is rewritten silently; secrets are
+  masked in diffs; unfixable items are reported as manual.
+
+## Known limits
+
+- Pattern analysis, not proof: confidence values are honest, and the
+  benchmark corpus measures precision/recall per rule.
+- Classification of tool capabilities is heuristic; evidence terms are
+  recorded so a human can disagree.
+- Signing the tool bill of materials awaits a key-management decision;
+  release checksums are cosign-signed keylessly in the meantime.

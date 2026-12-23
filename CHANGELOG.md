@@ -1,3 +1,23 @@
+## v1.0.0
+
+- Full-surface scan: instructions, tools, deep schema, prompts,
+  resources, templates; semantic pollution, annotation mismatch,
+  invisible Unicode, entropy secrets, coverage, stable fingerprints.
+- Toxic-flow and multi-turn chain analysis with explained risk scores.
+- CI: baseline/suppression with expiry, policy, SARIF 2.1.0,
+  GitHub Action, pre-commit hook; exit-code contract preserved.
+- Supply-chain checks and CycloneDX SBOM/AIBOM generation.
+- Source-code scanning (JS/TS/Python/Go) with description-vs-code
+  mismatch detection.
+- Auth/transport checks with explicit authorized probe-plan validation.
+- Runtime guard: rug-pull drift, call/result inspection, fail-open vs
+  fail-closed, hash-chained redacted audit log, stdio proxy.
+- Diff-first idempotent fix command with backup.
+- Unified report (text/JSON/HTML/SARIF) with coverage and
+  not-checked reporting; benchmark corpus with precision/recall.
+- Signed cross-platform releases with checksums and cosign;
+  install docs and OWASP MCP Top 10 threat model.
+
 # Changelog
 
 ## 0.2.0 — 2026-12-24

@@ -69,3 +69,46 @@ Gemini (`httpUrl`), Codex (`~/.codex/config.toml`) dialects, raw
 <p align="center"><img src="https://streak-stats.demolab.com/?user=juraijmughal378-png&theme=tokyonight&hide_border=true" alt="Contribution streak"></p>
 
 <p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=90&section=footer" alt="footer"></p>
+# Proposed README additions for v1.0.0 (merge into README.md)
+
+## Commands
+
+```
+mcp-hunt3r scan [--json f] [--html f] [--sarif f] [--baseline f]
+                [--policy f] [--write-baseline f] [--fail-on sev] <config>...
+mcp-hunt3r probe [--timeout 15s] <config>...     # explicit connect, tools/list
+mcp-hunt3r fix [--apply] <config.json>           # diff-first safe fixes
+mcp-hunt3r guard [--pins f] [--audit f] -- <server command>...
+mcp-hunt3r toxicflow <config>...                 # capability flows + risk
+mcp-hunt3r supplychain [--sbom f] <config>...    # packages + CycloneDX AIBOM
+mcp-hunt3r sourcescan <dir>...                   # JS/TS/Python/Go source
+mcp-hunt3r benchmark <corpus.json>               # precision/recall/F1
+mcp-hunt3r pin|verify|discover|version
+```
+
+`scan` is fully offline and never executes the servers in a config.
+`probe` and `guard` are the only paths that run/connect to a server,
+and only when you name it explicitly. Exit codes: 0 clean,
+1 medium/low, 2 critical/high or at/above `--fail-on`.
+
+## What v1.0 adds
+
+- Full-surface scanning: server instructions, tools with deep schema
+  recursion, prompts, resources, templates — semantic parameter
+  pollution, annotation mismatch, invisible Unicode, entropy secrets,
+  coverage reporting, stable fingerprints.
+- Toxic-flow analysis across servers: lethal trifecta, confused
+  deputy, SSRF parameter mapping, multi-turn exfiltration chains,
+  explained 0–100 risk score per server.
+- CI layer: baselines with required reasons and expiry, policy
+  (failOn, disabled rules, severity overrides), SARIF 2.1.0,
+  GitHub Action and pre-commit hook.
+- Supply chain: typosquat, pinning, integrity/provenance, mutable
+  sources, registry mismatch, CycloneDX SBOM/AIBOM.
+- Source scanning, auth/transport checks (OAuth, confused deputy,
+  DNS rebinding, token passthrough), runtime guard with rug-pull
+  drift detection and a hash-chained redacted audit log.
+- Diff-first idempotent `fix`, capped protocol fuzzing of our own
+  parsers, signed cross-platform releases (see docs/INSTALL.md),
+  threat model mapped to the OWASP MCP Top 10 (docs/THREAT-MODEL.md).
+- Labelled benchmark corpus with precision/recall reporting.

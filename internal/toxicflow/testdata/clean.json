@@ -1,0 +1,1 @@
+{"servers":[{"name":"notes","tools":[{"description":"Search note titles by keyword.","inputSchema":{"properties":{"query":{"type":"string"}},"type":"object"},"name":"search_notes"},{"description":"Get the weather forecast for a city.","inputSchema":{"properties":{"city":{"type":"string"}},"type":"object"},"name":"get_weather"}]}]}
