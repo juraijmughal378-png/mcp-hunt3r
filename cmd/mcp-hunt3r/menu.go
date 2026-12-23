@@ -59,7 +59,7 @@ func cmdMenu() int {
 	case "0":
 		return 0
 	default:
-		fmt.Println("Invalid choice.")
+		fmt.Println("Invalid choice. Please enter between 1 to 8 (0 to exit).")
 		return 1
 	}
 }
