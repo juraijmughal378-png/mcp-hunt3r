@@ -28,10 +28,9 @@ chmod +x install.sh
 ./install.sh
 ```
 
-<p align="center"><img src="docs/install-demo.png" width="900" alt="MCP-HUNT3R Kali installer menu"></p>
+<p align="center"><img src="docs/menu-demo.png" width="900" alt="MCP-HUNT3R Kali installer menu"></p>
 
-Select **1** to install, **2** for the demo scan, **3** to exit.
-After install: `mcp-hunt3r version` → `mcp-hunt3r 1.0.0`
+After install just run `mcp-hunt3r` — select an option **[1]–[8]**, **[0]** to exit.
 
 ## ⚡ Quick start
 
