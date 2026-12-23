@@ -7,6 +7,8 @@
 <img src="https://img.shields.io/badge/MCP-Security-00ff9d?style=for-the-badge" alt="MCP Security">
 <img src="https://img.shields.io/badge/OWASP-MCP03-red?style=for-the-badge" alt="OWASP">
 <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT">
+<img src="https://img.shields.io/badge/version-1.0.0-00ff9d?style=for-the-badge" alt="v1.0.0">
+<img src="https://img.shields.io/badge/tests-124%20passing-brightgreen?style=for-the-badge" alt="124 tests">
 </p>
 
 ## 🐉 What is this?
@@ -62,16 +64,7 @@ Gemini (`httpUrl`), Codex (`~/.codex/config.toml`) dialects, raw
 > [!IMPORTANT]
 > Exit codes are CI-friendly: `0` clean, `1` medium/low, `2` critical/high or rug pull.
 
-## 👥 Author
-
-<p align="center">🐉 <b><a href="https://github.com/juraijmughal378-png">Juraij Sadaqat</a></b> — Dr4g0n J, Web Application Penetration Tester | CEH</p>
-
-<p align="center"><img src="https://streak-stats.demolab.com/?user=juraijmughal378-png&theme=tokyonight&hide_border=true" alt="Contribution streak"></p>
-
-<p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=90&section=footer" alt="footer"></p>
-# Proposed README additions for v1.0.0 (merge into README.md)
-
-## Commands
+## 🛠️ All commands (v1.0.0)
 
 ```
 mcp-hunt3r scan [--json f] [--html f] [--sarif f] [--baseline f]
@@ -91,7 +84,7 @@ mcp-hunt3r pin|verify|discover|version
 and only when you name it explicitly. Exit codes: 0 clean,
 1 medium/low, 2 critical/high or at/above `--fail-on`.
 
-## What v1.0 adds
+## 🚀 What v1.0 adds
 
 - Full-surface scanning: server instructions, tools with deep schema
   recursion, prompts, resources, templates — semantic parameter
@@ -112,3 +105,11 @@ and only when you name it explicitly. Exit codes: 0 clean,
   parsers, signed cross-platform releases (see docs/INSTALL.md),
   threat model mapped to the OWASP MCP Top 10 (docs/THREAT-MODEL.md).
 - Labelled benchmark corpus with precision/recall reporting.
+
+## 👥 Author
+
+<p align="center">🐉 <b><a href="https://github.com/juraijmughal378-png">Juraij Sadaqat</a></b> — Dr4g0n J, Web Application Penetration Tester | CEH</p>
+
+<p align="center"><img src="https://streak-stats.demolab.com/?user=juraijmughal378-png&theme=tokyonight&hide_border=true" alt="Contribution streak"></p>
+
+<p align="center"><img src="https://capsule-render.vercel.app/api?type=waving&color=0:2c5364,50:203a43,100:0f2027&height=90&section=footer" alt="footer"></p>
