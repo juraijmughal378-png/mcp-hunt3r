@@ -1,0 +1,185 @@
+// MCP-HUNT3R — verification-first MCP / AI-agent config scanner.
+// Hunt the monsters, become the dragon.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/pin"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/report"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
+)
+
+const version = "0.1.0"
+
+func main() { os.Exit(run(os.Args[1:])) }
+
+func run(args []string) int {
+	if len(args) == 0 {
+		usage()
+		return 1
+	}
+	switch args[0] {
+	case "scan":
+		return cmdScan(args[1:])
+	case "pin":
+		return cmdPin(args[1:])
+	case "verify":
+		return cmdVerify(args[1:])
+	case "discover":
+		return cmdDiscover()
+	case "version", "--version", "-v":
+		fmt.Println("mcp-hunt3r", version)
+		return 0
+	default:
+		usage()
+		return 1
+	}
+}
+
+func usage() {
+	fmt.Println(`MCP-HUNT3R ` + version + ` — verification-first MCP security scanner
+
+Usage:
+  mcp-hunt3r scan [--json out.json] [--html out.html] <config.json>...
+  mcp-hunt3r pin --lock tools.lock.json <tools.json>...
+  mcp-hunt3r verify --lock tools.lock.json <tools.json>...
+  mcp-hunt3r discover        list known MCP config locations on this machine
+  mcp-hunt3r version`)
+}
+
+func loadFiles(paths []string) ([]*config.File, int) {
+	var files []*config.File
+	for _, p := range paths {
+		f, err := config.Parse(p)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "error:", err)
+			return nil, 1
+		}
+		files = append(files, f)
+	}
+	return files, 0
+}
+
+func cmdScan(args []string) int {
+	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	jsonOut := fs.String("json", "", "write JSON report")
+	htmlOut := fs.String("html", "", "write HTML report")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r scan [--json f] [--html f] <config.json>...")
+		return 1
+	}
+	files, code := loadFiles(fs.Args())
+	if code != 0 {
+		return code
+	}
+	var findings []rules.Finding
+	for _, f := range files {
+		findings = append(findings, rules.Scan(f)...)
+	}
+	r := report.New(fs.Args(), findings)
+	fmt.Print(r.Text())
+	if *jsonOut != "" {
+		data, _ := r.JSON()
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	if *htmlOut != "" {
+		if err := os.WriteFile(*htmlOut, []byte(r.HTML()), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return r.ExitCode()
+}
+
+func allTools(files []*config.File) []config.Tool {
+	var tools []config.Tool
+	for _, f := range files {
+		tools = append(tools, f.Tools...)
+	}
+	return tools
+}
+
+func cmdPin(args []string) int {
+	fs := flag.NewFlagSet("pin", flag.ContinueOnError)
+	lock := fs.String("lock", "tools.lock.json", "lock file to write")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r pin --lock tools.lock.json <tools.json>...")
+		return 1
+	}
+	files, code := loadFiles(fs.Args())
+	if code != 0 {
+		return code
+	}
+	tools := allTools(files)
+	if len(tools) == 0 {
+		fmt.Fprintln(os.Stderr, "no tools found to pin (need a tools/list dump or config with tools)")
+		return 1
+	}
+	if err := pin.Create(tools).Save(*lock); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Printf("Pinned %d tool(s) -> %s\n", len(tools), *lock)
+	return 0
+}
+
+func cmdVerify(args []string) int {
+	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
+	lockPath := fs.String("lock", "tools.lock.json", "lock file to verify against")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r verify --lock tools.lock.json <tools.json>...")
+		return 1
+	}
+	lock, err := pin.Load(*lockPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	files, code := loadFiles(fs.Args())
+	if code != 0 {
+		return code
+	}
+	changes := lock.Verify(allTools(files))
+	if len(changes) == 0 {
+		fmt.Println("OK: all pinned tools unchanged.")
+		return 0
+	}
+	fmt.Println("RUG-PULL CHECK FAILED — tools changed since approval:")
+	for _, c := range changes {
+		fmt.Printf("  %-8s %s\n", strings.ToUpper(c.Kind), c.Tool)
+	}
+	fmt.Println("Re-read the full descriptions before re-pinning.")
+	return 2
+}
+
+func cmdDiscover() int {
+	home, _ := os.UserHomeDir()
+	candidates := []string{
+		".mcp.json", filepath.Join(home, ".claude.json"),
+		filepath.Join(home, ".cursor", "mcp.json"), ".cursor/mcp.json",
+		".vscode/mcp.json", filepath.Join(home, ".codeium", "windsurf", "mcp_config.json"),
+		filepath.Join(home, ".config", "Claude", "claude_desktop_config.json"),
+		filepath.Join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
+		filepath.Join(home, ".gemini", "settings.json"),
+	}
+	found := 0
+	for _, c := range candidates {
+		if _, err := os.Stat(c); err == nil {
+			fmt.Println("found:", c)
+			found++
+		}
+	}
+	if found == 0 {
+		fmt.Println("No known MCP config files found in standard locations.")
+	}
+	return 0
+}
