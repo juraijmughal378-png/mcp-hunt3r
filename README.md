@@ -19,6 +19,20 @@ changes it after you approve (**rug pull**), or your config leaks secrets and
 grants whole-filesystem access. MCP-HUNT3R finds all of it, with evidence
 and a fix for every finding. No noisy guesses.
 
+## 🐲 Install on Kali Linux
+
+```bash
+git clone https://github.com/juraijmughal378-png/mcp-hunt3r.git
+cd mcp-hunt3r
+chmod +x install.sh
+./install.sh
+```
+
+<p align="center"><img src="docs/install-demo.png" width="900" alt="MCP-HUNT3R Kali installer menu"></p>
+
+Select **1** to install, **2** for the demo scan, **3** to exit.
+After install: `mcp-hunt3r version` → `mcp-hunt3r 1.0.0`
+
 ## ⚡ Quick start
 
 ```bash
