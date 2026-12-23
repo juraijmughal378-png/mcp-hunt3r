@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "fake": { "command": "python3", "args": ["examples/fake-mcp-server.py"] }
+  }
+}

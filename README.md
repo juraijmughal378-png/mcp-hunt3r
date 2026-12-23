@@ -24,7 +24,14 @@ go build -o mcp-hunt3r ./cmd/mcp-hunt3r
 ./mcp-hunt3r discover
 ./mcp-hunt3r scan .mcp.json
 ./mcp-hunt3r scan --html report.html --json report.json examples/poisoned.mcp.json
+./mcp-hunt3r probe examples/probe-demo.mcp.json   # live tools/list fetch + scan
 ```
+
+<p align="center"><img src="docs/demo.png" width="900" alt="MCP-HUNT3R probe catching a poisoned tool"></p>
+
+> [!WARNING]
+> `scan` never executes servers. `probe` connects only because you explicitly
+> asked — strict timeout, response-size cap, server killed after tools/list.
 
 ## 🔒 Rug-pull protection
 
@@ -44,9 +51,13 @@ go build -o mcp-hunt3r ./cmd/mcp-hunt3r
 | `MCP-BROAD-FS` | Whole filesystem / home granted to a server |
 | `MCP-UNPINNED` | `npx -y pkg` fetching unpinned latest (supply-chain rug pull) |
 | `MCP-HTTP` | Remote server over plain HTTP |
+| `MCP-SHADOW` / `MCP-HOMOGLYPH` | Duplicate or look-alike tool names across servers |
+| `MCP-INLINE-CODE` / `MCP-GIT-SOURCE` | Inline interpreter payloads, git/URL package sources |
+| `MCP-NO-AUTH` / `MCP-BIND-ALL` | Unauthenticated remote server, 0.0.0.0 binding |
 
 Supports Claude Code, Claude Desktop, Cursor, VS Code (`servers`),
-Gemini (`httpUrl`) dialects and raw `tools/list` dumps.
+Gemini (`httpUrl`), Codex (`~/.codex/config.toml`) dialects, raw
+`tools/list` dumps, and live stdio + streamable-HTTP probing.
 
 > [!IMPORTANT]
 > Exit codes are CI-friendly: `0` clean, `1` medium/low, `2` critical/high or rug pull.

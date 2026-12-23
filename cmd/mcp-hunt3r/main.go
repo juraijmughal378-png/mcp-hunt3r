@@ -3,19 +3,24 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/pin"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/probe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/report"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 func main() { os.Exit(run(os.Args[1:])) }
 
@@ -31,6 +36,8 @@ func run(args []string) int {
 		return cmdPin(args[1:])
 	case "verify":
 		return cmdVerify(args[1:])
+	case "probe":
+		return cmdProbe(args[1:])
 	case "discover":
 		return cmdDiscover()
 	case "version", "--version", "-v":
@@ -49,6 +56,7 @@ Usage:
   mcp-hunt3r scan [--json out.json] [--html out.html] <config.json>...
   mcp-hunt3r pin --lock tools.lock.json <tools.json>...
   mcp-hunt3r verify --lock tools.lock.json <tools.json>...
+  mcp-hunt3r probe [--timeout 15s] <config>...   EXPLICITLY connect to servers in config, fetch tools/list, scan
   mcp-hunt3r discover        list known MCP config locations on this machine
   mcp-hunt3r version`)
 }
@@ -170,6 +178,7 @@ func cmdDiscover() int {
 		filepath.Join(home, ".config", "Claude", "claude_desktop_config.json"),
 		filepath.Join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
 		filepath.Join(home, ".gemini", "settings.json"),
+		filepath.Join(home, ".codex", "config.toml"), ".codex/config.toml",
 	}
 	found := 0
 	for _, c := range candidates {
@@ -182,4 +191,115 @@ func cmdDiscover() int {
 		fmt.Println("No known MCP config files found in standard locations.")
 	}
 	return 0
+}
+
+// Bounds on probing hostile configs: a config listing thousands of
+// servers (or a huge --timeout) must not turn one probe run into an
+// unbounded hang.
+const (
+	maxProbeServers = 64
+	maxProbeTimeout = 10 * time.Minute
+)
+
+func validProbeTimeout(d time.Duration) bool {
+	return d > 0 && d <= maxProbeTimeout
+}
+
+type probeTarget struct {
+	file *config.File
+	srv  config.Server
+}
+
+// probeTargets flattens servers across files, capped at
+// maxProbeServers; the second return is how many were skipped.
+func probeTargets(files []*config.File) ([]probeTarget, int) {
+	var targets []probeTarget
+	skipped := 0
+	for _, f := range files {
+		for _, srv := range f.Servers {
+			if len(targets) >= maxProbeServers {
+				skipped++
+				continue
+			}
+			targets = append(targets, probeTarget{f, srv})
+		}
+	}
+	return targets, skipped
+}
+
+// displayName strips control characters (terminal escapes) from a
+// config-supplied server name before it is printed.
+func displayName(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+// cmdProbe is the ONLY path that executes/connects to servers, and only
+// because the user explicitly asked. Strict per-server timeout.
+func cmdProbe(args []string) int {
+	fs := flag.NewFlagSet("probe", flag.ContinueOnError)
+	timeout := fs.Duration("timeout", 15*time.Second, "per-server timeout")
+	jsonOut := fs.String("json", "", "write JSON report")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r probe [--timeout 15s] <config>...")
+		return 1
+	}
+	if !validProbeTimeout(*timeout) {
+		fmt.Fprintf(os.Stderr, "probe: --timeout must be between 0 and %s\n", maxProbeTimeout)
+		return 1
+	}
+	files, code := loadFiles(fs.Args())
+	if code != 0 {
+		return code
+	}
+	var findings []rules.Finding
+	for _, f := range files {
+		findings = append(findings, rules.Scan(f)...)
+	}
+	targets, skipped := probeTargets(files)
+	if skipped > 0 {
+		fmt.Fprintf(os.Stderr, "probe: %d server(s) skipped (cap %d per run)\n", skipped, maxProbeServers)
+	}
+	// Probed stdio servers run in their own process group, so terminal
+	// Ctrl-C does not reach them; forward interrupt/terminate through
+	// the context so the probe kills the child tree instead of
+	// orphaning it.
+	baseCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	probed := 0
+	for _, tgt := range targets {
+		if baseCtx.Err() != nil {
+			fmt.Fprintln(os.Stderr, "probe: interrupted")
+			break
+		}
+		ctx, cancel := context.WithTimeout(baseCtx, *timeout)
+		tools, err := probe.Server(ctx, tgt.srv)
+		cancel()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "probe %s: %v\n", displayName(tgt.srv.Name), err)
+			continue
+		}
+		probed++
+		fmt.Fprintf(os.Stderr, "probe %s: %d tool(s) fetched\n", displayName(tgt.srv.Name), len(tools))
+		live := &config.File{Path: tgt.file.Path + "#" + tgt.srv.Name, Tools: tools}
+		findings = append(findings, rules.Scan(live)...)
+	}
+	if probed == 0 {
+		fmt.Fprintln(os.Stderr, "no server could be probed")
+		return 1
+	}
+	r := report.New(fs.Args(), findings)
+	fmt.Print(r.Text())
+	if *jsonOut != "" {
+		data, _ := r.JSON()
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return r.ExitCode()
 }
