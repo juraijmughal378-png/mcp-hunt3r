@@ -1,0 +1,13 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "file:///workspace/other-project"
+    }
+  ],
+  "declaredRoots": [
+    {
+      "uri": "file:///workspace/project"
+    }
+  ]
+}

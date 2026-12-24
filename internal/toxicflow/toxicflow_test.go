@@ -145,3 +145,28 @@ func TestToolShadowingAcrossServers(t *testing.T) {
 		t.Fatalf("shadowing not detected: %+v", res.Findings)
 	}
 }
+
+// Regression (benchmark corpus growth, 2026-12-24): a lone sender must
+// not be its own sensitive reader, and a lone fetch tool must not be
+// its own SSRF context.
+func TestLoneSenderAndFetchStayQuiet(t *testing.T) {
+	sendOnly := Setup{Servers: []Server{
+		{Name: "mail", Tools: []Tool{{Name: "send_email", Description: "Send an email to any recipient address."}}},
+		{Name: "notes", Tools: []Tool{{Name: "search_notes", Description: "Search notes by keyword."}}},
+	}}
+	if hasRule(Analyse(sendOnly), RuleToxicFlow) {
+		t.Fatal("lone sender classified as sensitive reader")
+	}
+	fetchOnly := Setup{Servers: []Server{
+		{Name: "web", Tools: []Tool{{Name: "fetch_page", Description: "Fetch a URL and return the web page content.",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"url":{"type":"string"}}}`)}}},
+	}}
+	if hasRule(Analyse(fetchOnly), RuleSSRFParam) {
+		t.Fatal("lone fetch tool flagged as its own SSRF context")
+	}
+	// But a real private-data reader still classifies as sensitive.
+	ct := Classify("mail", Tool{Name: "read_inbox", Description: "Read email from the inbox."})
+	if !ct.has(CapReadsPrivate) {
+		t.Fatalf("inbox reader lost CapReadsPrivate: %v", ct.Capabilities)
+	}
+}

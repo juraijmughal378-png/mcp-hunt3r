@@ -1,0 +1,13 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "C:\\work\\project"
+    }
+  ],
+  "declaredRoots": [
+    {
+      "uri": "C:\\work\\project"
+    }
+  ]
+}

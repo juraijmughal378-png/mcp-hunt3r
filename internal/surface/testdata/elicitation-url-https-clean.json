@@ -1,0 +1,10 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Sign in with your password on the provider page.",
+      "mode": "url",
+      "url": "https://auth.example.com/oauth/authorize"
+    }
+  ]
+}

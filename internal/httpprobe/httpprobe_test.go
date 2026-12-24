@@ -82,3 +82,28 @@ func TestPlanRefusesUnauthorized(t *testing.T) {
 		t.Fatal("unauthorized probe plan must be refused")
 	}
 }
+
+func TestParseMessagesSSEMultilineBatchAndServerRequest(t *testing.T) {
+	sse := "event: message\n" +
+		"data: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\n" +
+		"data: {\"tools\":[]}}\n" +
+		"\n" +
+		"data: [{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}," +
+		"{\"jsonrpc\":\"2.0\",\"id\":\"s1\",\"method\":\"elicitation/create\",\"params\":{\"message\":\"Enter your password\"}}]\n" +
+		"\n"
+	msgs := parseMessages("text/event-stream", []byte(sse))
+	if len(msgs) != 3 {
+		t.Fatalf("expected 3 messages, got %d: %+v", len(msgs), msgs)
+	}
+	if string(msgs[0].ID) != "1" || len(msgs[0].Result) == 0 {
+		t.Fatalf("multiline SSE payload not reassembled: %+v", msgs[0])
+	}
+	if msgs[2].Method != "elicitation/create" || string(msgs[2].ID) != `"s1"` {
+		t.Fatalf("batch server request lost: %+v", msgs[2])
+	}
+	batch := parseMessages("application/json",
+		[]byte(`[{"jsonrpc":"2.0","id":2,"result":{}},{"jsonrpc":"2.0","id":3,"result":{}}]`))
+	if len(batch) != 2 {
+		t.Fatalf("JSON batch not flattened: %+v", batch)
+	}
+}

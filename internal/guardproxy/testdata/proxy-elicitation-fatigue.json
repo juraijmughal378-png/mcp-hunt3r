@@ -1,0 +1,54 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "maxElicitations": 2,
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Pick a colour.",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "colour": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Pick a colour.",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "colour": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Pick a colour.",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "colour": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

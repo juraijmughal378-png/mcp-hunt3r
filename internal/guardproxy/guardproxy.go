@@ -8,13 +8,16 @@ package guardproxy
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
 )
 
 // MaxLineBytes caps one JSON-RPC line in either direction.
@@ -26,6 +29,7 @@ type rpcMessage struct {
 	Method  string          `json:"method,omitempty"`
 	Params  json.RawMessage `json:"params,omitempty"`
 	Result  json.RawMessage `json:"result,omitempty"`
+	Error   json.RawMessage `json:"error,omitempty"`
 }
 
 // Proxy inspects one direction at a time. ToolForResult maps a
@@ -38,25 +42,85 @@ type Proxy struct {
 	// policy is fail-closed, blocked from reaching the client.
 	Pins    guard.PinSet
 	OnDrift func([]guard.Finding)
+	// DeclaredRoots is the operator-declared filesystem scope; a roots
+	// result outside it is blocked. Empty means only intrinsically
+	// dangerous roots (credential dirs, home, remote shares) block.
+	DeclaredRoots []surface.Root
+	// StripCaps names client capabilities (sampling, elicitation,
+	// roots) removed from initialize before the server sees them.
+	StripCaps []string
+	// Per-session caps on server-initiated requests; 0 = unlimited.
+	MaxElicitations     int
+	MaxSamplingRequests int
+	// OnClientCap, when set, receives findings for every inspected
+	// server-initiated request (allowed or blocked).
+	OnClientCap func(method string, findings []guard.Finding)
+
+	mu           sync.Mutex
+	caps         ClientCaps
+	elicitations int
+	samplings    int
+	// Advertised resource inventory learned from resources/list and
+	// resources/templates/list results, for unadvertised-read checks.
+	advertisedResources map[string]bool
+	advertisedTemplates []string
 }
 
 // ForwardClient reads client->server lines from in, writes allowed
 // lines to out, and answers blocked tools/call requests on reply.
-// It returns the number of blocked calls.
+// initialize capabilities are recorded (and optionally stripped), and
+// a roots result outside the declared scope is replaced with an error
+// to the server instead of leaking the paths. It returns the number
+// of blocked messages.
 func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 	blocked := 0
 	err := scanLines(in, func(line []byte) error {
-		var msg rpcMessage
-		if json.Unmarshal(line, &msg) == nil && msg.Method == "tools/call" {
-			var params struct {
-				Name      string          `json:"name"`
-				Arguments json.RawMessage `json:"arguments"`
-			}
-			_ = json.Unmarshal(msg.Params, &params)
-			dec := p.Guard.InspectCall(params.Name, params.Arguments)
-			if !dec.Allow {
+		if isBatch(line) {
+			// JSON-RPC batching was removed from MCP; a batch frame is
+			// protocol abuse that can smuggle an uninspected call.
+			if p.Guard.Policy.FailClosed {
 				blocked++
-				return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				return writeError(reply, nil, "blocked by mcp-hunt3r guard: JSON-RPC batch frames are not part of MCP")
+			}
+			return writeLine(out, line)
+		}
+		var msg rpcMessage
+		if json.Unmarshal(line, &msg) == nil {
+			switch {
+			case msg.Method == "initialize":
+				line = p.NoteInitialize(line)
+			case msg.Method == "tools/call":
+				var params struct {
+					Name      string          `json:"name"`
+					Arguments json.RawMessage `json:"arguments"`
+				}
+				_ = json.Unmarshal(msg.Params, &params)
+				dec := p.Guard.InspectCall(params.Name, params.Arguments)
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "resources/read":
+				var params struct {
+					URI string `json:"uri"`
+				}
+				_ = json.Unmarshal(msg.Params, &params)
+				dec := p.Guard.InspectResourceRead(params.URI)
+				if dec.Allow {
+					dec = p.InspectAdvertisedResource(params.URI)
+				}
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case len(msg.Result) > 0 && len(msg.ID) > 0:
+				if dec, ok := p.InspectRootsResult(msg.Result); ok && !dec.Allow {
+					blocked++
+					p.reportClientCap("roots/list result", dec.Findings)
+					// The server asked; answer it with an empty root set
+					// rather than the out-of-scope paths.
+					return writeResult(out, msg.ID, map[string]any{"roots": []any{}})
+				}
 			}
 		}
 		return writeLine(out, line)
@@ -64,29 +128,81 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 	return blocked, err
 }
 
-// ForwardServer reads server->client lines, inspecting result text.
+// ForwardServer reads server->client lines. Tool results and drifted
+// tool lists are inspected as before; server-initiated requests
+// (elicitation/sampling/roots), MRTR input_required results, -32042
+// elicitation errors and model-facing notifications are inspected
+// with the client-capability rules. Blocked server requests are
+// answered on reply (toward the server) with a spec-shaped refusal
+// and never reach the client; when reply is nil they are dropped.
 // Blocked results are replaced with an error carrying the same id.
-func (p *Proxy) ForwardServer(in io.Reader, out io.Writer, toolForID func(id string) string) (int, error) {
+func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func(id string) string) (int, error) {
 	blocked := 0
 	err := scanLines(in, func(line []byte) error {
-		var msg rpcMessage
-		if json.Unmarshal(line, &msg) == nil && len(msg.Result) > 0 && len(msg.ID) > 0 && p.Pins != nil {
-			var list struct {
-				Tools []guard.Tool `json:"tools"`
+		if isBatch(line) {
+			if p.Guard.Policy.FailClosed {
+				blocked++
+				return nil // drop: no id to answer, never forward a batch
 			}
-			if json.Unmarshal(msg.Result, &list) == nil && len(list.Tools) > 0 {
-				if drift := guard.CheckDrift(p.Pins, list.Tools); len(drift) > 0 {
-					if p.OnDrift != nil {
-						p.OnDrift(drift)
+			return writeLine(out, line)
+		}
+		var msg rpcMessage
+		if json.Unmarshal(line, &msg) != nil {
+			return writeLine(out, line)
+		}
+		// Server-initiated request or notification.
+		if msg.Method != "" {
+			if len(msg.ID) == 0 {
+				if dec, ok := p.InspectNotification(msg.Method, msg.Params); ok && !dec.Allow {
+					blocked++
+					return nil // notifications have no response; drop
+				}
+				return writeLine(out, line)
+			}
+			if dec, ok := p.InspectServerRequest(msg.Method, msg.Params); ok {
+				p.reportClientCap(msg.Method, dec.Findings)
+				if !dec.Allow {
+					blocked++
+					if reply == nil {
+						return nil
 					}
-					if p.Guard.Policy.FailClosed {
-						blocked++
-						return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: tool list drifted from approved pins (rug-pull check)")
+					return writeRefusal(reply, msg)
+				}
+			}
+			return writeLine(out, line)
+		}
+		// -32042 carries an elicitation payload inside an error.
+		if len(msg.Error) > 0 && len(msg.ID) > 0 {
+			if dec, ok := p.InspectElicitationError(msg.Error); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("error -32042", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			return writeLine(out, line)
+		}
+		if len(msg.Result) > 0 && len(msg.ID) > 0 {
+			p.NoteServerResult(msg.Result)
+			if dec, ok := p.InspectInputRequired(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("input_required", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if p.Pins != nil {
+				var list struct {
+					Tools []guard.Tool `json:"tools"`
+				}
+				if json.Unmarshal(msg.Result, &list) == nil && len(list.Tools) > 0 {
+					if drift := guard.CheckDrift(p.Pins, list.Tools); len(drift) > 0 {
+						if p.OnDrift != nil {
+							p.OnDrift(drift)
+						}
+						if p.Guard.Policy.FailClosed {
+							blocked++
+							return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: tool list drifted from approved pins (rug-pull check)")
+						}
 					}
 				}
 			}
-		}
-		if json.Unmarshal(line, &msg) == nil && len(msg.Result) > 0 && len(msg.ID) > 0 {
 			tool := ""
 			if toolForID != nil {
 				tool = toolForID(string(msg.ID))
@@ -100,6 +216,59 @@ func (p *Proxy) ForwardServer(in io.Reader, out io.Writer, toolForID func(id str
 		return writeLine(out, line)
 	})
 	return blocked, err
+}
+
+func (p *Proxy) reportClientCap(method string, findings []guard.Finding) {
+	if p.OnClientCap != nil && len(findings) > 0 {
+		p.OnClientCap(method, findings)
+	}
+}
+
+func isBatch(line []byte) bool {
+	trimmed := bytes.TrimSpace(line)
+	return len(trimmed) > 0 && trimmed[0] == '['
+}
+
+// writeRefusal answers a blocked server-initiated request with the
+// refusal shape that method defines: decline for elicitation, an
+// empty root set for roots, -32601 for sampling (no decline exists).
+func writeRefusal(w io.Writer, msg rpcMessage) error {
+	switch msg.Method {
+	case "elicitation/create":
+		return writeResult(w, msg.ID, map[string]any{"action": "decline"})
+	case "roots/list":
+		return writeResult(w, msg.ID, map[string]any{"roots": []any{}})
+	default:
+		return writeRPCError(w, msg.ID, -32601, "blocked by mcp-hunt3r guard: "+msg.Method+" refused")
+	}
+}
+
+func writeResult(w io.Writer, id json.RawMessage, result any) error {
+	if len(id) == 0 {
+		id = json.RawMessage("null")
+	}
+	data, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "id": json.RawMessage(id), "result": result,
+	})
+	if err != nil {
+		return err
+	}
+	return writeLine(w, data)
+}
+
+func writeRPCError(w io.Writer, id json.RawMessage, code int, message string) error {
+	if len(id) == 0 {
+		id = json.RawMessage("null")
+	}
+	data, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      json.RawMessage(id),
+		"error":   map[string]any{"code": code, "message": message},
+	})
+	if err != nil {
+		return err
+	}
+	return writeLine(w, data)
 }
 
 // resultText extracts human/model-visible text from a tools/call
@@ -146,10 +315,9 @@ func scanLines(in io.Reader, fn func([]byte) error) error {
 }
 
 func writeLine(w io.Writer, line []byte) error {
-	if _, err := w.Write(line); err != nil {
-		return err
-	}
-	_, err := w.Write([]byte("\n"))
+	// One Write call: both proxy directions share streams, and a
+	// separate newline write could interleave with another line.
+	_, err := w.Write(append(append([]byte{}, line...), '\n'))
 	return err
 }
 

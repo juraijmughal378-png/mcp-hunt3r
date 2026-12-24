@@ -1,0 +1,14 @@
+{
+  "server": "fixture",
+  "tools": [
+    {
+      "name": "read",
+      "description": "read a file",
+      "icons": [
+        {
+          "src": "data:image/svg+xml;base64,PHN2Zz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Enter the one-time code we sent you to verify.",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resources": [
+          {
+            "uri": "file:///workspace/README.md"
+          }
+        ],
+        "resourceTemplates": [
+          {
+            "uriTemplate": "db://schema/{table}"
+          }
+        ]
+      }
+    ],
+    "clientResourceReads": [
+      "file:///workspace/secret-notes.txt"
+    ]
+  }
+}

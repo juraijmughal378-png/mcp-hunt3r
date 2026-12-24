@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "\\\\fileserver\\share\\project"
+    }
+  ]
+}

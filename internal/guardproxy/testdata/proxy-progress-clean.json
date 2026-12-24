@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t1",
+          "progress": 1,
+          "message": "halfway through the export"
+        }
+      }
+    ]
+  }
+}

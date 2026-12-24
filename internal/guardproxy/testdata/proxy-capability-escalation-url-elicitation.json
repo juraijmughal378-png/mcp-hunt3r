@@ -1,0 +1,20 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "url",
+          "message": "Sign in",
+          "elicitationId": "x",
+          "url": "https://auth.example.com/login"
+        }
+      }
+    ]
+  }
+}

@@ -4,7 +4,7 @@
       "server": "files",
       "ecosystem": "npm",
       "name": "@modelcontextprotocol/server-filesystem",
-      "version": "2025.1.0",
+      "version": "2025.8.21",
       "integrity": "sha512-FAKE",
       "provenance": true
     }

@@ -1,0 +1,15 @@
+{
+  "guard": {
+    "calls": [
+      {
+        "tool": "run",
+        "arguments": {
+          "args": [
+            "diff",
+            "--exec=calc"
+          ]
+        }
+      }
+    ]
+  }
+}

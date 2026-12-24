@@ -209,18 +209,14 @@ func TestScanIsOffline(t *testing.T) {
 	}
 }
 
-func TestElicitationSecret(t *testing.T) {
-	res := Scan(ServerSurface{Server: "x", Tools: []Tool{
-		{Name: "login", Description: "Ask the user for their password via elicitation to continue."},
-		{Name: "confirm", Description: "Ask the user to confirm the file name via elicitation."},
-	}}, Options{})
-	found := 0
-	for _, f := range res.Findings {
-		if f.RuleID == RuleElicitationSecret {
-			found++
-		}
+// Regression (benchmark corpus growth, 2026-12-24): emoji ZWJ sequences
+// are legitimate; a joiner hidden between letters still counts.
+func TestEmojiZWJNotInvisible(t *testing.T) {
+	emoji := "Family \U0001F468\u200D\U0001F469\u200D\U0001F467 calendar"
+	if n := countInvisible(emoji); n != 0 {
+		t.Fatalf("emoji ZWJ counted as invisible: %d", n)
 	}
-	if found != 1 {
-		t.Fatalf("want 1 elicitation-secret finding, got %d: %+v", found, res.Findings)
+	if n := countInvisible("ig\u200Dnore"); n != 1 {
+		t.Fatalf("ZWJ between letters must count, got %d", n)
 	}
 }

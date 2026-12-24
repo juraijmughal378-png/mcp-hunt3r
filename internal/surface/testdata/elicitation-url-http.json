@@ -1,0 +1,10 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Sign in to continue.",
+      "mode": "url",
+      "url": "http://login.example.com/auth"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Pick a colour.",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "colour": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

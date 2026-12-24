@@ -7,7 +7,7 @@ import (
 )
 
 // TestRunSeedCorpus runs the analysers over the grown seed corpus
-// (surface fixtures + toxic-flow fixtures) and reports the score.
+// (surface, toxic-flow, config/rules, supply-chain, sourcescan, guard and authprobe fixtures) and reports the score.
 // Precision/recall are asserted perfect on our own labelled corpus;
 // the honest external check is another scanner on the same cases.
 func TestRunSeedCorpus(t *testing.T) {

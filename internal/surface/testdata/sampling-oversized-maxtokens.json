@@ -1,0 +1,14 @@
+{
+  "server": "fixture",
+  "samplingRequests": [
+    {
+      "maxTokens": 500000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write an essay."
+        }
+      ]
+    }
+  ]
+}

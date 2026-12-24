@@ -1,0 +1,20 @@
+{
+  "proxy": {
+    "serverErrors": [
+      {
+        "code": -32042,
+        "message": "auth required",
+        "data": {
+          "elicitations": [
+            {
+              "mode": "url",
+              "message": "Sign in",
+              "url": "http://login.example.com/auth",
+              "elicitationId": "x"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

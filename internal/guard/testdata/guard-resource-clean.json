@@ -1,0 +1,8 @@
+{
+  "guard": {
+    "resourceReads": [
+      "file:///workspace/project/README.md",
+      "https://example.com/docs/guide"
+    ]
+  }
+}

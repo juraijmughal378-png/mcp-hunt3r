@@ -123,3 +123,40 @@ func TestSBOMAndInventoryHash(t *testing.T) {
 		t.Fatal("inventory hash must be order-independent")
 	}
 }
+
+func TestKnownVulnerableVersions(t *testing.T) {
+	vuln := []Package{
+		{Server: "r", Ecosystem: "npm", Name: "mcp-remote", Version: "0.1.15", Integrity: "sha512-x"},
+		{Server: "i", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "0.13.0", Integrity: "sha512-x"},
+		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "2025.3.28", Integrity: "sha512-x"},
+		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "0.6.2", Integrity: "sha512-x"},
+	}
+	for _, pkg := range vuln {
+		found := false
+		for _, f := range Check([]Package{pkg}, nil, Options{}) {
+			if f.RuleID == RuleKnownVuln {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s@%s must flag %s", pkg.Name, pkg.Version, RuleKnownVuln)
+		}
+	}
+	clean := []Package{
+		{Server: "r", Ecosystem: "npm", Name: "mcp-remote", Version: "0.1.16", Integrity: "sha512-x"},
+		{Server: "i", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "0.14.1", Integrity: "sha512-x"},
+		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "2025.8.21", Integrity: "sha512-x"},
+		// Later 2.x line must not be caught by the 2025.x range.
+		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "2.4.1", Integrity: "sha512-x"},
+		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "0.6.3", Integrity: "sha512-x"},
+		// Unpinned is MCP-UNPINNED's job, not an advisory guess.
+		{Server: "r", Ecosystem: "npm", Name: "mcp-remote", Version: "latest", Integrity: "sha512-x"},
+	}
+	for _, pkg := range clean {
+		for _, f := range Check([]Package{pkg}, nil, Options{}) {
+			if f.RuleID == RuleKnownVuln {
+				t.Errorf("%s@%s must not flag %s", pkg.Name, pkg.Version, RuleKnownVuln)
+			}
+		}
+	}
+}

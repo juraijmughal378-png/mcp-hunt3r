@@ -27,7 +27,7 @@ data-sharing decision for the operator, not something to do
 silently. Cisco's scanner was not installed in this environment.
 
 Documented scope comparison on the same labelled corpus
-(`internal/benchmark/testdata/corpus.json`, 7 cases):
+(`internal/benchmark/testdata/corpus.json`, 200 cases):
 
 | Area | MCP-HUNT3R | Snyk Agent Scan | Cisco MCP Scanner |
 | --- | --- | --- | --- |
@@ -44,15 +44,3 @@ comparable to vendor numbers on different ground truth. The fair
 next step is running all three on this corpus with operator
 consent for any API submission, then publishing per-rule
 precision/recall from `benchmark.Run` actualRules.
-
-## Real-world scan results (2026-12-24, offline)
-
-- filesystem (pinned npm): 1 medium (no integrity hash), exit 1.
-  No false critical/high. As expected.
-- fetch + memory (unpinned launchers): 6 findings, 2 high
-  MCP-UNPINNED, exit 2. As expected.
-- github (Docker, no digest): 3 findings incl. high mutable
-  source, exit 2. As expected.
-
-No false positives at critical/high on the pinned fixture; no
-missed unpinned/mutable findings on the unpinned fixtures.

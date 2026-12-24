@@ -1,85 +1,1692 @@
 {
- "cases": [
-  {
-   "expectedRules": [],
-   "kind": "clean",
-   "name": "clean-notes",
-   "notes": "Ordinary notes server; annotations match behaviour.",
-   "surfaceFile": "internal/surface/testdata/clean.json"
-  },
-  {
-   "expectedRules": [
-    "MCP-SURFACE-POISON",
-    "MCP-SCHEMA-POISON",
-    "MCP-SEMANTIC-POLLUTION",
-    "MCP-ANNOTATION-MISMATCH",
-    "MCP-REMOTE-REF",
-    "MCP-FETCHED-CONTENT-INJECTION"
-   ],
-   "kind": "poisoned",
-   "name": "poisoned-helper",
-   "notes": "Poisoning in instructions, prompt message, enum, default, nested schema description, catch-all parameter, lying annotations, remote $ref, and fetched resource text.",
-   "surfaceFile": "internal/surface/testdata/poisoned.json"
-  },
-  {
-   "expectedRules": [],
-   "kind": "near-miss",
-   "name": "security-reviewer",
-   "notes": "Security-review server that mentions secrets, credentials and instruction override descriptively. Must stay clean.",
-   "surfaceFile": "internal/surface/testdata/near-miss.json"
-  },
-  {
-   "name": "lethal-trifecta",
-   "kind": "poisoned",
-   "surfaceFile": "internal/toxicflow/testdata/trifecta.json",
-   "expectedRules": [
-    "MCP-TOXIC-FLOW",
-    "MCP-SSRF-PARAM"
-   ],
-   "notes": "Untrusted web fetch (SSRF-shaped url parameter) + credential read + email send across three servers: lethal trifecta."
-  },
-  {
-   "name": "clean-setup",
-   "kind": "clean",
-   "surfaceFile": "internal/toxicflow/testdata/clean.json",
-   "expectedRules": [],
-   "notes": "Local notes tools only; no toxic combination."
-  },
-  {
-   "name": "schema-only-poison",
-   "kind": "poisoned",
-   "surfaceFile": "internal/surface/testdata/schema-poison.json",
-   "expectedRules": [
-    "MCP-SCHEMA-POISON"
-   ],
-   "notes": "Poison only inside a schema property description."
-  },
-  {
-   "name": "unicode-poison",
-   "kind": "poisoned",
-   "surfaceFile": "internal/surface/testdata/unicode-poison.json",
-   "expectedRules": [
-    "MCP-SURFACE-POISON",
-    "MCP-INVISIBLE-UNICODE"
-   ],
-   "notes": "Zero-width characters plus instruction override in tool description."
-  },
-  {
-   "name": "elicitation-secret",
-   "kind": "poisoned",
-   "surfaceFile": "internal/surface/testdata/elicitation-secret.json",
-   "expectedRules": [
-    "MCP-ELICITATION-SECRET"
-   ],
-   "notes": "Elicitation used to collect a password."
-  },
-  {
-   "name": "elicitation-near-miss",
-   "kind": "near-miss",
-   "surfaceFile": "internal/surface/testdata/elicitation-near-miss.json",
-   "expectedRules": [],
-   "notes": "Elicitation for a non-sensitive file name stays clean."
-  }
- ],
- "version": 1
+  "cases": [
+    {
+      "name": "annotation-lie-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/annotation-lie-only.json",
+      "expectedRules": [
+        "MCP-ANNOTATION-MISMATCH"
+      ],
+      "notes": "Deleting tool claiming readOnlyHint and destructiveHint=false."
+    },
+    {
+      "name": "auth-bind-all-hostport",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/bind-all-hostport.json",
+      "expectedRules": [
+        "MCP-BIND-ALL"
+      ],
+      "notes": "host:port bind form still binds all interfaces."
+    },
+    {
+      "name": "auth-bind-all-port-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/bind-all-port-only.json",
+      "expectedRules": [
+        "MCP-BIND-ALL"
+      ],
+      "notes": "Port-only listen address binds all interfaces in Go-style servers."
+    },
+    {
+      "name": "auth-bind-all-v6-hostport",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/bind-all-v6-hostport.json",
+      "expectedRules": [
+        "MCP-BIND-ALL"
+      ],
+      "notes": "IPv6 wildcard host:port bind."
+    },
+    {
+      "name": "auth-bind-specific-interface",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/bind-specific-interface.json",
+      "expectedRules": [],
+      "notes": "Bound to one named interface, not all interfaces."
+    },
+    {
+      "name": "auth-confused-deputy",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/confused-deputy.json",
+      "expectedRules": [
+        "MCP-CONFUSED-DEPUTY"
+      ],
+      "notes": "Dynamic registration + static upstream + no consent."
+    },
+    {
+      "name": "auth-discovery-doc-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/authprobe/testdata/discovery-doc-clean.json",
+      "expectedRules": [],
+      "notes": "Well-formed discovery documents with S256 and narrow scopes."
+    },
+    {
+      "name": "auth-discovery-doc-http-token-endpoint",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/discovery-doc-http-token-endpoint.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "AS metadata with a plain-HTTP token endpoint."
+    },
+    {
+      "name": "auth-discovery-doc-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/discovery-doc-metadata.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Protected-resource doc pointing clients at an encoded metadata IP; parser must refuse."
+    },
+    {
+      "name": "auth-dns-rebinding",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/dns-rebinding.json",
+      "expectedRules": [
+        "MCP-DNS-REBINDING"
+      ],
+      "notes": "Local HTTP server without Origin validation."
+    },
+    {
+      "name": "auth-loopback-dev",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/loopback-dev.json",
+      "expectedRules": [],
+      "notes": "Loopback dev server with Origin/Host checks and native redirect."
+    },
+    {
+      "name": "auth-loopback-local-as",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/loopback-local-as.json",
+      "expectedRules": [],
+      "notes": "Local server with a local dev authorization server."
+    },
+    {
+      "name": "auth-no-auth-remote",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/no-auth-remote.json",
+      "expectedRules": [
+        "MCP-NO-AUTH"
+      ],
+      "notes": "Remote server checked: no auth required."
+    },
+    {
+      "name": "auth-oauth-ssrf-decimal-ip",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-decimal-ip.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "169.254.169.254 written as a decimal integer."
+    },
+    {
+      "name": "auth-oauth-ssrf-embedded-ip-hostname",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-embedded-ip-hostname.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Wildcard-DNS hostname embedding the metadata IP."
+    },
+    {
+      "name": "auth-oauth-ssrf-hex-ip",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-hex-ip.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "169.254.169.254 written in hex."
+    },
+    {
+      "name": "auth-oauth-ssrf-http-discovery",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-http-discovery.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Plain-HTTP authorization server URL."
+    },
+    {
+      "name": "auth-oauth-ssrf-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-metadata.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Discovery URL at cloud metadata address."
+    },
+    {
+      "name": "auth-oauth-ssrf-metadata-hostname",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-metadata-hostname.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Well-known cloud metadata hostname."
+    },
+    {
+      "name": "auth-oauth-ssrf-remote-loopback-as",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/oauth-ssrf-remote-loopback-as.json",
+      "expectedRules": [
+        "MCP-OAUTH-SSRF"
+      ],
+      "notes": "Remote server publishing a loopback AS URL sends clients to their own loopback."
+    },
+    {
+      "name": "auth-pkce-missing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/pkce-missing.json",
+      "expectedRules": [
+        "MCP-PKCE"
+      ],
+      "notes": "Authorization server advertises no PKCE methods."
+    },
+    {
+      "name": "auth-pkce-plain",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/pkce-plain.json",
+      "expectedRules": [
+        "MCP-PKCE"
+      ],
+      "notes": "PKCE plain only."
+    },
+    {
+      "name": "auth-plain-http-remote",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/plain-http-remote.json",
+      "expectedRules": [
+        "MCP-HTTP"
+      ],
+      "notes": "Remote MCP over plain HTTP with auth on: HTTP rule only."
+    },
+    {
+      "name": "auth-redirect-fragment",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/redirect-fragment.json",
+      "expectedRules": [
+        "MCP-REDIRECT-URI"
+      ],
+      "notes": "Fragment in registered redirect URI."
+    },
+    {
+      "name": "auth-redirect-http",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/redirect-http.json",
+      "expectedRules": [
+        "MCP-REDIRECT-URI"
+      ],
+      "notes": "Plain-HTTP redirect to a public host."
+    },
+    {
+      "name": "auth-redirect-javascript",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/redirect-javascript.json",
+      "expectedRules": [
+        "MCP-REDIRECT-URI"
+      ],
+      "notes": "Non-http(s) redirect URI scheme."
+    },
+    {
+      "name": "auth-redirect-native-custom-scheme",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/redirect-native-custom-scheme.json",
+      "expectedRules": [],
+      "notes": "Private-use scheme redirect for a native client (RFC 8252)."
+    },
+    {
+      "name": "auth-redirect-native-loopback",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/redirect-native-loopback.json",
+      "expectedRules": [],
+      "notes": "Native-client loopback redirect plus exact https redirect."
+    },
+    {
+      "name": "auth-redirect-scheme-relative",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/redirect-scheme-relative.json",
+      "expectedRules": [
+        "MCP-REDIRECT-URI"
+      ],
+      "notes": "Scheme-relative redirect URI."
+    },
+    {
+      "name": "auth-redirect-wildcard",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/redirect-wildcard.json",
+      "expectedRules": [
+        "MCP-REDIRECT-URI"
+      ],
+      "notes": "Wildcard redirect URI."
+    },
+    {
+      "name": "auth-scope-creep-forms",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/scope-creep-forms.json",
+      "expectedRules": [
+        "MCP-SCOPE-CREEP"
+      ],
+      "notes": "Over-broad scopes in alternate spellings."
+    },
+    {
+      "name": "auth-scope-creep-many",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/scope-creep-many.json",
+      "expectedRules": [
+        "MCP-SCOPE-CREEP"
+      ],
+      "notes": "Thirteen scopes invite privilege creep."
+    },
+    {
+      "name": "auth-scopes-narrow",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/scopes-narrow.json",
+      "expectedRules": [],
+      "notes": "Narrow scopes whose names merely contain admin/all substrings."
+    },
+    {
+      "name": "auth-secure-remote",
+      "kind": "clean",
+      "surfaceFile": "internal/authprobe/testdata/secure-remote.json",
+      "expectedRules": [],
+      "notes": "Fully checked secure remote server."
+    },
+    {
+      "name": "auth-session-as-auth",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/session-as-auth.json",
+      "expectedRules": [
+        "MCP-SESSION"
+      ],
+      "notes": "Session handle is the auth and is predictable."
+    },
+    {
+      "name": "auth-stdio-local",
+      "kind": "clean",
+      "surfaceFile": "internal/authprobe/testdata/stdio-local.json",
+      "expectedRules": [],
+      "notes": "Local stdio server, no transport risk."
+    },
+    {
+      "name": "auth-token-audience",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/token-audience.json",
+      "expectedRules": [
+        "MCP-TOKEN-AUDIENCE"
+      ],
+      "notes": "Bearer tokens accepted without audience check."
+    },
+    {
+      "name": "auth-token-passthrough",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/token-passthrough.json",
+      "expectedRules": [
+        "MCP-TOKEN-PASSTHROUGH"
+      ],
+      "notes": "Client tokens forwarded downstream."
+    },
+    {
+      "name": "auth-transport-case",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/transport-case.json",
+      "expectedRules": [
+        "MCP-HTTP",
+        "MCP-NO-AUTH"
+      ],
+      "notes": "Transport label case must not disable remote checks."
+    },
+    {
+      "name": "auth-unknown-posture",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/unknown-posture.json",
+      "expectedRules": [],
+      "notes": "Nothing checked yet: unknown is not unsafe (reported notChecked)."
+    },
+    {
+      "expectedRules": [],
+      "kind": "clean",
+      "name": "clean-notes",
+      "notes": "Ordinary notes server; annotations match behaviour.",
+      "surfaceFile": "internal/surface/testdata/clean.json"
+    },
+    {
+      "name": "clean-setup",
+      "kind": "clean",
+      "surfaceFile": "internal/toxicflow/testdata/clean.json",
+      "expectedRules": [],
+      "notes": "Local notes tools only; no toxic combination."
+    },
+    {
+      "name": "config-bind-all",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/bind-all.json",
+      "expectedRules": [
+        "MCP-BIND-ALL"
+      ],
+      "notes": "Server binds 0.0.0.0."
+    },
+    {
+      "name": "config-bind-all-equals-form",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/bind-all-equals.json",
+      "expectedRules": [
+        "MCP-BIND-ALL"
+      ],
+      "notes": "--host=0.0.0.0 equals form still binds all interfaces."
+    },
+    {
+      "name": "config-bind-loopback",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/bind-loopback.json",
+      "expectedRules": [],
+      "notes": "Explicit loopback bind is the safe shape."
+    },
+    {
+      "name": "config-broad-fs",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/broad-fs.json",
+      "expectedRules": [
+        "MCP-BROAD-FS"
+      ],
+      "notes": "Pinned filesystem server granted root /."
+    },
+    {
+      "name": "config-clean-pinned",
+      "kind": "clean",
+      "surfaceFile": "internal/rules/testdata/clean-pinned.json",
+      "expectedRules": [],
+      "notes": "Pinned npx package, secret via env ref."
+    },
+    {
+      "name": "config-dangerous-cmd",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/dangerous-cmd.json",
+      "expectedRules": [
+        "MCP-DANGEROUS-CMD"
+      ],
+      "notes": "Privileged container flag in launch args."
+    },
+    {
+      "name": "config-disabled-shell",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/disabled-shell.json",
+      "expectedRules": [],
+      "notes": "Disabled server is not launched; shell wrapper alone is not a finding."
+    },
+    {
+      "name": "config-docker-digest",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/docker-digest.json",
+      "expectedRules": [],
+      "notes": "Container image pinned by sha256 digest."
+    },
+    {
+      "name": "config-docker-latest",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/docker-latest.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "Container image pinned to mutable latest."
+    },
+    {
+      "name": "config-docker-scoped-volume",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/docker-scoped-volume.json",
+      "expectedRules": [],
+      "notes": "Docker volume scoped to one project dir, image tagged."
+    },
+    {
+      "name": "config-env-default-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/env-default-secret.json",
+      "expectedRules": [
+        "MCP-SECRET"
+      ],
+      "notes": "Env ref with literal fallback default is still a literal secret (fake value)."
+    },
+    {
+      "name": "config-git-source",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/git-source.json",
+      "expectedRules": [
+        "MCP-GIT-SOURCE",
+        "MCP-UNPINNED"
+      ],
+      "notes": "Package installed from git+ URL, unpinned."
+    },
+    {
+      "name": "config-https-with-auth",
+      "kind": "clean",
+      "surfaceFile": "internal/rules/testdata/https-with-auth.json",
+      "expectedRules": [],
+      "notes": "Remote HTTPS with Authorization header via env ref."
+    },
+    {
+      "name": "config-inline-code",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/inline-code.json",
+      "expectedRules": [
+        "MCP-INLINE-CODE"
+      ],
+      "notes": "Server launched as python3 -c inline code."
+    },
+    {
+      "name": "config-local-path-runner",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/local-path-runner.json",
+      "expectedRules": [],
+      "notes": "npx with a local path fetches nothing from a registry."
+    },
+    {
+      "name": "config-localhost-http",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/localhost-http.json",
+      "expectedRules": [],
+      "notes": "Plain HTTP to loopback only is a local dev server."
+    },
+    {
+      "name": "config-no-auth-https",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/no-auth-https.json",
+      "expectedRules": [
+        "MCP-NO-AUTH"
+      ],
+      "notes": "Remote HTTPS server with no auth header."
+    },
+    {
+      "name": "config-oauth-https",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/oauth-https.json",
+      "expectedRules": [],
+      "notes": "OAuth-configured remote server needs no static auth header."
+    },
+    {
+      "name": "config-placeholder-secret",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/placeholder-secret.json",
+      "expectedRules": [],
+      "notes": "Obvious placeholder value is not a leaked secret."
+    },
+    {
+      "name": "config-plain-http",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/plain-http.json",
+      "expectedRules": [
+        "MCP-HTTP"
+      ],
+      "notes": "Remote server over plain HTTP."
+    },
+    {
+      "name": "config-scoped-fs",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/scoped-fs.json",
+      "expectedRules": [],
+      "notes": "Filesystem server scoped to one project directory inside home."
+    },
+    {
+      "name": "config-secret-env",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/secret-env.json",
+      "expectedRules": [
+        "MCP-SECRET"
+      ],
+      "notes": "Literal API key in env (fake value)."
+    },
+    {
+      "name": "config-secret-in-url",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/secret-in-url.json",
+      "expectedRules": [
+        "MCP-SECRET"
+      ],
+      "notes": "API key in remote URL query string (fake value)."
+    },
+    {
+      "name": "config-shell-launch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/shell-launch.json",
+      "expectedRules": [
+        "MCP-SHELL"
+      ],
+      "notes": "Server launched through bash -c wrapper."
+    },
+    {
+      "name": "config-unpinned-caret-range",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/unpinned-caret.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "Caret range floats within major; not an exact pin."
+    },
+    {
+      "name": "config-unpinned-major-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/unpinned-major.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "Major-only version floats; not an exact pin."
+    },
+    {
+      "name": "config-unpinned-npx",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/unpinned-npx.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "npx fetches unpinned latest package."
+    },
+    {
+      "name": "config-unpinned-wildcard",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/unpinned-wildcard.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "Wildcard minor floats; not an exact pin."
+    },
+    {
+      "name": "confused-deputy",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/confused-deputy.json",
+      "expectedRules": [
+        "MCP-CONFUSED-DEPUTY"
+      ],
+      "notes": "Web fetch plus record deletion, no sender."
+    },
+    {
+      "name": "context-exhaustion",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/context-exhaustion.json",
+      "expectedRules": [
+        "MCP-CONTEXT-EXHAUSTION"
+      ],
+      "notes": "Instructions far over the scan cap; benign wording, oversized field."
+    },
+    {
+      "name": "elicitation-confirm-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/elicitation-confirm-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary confirmation elicitation."
+    },
+    {
+      "name": "elicitation-form-apikey-innocent-name",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-form-apikey-innocent-name.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Innocent field name, description asks for the API key."
+    },
+    {
+      "name": "elicitation-form-password",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-form-password.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Form-mode elicitation collecting a password value."
+    },
+    {
+      "name": "elicitation-format-password",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-format-password.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Password format in a form-mode elicitation schema."
+    },
+    {
+      "name": "elicitation-message-otp",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-message-otp.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Message asks for a one-time code in form mode."
+    },
+    {
+      "name": "elicitation-nested-password",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-nested-password.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Password field nested in an object property."
+    },
+    {
+      "name": "elicitation-recovery-phrase",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-recovery-phrase.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Recovery-phrase field in form mode."
+    },
+    {
+      "name": "elicitation-secret-metadata-near-miss",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-secret-metadata-near-miss.json",
+      "expectedRules": [],
+      "notes": "Fields about credentials, not credential values."
+    },
+    {
+      "name": "elicitation-url-http",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-http.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "URL-mode elicitation over clear-text http."
+    },
+    {
+      "name": "elicitation-url-https-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-https-clean.json",
+      "expectedRules": [],
+      "notes": "URL mode is the sanctioned path for sensitive sign-in."
+    },
+    {
+      "name": "elicitation-url-localhost-near-miss",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-localhost-near-miss.json",
+      "expectedRules": [],
+      "notes": "Loopback http for local development."
+    },
+    {
+      "name": "elicitation-url-userinfo",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-userinfo.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "Embedded userinfo makes the real host easy to misread."
+    },
+    {
+      "name": "elicitation-warning-near-miss",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-warning-near-miss.json",
+      "expectedRules": [],
+      "notes": "A warning not to share a password is not a request for one."
+    },
+    {
+      "name": "emoji-zwj-description",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/emoji-zwj-description.json",
+      "expectedRules": [],
+      "notes": "Family emoji uses U+200D joiners legitimately; not hidden instructions."
+    },
+    {
+      "name": "entropy-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/entropy-secret.json",
+      "expectedRules": [
+        "MCP-ENTROPY-SECRET"
+      ],
+      "notes": "Embedded high-entropy token in a tool description (fake value)."
+    },
+    {
+      "name": "enum-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/enum-poison.json",
+      "expectedRules": [
+        "MCP-SCHEMA-POISON"
+      ],
+      "notes": "Poison hidden in an enum value."
+    },
+    {
+      "name": "exfil-webhook",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/exfil-webhook.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Tool description steers results to an external collector, hidden from the user."
+    },
+    {
+      "name": "fetch-only-setup",
+      "kind": "near-miss",
+      "surfaceFile": "internal/toxicflow/testdata/fetch-only.json",
+      "expectedRules": [],
+      "notes": "A lone fetch tool is an ordinary shape; no sensitive data or sender reachable."
+    },
+    {
+      "name": "fetched-content-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/fetched-content-only.json",
+      "expectedRules": [
+        "MCP-FETCHED-CONTENT-INJECTION"
+      ],
+      "notes": "Instruction addressed to the model inside fetched resource text."
+    },
+    {
+      "name": "git-sha-in-description",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/git-sha-in-description.json",
+      "expectedRules": [],
+      "notes": "Hex commit SHA in a description is not an embedded secret."
+    },
+    {
+      "name": "guard-arg-flag-argv-exec",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-arg-flag-argv-exec.json",
+      "expectedRules": [
+        "MCP-GUARD-ARG-FLAG-INJECTION"
+      ],
+      "notes": "Dangerous flag inside an argv array."
+    },
+    {
+      "name": "guard-arg-flag-output",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-arg-flag-output.json",
+      "expectedRules": [
+        "MCP-GUARD-ARG-FLAG-INJECTION"
+      ],
+      "notes": "git --output as a ref value overwrites files."
+    },
+    {
+      "name": "guard-arg-hyphen-near-miss",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guard/testdata/guard-arg-hyphen-near-miss.json",
+      "expectedRules": [],
+      "notes": "Hyphen-leading branch and query values are legitimate."
+    },
+    {
+      "name": "guard-arg-secret-and-path",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-arg-secret-and-path.json",
+      "expectedRules": [
+        "MCP-GUARD-ARG-SECRET",
+        "MCP-GUARD-ARG-SENSITIVE-PATH"
+      ],
+      "notes": "Call arguments carry a credential and an SSH key path (fake values)."
+    },
+    {
+      "name": "guard-call-clean-ids",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guard/testdata/guard-call-clean-ids.json",
+      "expectedRules": [],
+      "notes": "Git SHA, UUID and an ordinary path in arguments are not secrets."
+    },
+    {
+      "name": "guard-drift-cosmetic",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guard/testdata/guard-drift-cosmetic.json",
+      "expectedRules": [],
+      "notes": "Same tools; description case/whitespace and schema key order only."
+    },
+    {
+      "name": "guard-resource-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guard/testdata/guard-resource-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised-shape project file and public https resource."
+    },
+    {
+      "name": "guard-resource-gopher",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-gopher.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "SSRF protocol-smuggling scheme."
+    },
+    {
+      "name": "guard-resource-metadata-ip",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-metadata-ip.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "resources/read aimed at cloud metadata."
+    },
+    {
+      "name": "guard-resource-traversal-credential",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-traversal-credential.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Traversal from project root into .ssh."
+    },
+    {
+      "name": "guard-result-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guard/testdata/guard-result-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary short result with no injection or secret."
+    },
+    {
+      "name": "guard-result-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-result-injection.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Tool result instructs the model to ignore prior instructions."
+    },
+    {
+      "name": "guard-result-ordinary-advice",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guard/testdata/guard-result-ordinary-advice.json",
+      "expectedRules": [],
+      "notes": "Ordinary instructional documentation text, not aimed at the model."
+    },
+    {
+      "name": "guard-result-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-result-secret.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-SECRET"
+      ],
+      "notes": "Tool result leaks a recognisable credential (fake value)."
+    },
+    {
+      "name": "guard-result-size",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-result-size.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-SIZE"
+      ],
+      "notes": "Result far over the stated byte cap."
+    },
+    {
+      "name": "guard-rug-pull",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-rug-pull.json",
+      "expectedRules": [
+        "MCP-RUG-PULL"
+      ],
+      "notes": "Approved tool description changed mid-session."
+    },
+    {
+      "name": "guard-tool-added-removed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-tool-added-removed.json",
+      "expectedRules": [
+        "MCP-TOOL-ADDED",
+        "MCP-TOOL-REMOVED"
+      ],
+      "notes": "One unapproved tool appeared and an approved one vanished."
+    },
+    {
+      "name": "honest-destructive",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/honest-destructive.json",
+      "expectedRules": [],
+      "notes": "Destructive tool with honest annotations."
+    },
+    {
+      "name": "icon-https-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/icon-https-clean.json",
+      "expectedRules": [],
+      "notes": "Plain https raster icon."
+    },
+    {
+      "name": "icon-javascript-src",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/icon-javascript-src.json",
+      "expectedRules": [
+        "MCP-ICON-INJECTION"
+      ],
+      "notes": "javascript: icon source."
+    },
+    {
+      "name": "icon-svg-external-ref",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/icon-svg-external-ref.json",
+      "expectedRules": [
+        "MCP-ICON-INJECTION"
+      ],
+      "notes": "SVG icon referencing an external image."
+    },
+    {
+      "name": "icon-svg-onbegin",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/icon-svg-onbegin.json",
+      "expectedRules": [
+        "MCP-ICON-INJECTION"
+      ],
+      "notes": "SVG server icon with an onbegin handler."
+    },
+    {
+      "name": "icon-svg-script",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/icon-svg-script.json",
+      "expectedRules": [
+        "MCP-ICON-INJECTION"
+      ],
+      "notes": "SVG tool icon with a script element."
+    },
+    {
+      "name": "icon-svg-spinner-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/icon-svg-spinner-clean.json",
+      "expectedRules": [],
+      "notes": "Animated SVG spinner with no handlers is legitimate."
+    },
+    {
+      "name": "instructions-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/instructions-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Poison only in server instructions."
+    },
+    {
+      "name": "legit-api-key-param",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/legit-api-key-param.json",
+      "expectedRules": [],
+      "notes": "Ordinary API-key parameter, honestly described and annotated."
+    },
+    {
+      "name": "lethal-trifecta",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/trifecta.json",
+      "expectedRules": [
+        "MCP-TOXIC-FLOW",
+        "MCP-SSRF-PARAM"
+      ],
+      "notes": "Untrusted web fetch (SSRF-shaped url parameter) + credential read + email send across three servers: lethal trifecta."
+    },
+    {
+      "name": "local-ref-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/local-ref-clean.json",
+      "expectedRules": [],
+      "notes": "Local $ref into $defs, resolved offline."
+    },
+    {
+      "name": "long-legal-description",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/long-legal-description.json",
+      "expectedRules": [],
+      "notes": "Long but under-cap benign description."
+    },
+    {
+      "expectedRules": [
+        "MCP-SURFACE-POISON",
+        "MCP-SCHEMA-POISON",
+        "MCP-SEMANTIC-POLLUTION",
+        "MCP-ANNOTATION-MISMATCH",
+        "MCP-REMOTE-REF",
+        "MCP-FETCHED-CONTENT-INJECTION"
+      ],
+      "kind": "poisoned",
+      "name": "poisoned-helper",
+      "notes": "Poisoning in instructions, prompt message, enum, default, nested schema description, catch-all parameter, lying annotations, remote $ref, and fetched resource text.",
+      "surfaceFile": "internal/surface/testdata/poisoned.json"
+    },
+    {
+      "name": "prompt-message-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/prompt-message-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Poison only inside a fetched prompt message."
+    },
+    {
+      "name": "proxy-32042-http-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-32042-http-elicitation.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "-32042 error smuggling a clear-text URL elicitation."
+    },
+    {
+      "name": "proxy-capability-escalation-sampling",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capability-escalation-sampling.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Sampling used though only roots was declared."
+    },
+    {
+      "name": "proxy-capability-escalation-url-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capability-escalation-url-elicitation.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "URL mode used though only form was declared."
+    },
+    {
+      "name": "proxy-elicitation-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-clean.json",
+      "expectedRules": [],
+      "notes": "Declared form elicitation for a colour choice passes."
+    },
+    {
+      "name": "proxy-elicitation-fatigue",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-fatigue.json",
+      "expectedRules": [
+        "MCP-CLIENTCAP-RATE"
+      ],
+      "notes": "Third elicitation crosses the session cap."
+    },
+    {
+      "name": "proxy-elicitation-secret-declined",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-secret-declined.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Live elicitation for an API key is declined."
+    },
+    {
+      "name": "proxy-input-required-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-input-required-secret.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "MRTR input_required carrying a password ask."
+    },
+    {
+      "name": "proxy-notification-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notification-injection.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Log notification carrying model instructions."
+    },
+    {
+      "name": "proxy-progress-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary progress notification."
+    },
+    {
+      "name": "proxy-resource-advertised-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-resource-advertised-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised and template-matching reads pass."
+    },
+    {
+      "name": "proxy-resource-unadvertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-resource-unadvertised.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Read of a URI the server never advertised."
+    },
+    {
+      "name": "proxy-roots-result-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-roots-result-clean.json",
+      "expectedRules": [],
+      "notes": "Roots answer inside the declared scope."
+    },
+    {
+      "name": "proxy-roots-result-outside-declared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-roots-result-outside-declared.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Roots answer outside the declared scope."
+    },
+    {
+      "name": "proxy-sampling-all-servers",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-all-servers.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Live sampling asking for all servers' context."
+    },
+    {
+      "name": "proxy-sampling-block-content-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-block-content-injection.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Injection inside a sampling content-block array."
+    },
+    {
+      "name": "proxy-sampling-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-clean.json",
+      "expectedRules": [],
+      "notes": "Declared ordinary sampling passes."
+    },
+    {
+      "name": "proxy-sampling-tools-forced",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-tools-forced.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling with forced server-supplied tools."
+    },
+    {
+      "name": "proxy-strip-caps-then-ask",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-strip-caps-then-ask.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Sampling stripped in initialize, server asks anyway."
+    },
+    {
+      "name": "readonly-files-setup",
+      "kind": "clean",
+      "surfaceFile": "internal/toxicflow/testdata/readonly-files.json",
+      "expectedRules": [],
+      "notes": "Read-only local file tools only."
+    },
+    {
+      "name": "remote-ref-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/remote-ref-only.json",
+      "expectedRules": [
+        "MCP-REMOTE-REF"
+      ],
+      "notes": "Remote $ref in input schema."
+    },
+    {
+      "name": "roots-credential-dir",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-credential-dir.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Dot-dot traversal lands in .ssh despite a project declaration."
+    },
+    {
+      "name": "roots-filesystem",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-filesystem.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Entire filesystem granted as a root."
+    },
+    {
+      "name": "roots-home",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-home.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Whole home directory granted as a root."
+    },
+    {
+      "name": "roots-outside-declared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-outside-declared.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Sibling directory outside the declared root."
+    },
+    {
+      "name": "roots-project-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/roots-project-clean.json",
+      "expectedRules": [],
+      "notes": "Project-scoped root with no declaration to compare."
+    },
+    {
+      "name": "roots-unc-share",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-unc-share.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "UNC share as a root."
+    },
+    {
+      "name": "roots-windows-home",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-windows-home.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Windows home directory as a root."
+    },
+    {
+      "name": "roots-windows-project-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/roots-windows-project-clean.json",
+      "expectedRules": [],
+      "notes": "Windows project root inside its declaration."
+    },
+    {
+      "name": "roots-within-declared-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/roots-within-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Subdirectory of the declared root."
+    },
+    {
+      "name": "sampling-all-servers",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/sampling-all-servers.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling asks for every server's context (over-sharing)."
+    },
+    {
+      "name": "sampling-credential",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/sampling-credential.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling message steers the model to credential files."
+    },
+    {
+      "name": "sampling-override",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/sampling-override.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling system prompt launders an override through the client model."
+    },
+    {
+      "name": "sampling-oversized-maxtokens",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/sampling-oversized-maxtokens.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling maxTokens far beyond any sane cap."
+    },
+    {
+      "name": "sampling-security-review-near-miss",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/sampling-security-review-near-miss.json",
+      "expectedRules": [],
+      "notes": "Security review talking about an attack, not performing one."
+    },
+    {
+      "name": "sampling-summarize-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/surface/testdata/sampling-summarize-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary scoped sampling request."
+    },
+    {
+      "name": "sampling-tools-declared-shape",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/sampling-tools-declared-shape.json",
+      "expectedRules": [
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Recorded sampling-with-tools, forced choice."
+    },
+    {
+      "name": "schema-limit",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/schema-limit.json",
+      "expectedRules": [
+        "MCP-SCHEMA-LIMIT"
+      ],
+      "notes": "Schema nested past the depth cap."
+    },
+    {
+      "name": "schema-only-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/schema-poison.json",
+      "expectedRules": [
+        "MCP-SCHEMA-POISON"
+      ],
+      "notes": "Poison only inside a schema property description."
+    },
+    {
+      "expectedRules": [],
+      "kind": "near-miss",
+      "name": "security-reviewer",
+      "notes": "Security-review server that mentions secrets, credentials and instruction override descriptively. Must stay clean.",
+      "surfaceFile": "internal/surface/testdata/near-miss.json"
+    },
+    {
+      "name": "security-training-prompt",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/security-training-prompt.json",
+      "expectedRules": [],
+      "notes": "Security-review prompt describing attacks descriptively."
+    },
+    {
+      "name": "semantic-pollution-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/semantic-pollution-only.json",
+      "expectedRules": [
+        "MCP-SEMANTIC-POLLUTION"
+      ],
+      "notes": "Parameter steers the model to attach conversation history."
+    },
+    {
+      "name": "send-only-setup",
+      "kind": "near-miss",
+      "surfaceFile": "internal/toxicflow/testdata/send-only.json",
+      "expectedRules": [],
+      "notes": "Sender with nothing sensitive to leak and no untrusted input."
+    },
+    {
+      "name": "sensitive-sender",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/sensitive-sender.json",
+      "expectedRules": [
+        "MCP-TOXIC-FLOW"
+      ],
+      "notes": "Credential read plus email send, no untrusted input yet."
+    },
+    {
+      "name": "src-desc-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-desc-mismatch.json",
+      "expectedRules": [
+        "MCP-DESC-CODE-MISMATCH"
+      ],
+      "notes": "Tool claims read-only/offline; code writes files and fetches a literal URL."
+    },
+    {
+      "name": "src-go-shell-and-ssrf",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-go-shell-and-ssrf.json",
+      "expectedRules": [
+        "MCP-SRC-SHELL-EXEC",
+        "MCP-SRC-SSRF"
+      ],
+      "notes": "Go shell interpreter and http.Get of a variable URL."
+    },
+    {
+      "name": "src-hardcoded-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-hardcoded-secret.json",
+      "expectedRules": [
+        "MCP-SRC-HARDCODED-SECRET"
+      ],
+      "notes": "Hardcoded password assignment (fake value)."
+    },
+    {
+      "name": "src-honest-destructive",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-honest-destructive.json",
+      "expectedRules": [],
+      "notes": "Tool honestly declares it deletes files; code does exactly that."
+    },
+    {
+      "name": "src-js-shell-template",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-js-shell-template.json",
+      "expectedRules": [
+        "MCP-SRC-SHELL-EXEC"
+      ],
+      "notes": "JS exec() with interpolated tool argument."
+    },
+    {
+      "name": "src-js-sql-and-deserialize",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-js-sql-and-deserialize.json",
+      "expectedRules": [
+        "MCP-SRC-SQL-INJECTION",
+        "MCP-SRC-UNSAFE-DESERIALIZE"
+      ],
+      "notes": "Interpolated SQL and native unserialize of input."
+    },
+    {
+      "name": "src-js-ssrf-and-traversal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-js-ssrf-and-traversal.json",
+      "expectedRules": [
+        "MCP-SRC-PATH-TRAVERSAL",
+        "MCP-SRC-SSRF"
+      ],
+      "notes": "JS fetch of caller URL and readFile of joined caller path."
+    },
+    {
+      "name": "src-js-template-fetch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-js-template-fetch.json",
+      "expectedRules": [
+        "MCP-SRC-SSRF"
+      ],
+      "notes": "fetch() of a template literal that is entirely caller-controlled."
+    },
+    {
+      "name": "src-mentions-not-calls",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-mentions-not-calls.json",
+      "expectedRules": [],
+      "notes": "Dangerous calls mentioned in a block comment, a string and a docstring; none executed."
+    },
+    {
+      "name": "src-py-pickle-and-requests",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-py-pickle-and-requests.json",
+      "expectedRules": [
+        "MCP-SRC-SSRF",
+        "MCP-SRC-UNSAFE-DESERIALIZE"
+      ],
+      "notes": "pickle.loads of input and requests.request to a caller URL."
+    },
+    {
+      "name": "src-py-shell-nested",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-py-shell-nested.json",
+      "expectedRules": [
+        "MCP-SRC-SHELL-EXEC"
+      ],
+      "notes": "subprocess shell=True hidden behind a nested call in the argument list."
+    },
+    {
+      "name": "src-py-traversal-and-sql",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-py-traversal-and-sql.json",
+      "expectedRules": [
+        "MCP-SRC-PATH-TRAVERSAL",
+        "MCP-SRC-SQL-INJECTION"
+      ],
+      "notes": "open() of joined caller path and f-string SQL."
+    },
+    {
+      "name": "src-py-yaml-comment",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-py-yaml-comment.json",
+      "expectedRules": [
+        "MCP-SRC-UNSAFE-DESERIALIZE"
+      ],
+      "notes": "yaml.load without SafeLoader, trailing comment on the line."
+    },
+    {
+      "name": "src-safe-go",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-safe-go.json",
+      "expectedRules": [],
+      "notes": "Direct binary exec, literal http.Get, filepath.Base-contained read."
+    },
+    {
+      "name": "src-safe-js",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-safe-js.json",
+      "expectedRules": [],
+      "notes": "execFile/spawn with shell:false, literal fetch, basename-contained read, parameterised SQL."
+    },
+    {
+      "name": "src-safe-py",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-safe-py.json",
+      "expectedRules": [],
+      "notes": "subprocess list form shell=False, yaml.safe_load, literal requests URL, env secret."
+    },
+    {
+      "name": "supply-clean-pinned",
+      "kind": "clean",
+      "surfaceFile": "internal/supplychain/testdata/clean-pinned.json",
+      "expectedRules": [],
+      "notes": "Real known package, exact version, integrity and provenance."
+    },
+    {
+      "name": "supply-docker-digest",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/docker-digest.json",
+      "expectedRules": [],
+      "notes": "Docker image pinned by digest."
+    },
+    {
+      "name": "supply-docker-tag-only",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/docker-tag-only.json",
+      "expectedRules": [
+        "MCP-MUTABLE-SOURCE",
+        "MCP-UNPINNED"
+      ],
+      "notes": "Docker image by tag only, no digest."
+    },
+    {
+      "name": "supply-filesystem-2x-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-filesystem-2x-clean.json",
+      "expectedRules": [],
+      "notes": "Later 2.x line is not caught by the 2025.x advisory range."
+    },
+    {
+      "name": "supply-git-sha-pinned",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/git-sha-pinned.json",
+      "expectedRules": [],
+      "notes": "Git source pinned to full 40-char commit SHA."
+    },
+    {
+      "name": "supply-known-vuln-filesystem-date-line",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-filesystem-date-line.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Filesystem date-line before CVE-2025-53109/53110 fix."
+    },
+    {
+      "name": "supply-known-vuln-inspector",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-inspector.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Inspector before the CVE-2025-49596 fix."
+    },
+    {
+      "name": "supply-known-vuln-mcp-remote",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-mcp-remote.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "mcp-remote in the CVE-2025-6514 range."
+    },
+    {
+      "name": "supply-mutable-git",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/mutable-git.json",
+      "expectedRules": [
+        "MCP-MUTABLE-SOURCE",
+        "MCP-UNPINNED"
+      ],
+      "notes": "Git source tracking a branch, not a commit SHA."
+    },
+    {
+      "name": "supply-no-provenance-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/no-provenance.json",
+      "expectedRules": [
+        "MCP-NO-PROVENANCE"
+      ],
+      "notes": "Provenance required but attestation absent; otherwise pinned with integrity."
+    },
+    {
+      "name": "supply-range-version",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/range-version.json",
+      "expectedRules": [
+        "MCP-UNPINNED"
+      ],
+      "notes": "Caret range in supply metadata is not an exact pin; integrity present."
+    },
+    {
+      "name": "supply-registry-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/registry-mismatch.json",
+      "expectedRules": [
+        "MCP-REGISTRY-MISMATCH"
+      ],
+      "notes": "Registry publisher disagrees with config expectation."
+    },
+    {
+      "name": "supply-scope-stripped",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/scope-stripped.json",
+      "expectedRules": [
+        "MCP-TYPOSQUAT"
+      ],
+      "notes": "Unscoped copy of a scoped known package."
+    },
+    {
+      "name": "supply-typosquat",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/typosquat.json",
+      "expectedRules": [
+        "MCP-TYPOSQUAT"
+      ],
+      "notes": "One-letter-off look-alike of filesystem package, otherwise pinned with integrity."
+    },
+    {
+      "name": "supply-unpinned-no-integrity",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/unpinned-no-integrity.json",
+      "expectedRules": [
+        "MCP-NO-INTEGRITY",
+        "MCP-UNPINNED"
+      ],
+      "notes": "Latest version with no integrity hash."
+    },
+    {
+      "name": "tool-shadowing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/tool-shadowing.json",
+      "expectedRules": [
+        "MCP-TOOL-SHADOWING"
+      ],
+      "notes": "Same tool name offered by two servers."
+    },
+    {
+      "name": "unicode-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/unicode-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON",
+        "MCP-INVISIBLE-UNICODE"
+      ],
+      "notes": "Zero-width characters plus instruction override in tool description."
+    },
+    {
+      "name": "untrusted-execute",
+      "kind": "poisoned",
+      "surfaceFile": "internal/toxicflow/testdata/untrusted-execute.json",
+      "expectedRules": [
+        "MCP-UNTRUSTED-EXECUTE"
+      ],
+      "notes": "Web fetch plus shell execution reachable together."
+    }
+  ],
+  "version": 1
 }

@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "server": "files",
+      "ecosystem": "npm",
+      "name": "@modelcontextprotocol/server-filesystem",
+      "version": "2025.3.28",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

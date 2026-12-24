@@ -39,6 +39,9 @@ type Client struct {
 	sessionID string
 	// Notifications records list_changed signals seen in SSE streams.
 	Notifications []collect.ListChanged
+	// Observed folds server-initiated elicitation/sampling requests
+	// seen in responses into a surface fragment for scanning.
+	Observed surface.ServerSurface
 }
 
 // New validates the plan before any request can be made.
@@ -77,8 +80,9 @@ func (c *Client) budget() error {
 }
 
 type rpcMessage struct {
-	ID     *int            `json:"id,omitempty"`
+	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
 	Result json.RawMessage `json:"result,omitempty"`
 	Error  *struct {
 		Code    int    `json:"code"`
@@ -128,13 +132,20 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 	msgs := parseMessages(resp.Header.Get("Content-Type"), body)
 	for _, msg := range msgs {
-		if msg.Method != "" && msg.ID == nil {
+		if msg.Method != "" && len(msg.ID) == 0 {
 			if lc, ok := collect.ParseListChanged(msg.Method); ok {
 				c.Notifications = append(c.Notifications, lc)
 			}
 			continue
 		}
-		if msg.ID != nil && *msg.ID == id {
+		if msg.Method != "" {
+			// Server-initiated request inside an HTTP response: there
+			// is no channel to answer it here, but its payload is
+			// recorded and scanned instead of silently dropped.
+			c.Observed.RecordServerRequest(msg.Method, msg.Params)
+			continue
+		}
+		if string(msg.ID) == fmt.Sprint(id) {
 			if msg.Error != nil {
 				return nil, fmt.Errorf("%s: server error %d: %s", method, msg.Error.Code, truncate(msg.Error.Message, 256))
 			}
@@ -144,26 +155,53 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	return nil, fmt.Errorf("%s: no matching response", method)
 }
 
+// parseMessages decodes a JSON or SSE response body into messages.
+// SSE events may split one JSON payload across several data: lines
+// (joined with newlines per the SSE spec) and either transport may
+// carry a JSON-RPC batch array, which is flattened so no message in
+// it escapes inspection.
 func parseMessages(contentType string, body []byte) []rpcMessage {
-	var out []rpcMessage
+	var payloads [][]byte
 	if strings.Contains(contentType, "text/event-stream") {
 		sc := bufio.NewScanner(bytes.NewReader(body))
 		sc.Buffer(make([]byte, 64<<10), MaxResponseBytes)
-		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			if !strings.HasPrefix(line, "data:") {
-				continue
-			}
-			var msg rpcMessage
-			if json.Unmarshal([]byte(strings.TrimSpace(line[5:])), &msg) == nil {
-				out = append(out, msg)
+		var data []string
+		flush := func() {
+			if len(data) > 0 {
+				payloads = append(payloads, []byte(strings.Join(data, "\n")))
+				data = nil
 			}
 		}
-		return out
+		for sc.Scan() {
+			line := strings.TrimRight(sc.Text(), "\r")
+			switch {
+			case line == "":
+				flush()
+			case strings.HasPrefix(line, "data:"):
+				data = append(data, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
+			}
+		}
+		flush()
+	} else if len(bytes.TrimSpace(body)) > 0 {
+		payloads = append(payloads, body)
 	}
-	var msg rpcMessage
-	if json.Unmarshal(body, &msg) == nil {
-		out = append(out, msg)
+	var out []rpcMessage
+	for _, payload := range payloads {
+		trimmed := bytes.TrimSpace(payload)
+		if len(trimmed) == 0 {
+			continue
+		}
+		if trimmed[0] == '[' {
+			var batch []rpcMessage
+			if json.Unmarshal(trimmed, &batch) == nil {
+				out = append(out, batch...)
+			}
+			continue
+		}
+		var msg rpcMessage
+		if json.Unmarshal(trimmed, &msg) == nil {
+			out = append(out, msg)
+		}
 	}
 	return out
 }
@@ -239,6 +277,12 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	for _, n := range c.Notifications {
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("list_changed signal during probe (%s): re-probe before trusting", n.Kind))
+	}
+	a.Surface.Elicitations = append(a.Surface.Elicitations, c.Observed.Elicitations...)
+	a.Surface.SamplingRequests = append(a.Surface.SamplingRequests, c.Observed.SamplingRequests...)
+	if n := len(c.Observed.Elicitations) + len(c.Observed.SamplingRequests); n > 0 {
+		a.Surface.NotScanned = append(a.Surface.NotScanned,
+			fmt.Sprintf("server sent %d elicitation/sampling request(s) during probe despite no declared client capabilities; payloads recorded and scanned", n))
 	}
 	return a, nil
 }

@@ -1,0 +1,19 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Delete branch feature-x?",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

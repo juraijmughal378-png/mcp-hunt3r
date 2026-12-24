@@ -114,6 +114,8 @@ func Check(pkgs []Package, meta map[string]RegistryMeta, opts Options) []Finding
 			})
 		}
 
+		checkAdvisories(p, path, add)
+
 		if !isPinned(p) {
 			fix := "Pin an exact version so the server cannot change under you."
 			if m, ok := meta[p.Name]; ok && m.LatestVersion != "" {

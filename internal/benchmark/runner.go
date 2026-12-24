@@ -6,16 +6,123 @@ import (
 	"os"
 	"sort"
 
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/authprobe"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guardproxy"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/toxicflow"
 )
 
+// supplyFixture is the benchmark envelope for supply-chain cases:
+// package references plus the registry metadata a caller would have
+// fetched. Keeping metadata in the fixture keeps the run offline and
+// the ground truth reproducible.
+// sourceFixture is the benchmark envelope for source-scan cases: the
+// server implementation files plus, optionally, the tools it declares
+// (for description-vs-code mismatch). Source travels inside the JSON
+// fixture so a case is one self-contained file.
+type sourceFixture struct {
+	SourceFiles   []sourcescan.File         `json:"sourceFiles"`
+	DeclaredTools []sourcescan.DeclaredTool `json:"declaredTools,omitempty"`
+}
+
+// guardFixture is the benchmark envelope for runtime-guard cases: an
+// approved pin list, a later tools/list, and/or tool calls and results
+// to inspect under a stated policy.
+type guardFixture struct {
+	Guard struct {
+		Policy        guard.Policy  `json:"policy,omitempty"`
+		PinnedTools   []guard.Tool  `json:"pinnedTools,omitempty"`
+		CurrentTools  []guard.Tool  `json:"currentTools,omitempty"`
+		Calls         []guardCall   `json:"calls,omitempty"`
+		Results       []guardResult `json:"results,omitempty"`
+		ResourceReads []string      `json:"resourceReads,omitempty"`
+	} `json:"guard"`
+}
+
+// proxyFixture is the benchmark envelope for live guard-proxy cases:
+// the initialize capabilities the client declared, then the
+// server-initiated requests / notifications / results that followed,
+// inspected through the same proxy code path as the stdio guard.
+type proxyFixture struct {
+	Proxy struct {
+		Capabilities        json.RawMessage   `json:"capabilities,omitempty"`
+		StripCaps           []string          `json:"stripCaps,omitempty"`
+		DeclaredRoots       []surface.Root    `json:"declaredRoots,omitempty"`
+		MaxElicitations     int               `json:"maxElicitations,omitempty"`
+		MaxSamplingRequests int               `json:"maxSamplingRequests,omitempty"`
+		ServerRequests      []proxyMessage    `json:"serverRequests,omitempty"`
+		Notifications       []proxyMessage    `json:"notifications,omitempty"`
+		ClientResults       []json.RawMessage `json:"clientResults,omitempty"`
+		ServerResults       []json.RawMessage `json:"serverResults,omitempty"`
+		ServerErrors        []json.RawMessage `json:"serverErrors,omitempty"`
+		ClientResourceReads []string          `json:"clientResourceReads,omitempty"`
+	} `json:"proxy"`
+}
+
+type proxyMessage struct {
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params"`
+}
+
+type guardCall struct {
+	Tool      string          `json:"tool"`
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+type guardResult struct {
+	Tool   string `json:"tool"`
+	Result string `json:"result"`
+}
+
+// authFixture is the benchmark envelope for transport/auth cases:
+// either a collector Observation, or the raw OAuth discovery documents
+// a client would fetch (protected-resource + authorization-server
+// metadata). Discovery documents go through the same SSRF-guarded
+// parsers the live probe uses; a refused document is itself the
+// MCP-OAUTH-SSRF finding, recorded instead of fetched.
+type authFixture struct {
+	AuthObservation *authprobe.Observation `json:"authObservation,omitempty"`
+	Discovery       *struct {
+		Server            string          `json:"server"`
+		ResourceURL       string          `json:"resourceUrl"`
+		ProtectedResource json.RawMessage `json:"protectedResource"`
+		AuthServer        json.RawMessage `json:"authServer,omitempty"`
+	} `json:"discovery,omitempty"`
+}
+
+type supplyFixture struct {
+	Packages          []supplychain.Package               `json:"packages"`
+	RegistryMeta      map[string]supplychain.RegistryMeta `json:"registryMeta,omitempty"`
+	RequireProvenance bool                                `json:"requireProvenance,omitempty"`
+}
+
 // Run fills ActualRules for every case by running the analysers over
-// its fixture file, resolved relative to root. A fixture is either a
-// surface.ServerSurface JSON or a toxicflow.Setup JSON ({"servers":…});
-// both analysers run when the shape allows. Cases that already carry
-// ActualRules (e.g. from another scanner) are left untouched, which
-// is how Snyk/Cisco results on the same ground truth get scored.
+// its fixture file, resolved relative to root. Fixture shapes:
+//
+//   - surface.ServerSurface JSON (tools/instructions) -> surface.Scan
+//   - toxicflow.Setup JSON ({"servers":…}) -> toxicflow analysers
+//   - MCP client config ({"mcpServers":…} / {"servers":…} / inputs)
+//     -> config.ParseBytes + rules.Scan
+//   - supply-chain envelope ({"packages":[…]}) -> supplychain.Check
+//   - source envelope ({"sourceFiles":[…]}) -> sourcescan.ScanFiles
+//     (+ CheckMismatch when declaredTools are present)
+//   - guard envelope ({"guard":{…}}) -> guard drift/call/result checks
+//   - proxy envelope ({"proxy":{…}}) -> guardproxy live inspection
+//   - auth envelope ({"authObservation":{…}} / {"discovery":{…}})
+//     -> authprobe.Check over the observation, or over the observation
+//     folded from SSRF-guarded discovery parsing
+//
+// Shape detection is by top-level keys, not by trial unmarshal, so a
+// tools-only surface fixture is never also scored by the config rules
+// (which would double-report poisoning under different rule IDs).
+// Cases that already carry ActualRules (e.g. from another scanner) are
+// left untouched, which is how Snyk/Cisco results on the same ground
+// truth get scored.
 func Run(c Corpus, root string) (Corpus, error) {
 	out := c
 	out.Cases = append([]Case{}, c.Cases...)
@@ -23,27 +130,189 @@ func Run(c Corpus, root string) (Corpus, error) {
 		if len(tc.ActualRules) > 0 || tc.SurfaceFile == "" {
 			continue
 		}
-		data, err := os.ReadFile(joinRoot(root, tc.SurfaceFile))
+		path := joinRoot(root, tc.SurfaceFile)
+		data, err := os.ReadFile(path)
 		if err != nil {
 			return out, fmt.Errorf("case %s: %w", tc.Name, err)
 		}
-		rules := map[string]bool{}
-		var surf surface.ServerSurface
-		if json.Unmarshal(data, &surf) == nil && (len(surf.Tools) > 0 || surf.Instructions != "") {
-			for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
-				rules[f.RuleID] = true
+		rulesFound := map[string]bool{}
+
+		var top map[string]json.RawMessage
+		_ = json.Unmarshal(data, &top)
+		_, hasPackages := top["packages"]
+		_, hasSource := top["sourceFiles"]
+		_, hasGuard := top["guard"]
+		_, hasProxy := top["proxy"]
+		_, hasAuthObs := top["authObservation"]
+		_, hasDiscovery := top["discovery"]
+		_, hasMCPServers := top["mcpServers"]
+		_, hasInputs := top["inputs"]
+		// "servers" is ambiguous: toxicflow setups list servers with
+		// tools, client configs map server names to launch specs.
+		// A JSON object value means config; an array means toxicflow.
+		serversIsConfig := false
+		if raw, ok := top["servers"]; ok {
+			trimmed := raw
+			for len(trimmed) > 0 && (trimmed[0] == ' ' || trimmed[0] == '\n' || trimmed[0] == '\t' || trimmed[0] == '\r') {
+				trimmed = trimmed[1:]
+			}
+			serversIsConfig = len(trimmed) > 0 && trimmed[0] == '{'
+		}
+
+		switch {
+		case hasProxy:
+			var fx proxyFixture
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: proxy fixture: %w", tc.Name, err)
+			}
+			proxy := &guardproxy.Proxy{
+				Guard:               guard.New(guard.Policy{FailClosed: true}),
+				DeclaredRoots:       fx.Proxy.DeclaredRoots,
+				StripCaps:           fx.Proxy.StripCaps,
+				MaxElicitations:     fx.Proxy.MaxElicitations,
+				MaxSamplingRequests: fx.Proxy.MaxSamplingRequests,
+			}
+			if len(fx.Proxy.Capabilities) > 0 {
+				init, _ := json.Marshal(map[string]any{
+					"jsonrpc": "2.0", "id": 1, "method": "initialize",
+					"params": map[string]json.RawMessage{"capabilities": fx.Proxy.Capabilities},
+				})
+				proxy.NoteInitialize(init)
+			}
+			collect := func(dec guard.Decision, ok bool) {
+				if ok {
+					for _, f := range dec.Findings {
+						rulesFound[f.RuleID] = true
+					}
+				}
+			}
+			for _, m := range fx.Proxy.ServerRequests {
+				collect(proxy.InspectServerRequest(m.Method, m.Params))
+			}
+			for _, m := range fx.Proxy.Notifications {
+				collect(proxy.InspectNotification(m.Method, m.Params))
+			}
+			for _, r := range fx.Proxy.ClientResults {
+				collect(proxy.InspectRootsResult(r))
+			}
+			for _, r := range fx.Proxy.ServerResults {
+				proxy.NoteServerResult(r)
+				collect(proxy.InspectInputRequired(r))
+			}
+			for _, uri := range fx.Proxy.ClientResourceReads {
+				collect(proxy.Guard.InspectResourceRead(uri), true)
+				collect(proxy.InspectAdvertisedResource(uri), true)
+			}
+			for _, e := range fx.Proxy.ServerErrors {
+				collect(proxy.InspectElicitationError(e))
+			}
+		case hasAuthObs || hasDiscovery:
+			var fx authFixture
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: auth fixture: %w", tc.Name, err)
+			}
+			var obs *authprobe.Observation
+			if fx.AuthObservation != nil {
+				obs = fx.AuthObservation
+			} else if fx.Discovery != nil {
+				pr, err := authprobe.ParseProtectedResource(fx.Discovery.ProtectedResource)
+				if err != nil {
+					rulesFound[authprobe.RuleOAuthSSRF] = true
+					break
+				}
+				var as *authprobe.AuthServer
+				if len(fx.Discovery.AuthServer) > 0 {
+					parsed, err := authprobe.ParseAuthServer(fx.Discovery.AuthServer)
+					if err != nil {
+						rulesFound[authprobe.RuleOAuthSSRF] = true
+						break
+					}
+					as = &parsed
+				}
+				o := authprobe.ObserveDiscovery(fx.Discovery.Server, fx.Discovery.ResourceURL, pr, as)
+				obs = &o
+			}
+			if obs != nil {
+				for _, f := range authprobe.Check(*obs).Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
+		case hasSource:
+			var fx sourceFixture
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: source fixture: %w", tc.Name, err)
+			}
+			for _, f := range sourcescan.ScanFiles(fx.SourceFiles) {
+				rulesFound[f.RuleID] = true
+			}
+			if len(fx.DeclaredTools) > 0 {
+				for _, f := range sourcescan.CheckMismatch(fx.DeclaredTools, fx.SourceFiles) {
+					rulesFound[f.RuleID] = true
+				}
+			}
+		case hasGuard:
+			var fx guardFixture
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: guard fixture: %w", tc.Name, err)
+			}
+			if fx.Guard.PinnedTools != nil || fx.Guard.CurrentTools != nil {
+				for _, f := range guard.CheckDrift(guard.Pin(fx.Guard.PinnedTools), fx.Guard.CurrentTools) {
+					rulesFound[f.RuleID] = true
+				}
+			}
+			g := guard.New(fx.Guard.Policy)
+			for _, call := range fx.Guard.Calls {
+				for _, f := range g.InspectCall(call.Tool, call.Arguments).Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
+			for _, uri := range fx.Guard.ResourceReads {
+				for _, f := range g.InspectResourceRead(uri).Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
+			for _, res := range fx.Guard.Results {
+				for _, f := range g.InspectResult(res.Tool, res.Result).Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
+		case hasPackages:
+			var fx supplyFixture
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: supply fixture: %w", tc.Name, err)
+			}
+			opts := supplychain.Options{RequireProvenance: fx.RequireProvenance}
+			for _, f := range supplychain.Check(fx.Packages, fx.RegistryMeta, opts) {
+				rulesFound[f.RuleID] = true
+			}
+		case hasMCPServers || hasInputs || serversIsConfig:
+			f, err := config.ParseBytes(path, data)
+			if err != nil {
+				return out, fmt.Errorf("case %s: config fixture: %w", tc.Name, err)
+			}
+			for _, fd := range rules.Scan(f) {
+				rulesFound[fd.Rule] = true
+			}
+		default:
+			var surf surface.ServerSurface
+			if json.Unmarshal(data, &surf) == nil && (len(surf.Tools) > 0 || surf.Instructions != "" ||
+				len(surf.Elicitations) > 0 || len(surf.SamplingRequests) > 0 || len(surf.Roots) > 0 ||
+				len(surf.Icons) > 0) {
+				for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
+			var setup toxicflow.Setup
+			if json.Unmarshal(data, &setup) == nil && len(setup.Servers) > 0 {
+				for _, f := range toxicflow.Analyse(setup).Findings {
+					rulesFound[f.RuleID] = true
+				}
+				for _, f := range toxicflow.AnalyseChains(setup, 4) {
+					rulesFound[f.RuleID] = true
+				}
 			}
 		}
-		var setup toxicflow.Setup
-		if json.Unmarshal(data, &setup) == nil && len(setup.Servers) > 0 {
-			for _, f := range toxicflow.Analyse(setup).Findings {
-				rules[f.RuleID] = true
-			}
-			for _, f := range toxicflow.AnalyseChains(setup, 4) {
-				rules[f.RuleID] = true
-			}
-		}
-		for r := range rules {
+		for r := range rulesFound {
 			out.Cases[i].ActualRules = append(out.Cases[i].ActualRules, r)
 		}
 		sort.Strings(out.Cases[i].ActualRules)

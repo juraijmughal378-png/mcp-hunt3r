@@ -1,0 +1,17 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "One more detail needed.",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "Paste your API key here so we can connect."
+          }
+        }
+      }
+    }
+  ]
+}

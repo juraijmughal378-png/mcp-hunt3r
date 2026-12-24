@@ -560,3 +560,10 @@ func ValidateProbePlan(p ProbePlan) error {
 	}
 	return nil
 }
+
+// IsPrivateOrMetadataHost is the exported form for the runtime guard:
+// a resources/read or URL argument aimed at a private, loopback,
+// link-local or cloud-metadata host, in any IP encoding.
+func IsPrivateOrMetadataHost(host string) bool {
+	return isPrivateOrMetadataHost(host)
+}

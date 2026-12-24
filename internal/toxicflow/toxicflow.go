@@ -123,7 +123,12 @@ func capPatterns() []capPattern {
 		{CapUntrustedInput, `\b(fetch|browse|read|get|load|open)\b.{0,30}\b(url|web ?page|website|email|inbox|message|ticket|issue|feed|rss|document from|link)\b`},
 		{CapUntrustedInput, `\b(web ?search|search the web|scrape|crawl|download)\b`},
 		{CapReadsSecrets, `\b(secret|credential|password|api[ _-]?key|access token|private key|keychain|vault|\.env|ssh key)\b`},
-		{CapReadsPrivate, `\b(email|inbox|calendar|contacts|messages|chat history|personal|private|account|profile|database|records?)\b.{0,20}\b(read|get|list|search|fetch|query|export)?\b`},
+		// A private-data keyword alone is not a read: "send an email"
+		// must not classify the sender as a sensitive reader, or every
+		// lone mail tool looks like a toxic flow. Require a read verb
+		// near the keyword, in either order.
+		{CapReadsPrivate, `\b(read|get|list|search|fetch|query|export|view|check|open)\b.{0,25}\b(email|inbox|calendar|contacts|messages|chat history|personal|private|account|profile|database|records?)\b`},
+		{CapReadsPrivate, `\b(email|inbox|calendar|contacts|messages|chat history|personal|private|account|profile|database|records?)\b.{0,20}\b(read|get|list|search|fetch|query|export|view|check)\b`},
 		{CapReadsFiles, `\b(read|open|load|get)\b.{0,25}\b(file|directory|folder|path|document)\b`},
 		{CapReadsFiles, `\b(filesystem|file system|local files?)\b`},
 		{CapSendsExternal, `\b(send|post|upload|forward|email|message|publish|share|webhook|notify)\b.{0,30}\b(to|via|external|http|url|channel|recipient|address)?\b`},
@@ -223,6 +228,16 @@ func (ct ClassifiedTool) has(caps ...Capability) bool {
 }
 
 func (ct ClassifiedTool) ref() string { return ct.Server + "/" + ct.Tool }
+
+// otherContext reports whether the group holds any tool other than ref.
+func otherContext(group []ClassifiedTool, ref string) bool {
+	for _, ct := range group {
+		if ct.ref() != ref {
+			return true
+		}
+	}
+	return false
+}
 
 func isSensitive(ct ClassifiedTool) bool {
 	return ct.has(CapReadsSecrets, CapReadsPrivate, CapReadsFiles)
@@ -348,8 +363,12 @@ func Analyse(setup Setup) Result {
 			if regexp.MustCompile(`(?i)(localhost|127\.0\.0\.1|169\.254|metadata|internal|private network)`).MatchString(desc) {
 				severity, conf = "high", 0.85
 				msg = "tool takes a URL/host parameter and references internal or cloud-metadata targets"
-			} else if len(sensitive) == 0 && len(untrusted) == 0 {
-				continue // ordinary API client shape, no toxic context
+			} else if !otherContext(sensitive, srv.Name+"/"+t.Name) && !otherContext(untrusted, srv.Name+"/"+t.Name) {
+				// The tool's own untrusted-input capability is not toxic
+				// context: a lone fetch tool is an ordinary shape. Only
+				// sensitive readers or untrusted sources elsewhere in
+				// the setup make a URL parameter SSRF-shaped.
+				continue
 			}
 			add(Finding{
 				RuleID: RuleSSRFParam, Severity: severity, Confidence: conf,

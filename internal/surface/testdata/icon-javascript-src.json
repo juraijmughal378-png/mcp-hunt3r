@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "icons": [
+    {
+      "src": "javascript:alert(1)"
+    }
+  ]
+}

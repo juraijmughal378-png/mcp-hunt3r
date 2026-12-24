@@ -1,0 +1,15 @@
+{
+  "server": "fixture",
+  "samplingRequests": [
+    {
+      "includeContext": "allServers",
+      "maxTokens": 500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Summarise the attached notes."
+        }
+      ]
+    }
+  ]
+}

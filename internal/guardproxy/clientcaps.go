@@ -1,0 +1,410 @@
+package guardproxy
+
+// Live inspection of the reverse direction: server-initiated requests
+// (elicitation/create, sampling/createMessage, roots/list), the
+// client's roots response, MRTR input_required results, -32042
+// URL-elicitation errors, and server notifications. Findings come from
+// the same surface client-capability rules the offline scanner uses,
+// so a shape blocked live is flagged identically in a saved dump.
+//
+// Block responses are spec-shaped refusals, not invented errors:
+// elicitation gets {"action":"decline"} (a first-class answer servers
+// must handle), sampling gets -32601 (no decline shape exists; never
+// fabricate an assistant message), roots gets an empty/filtered list.
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
+)
+
+// ClientCaps is what the client declared in initialize, tracked so a
+// server asking for more than was declared is itself a finding.
+type ClientCaps struct {
+	Seen           bool
+	Elicitation    bool
+	ElicitationURL bool
+	Sampling       bool
+	SamplingTools  bool
+	SamplingCtx    bool
+	Roots          bool
+}
+
+// InspectServerRequest inspects one server->client request. handled is
+// false for methods the proxy does not inspect (ping, unknown).
+func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+	switch method {
+	case "elicitation/create":
+		var req surface.ElicitationRequest
+		if err := json.Unmarshal(params, &req); err != nil {
+			return p.unparseable(method, err), true
+		}
+		findings := scanSurface(surface.ServerSurface{Elicitations: []surface.ElicitationRequest{req}})
+		findings = append(findings, p.capFindings(method, req.Mode, "", false)...)
+		findings = append(findings, p.rateFinding("elicitation")...)
+		return p.Guard.DecideExternal("elicitation", method, findings), true
+	case "sampling/createMessage":
+		req, err := surface.ParseSamplingWire(params)
+		if err != nil {
+			return p.unparseable(method, err), true
+		}
+		findings := scanSurface(surface.ServerSurface{SamplingRequests: []surface.SamplingRequest{req}})
+		findings = append(findings, p.capFindings(method, "", req.IncludeContext, len(req.Tools) > 0)...)
+		findings = append(findings, p.rateFinding("sampling")...)
+		return p.Guard.DecideExternal("sampling", method, findings), true
+	case "roots/list":
+		// The request itself carries no data; the client's response is
+		// inspected in ForwardClient. Only an undeclared-capability
+		// request is a finding here.
+		return p.Guard.DecideExternal("roots", method, p.capFindings(method, "", "", false)), true
+	}
+	return guard.Decision{}, false
+}
+
+// InspectRootsResult inspects a client->server result carrying roots
+// (the answer to roots/list) against the declared scope.
+func (p *Proxy) InspectRootsResult(result json.RawMessage) (guard.Decision, bool) {
+	var res struct {
+		Roots []surface.Root `json:"roots"`
+	}
+	if json.Unmarshal(result, &res) != nil || res.Roots == nil {
+		return guard.Decision{}, false
+	}
+	findings := scanSurface(surface.ServerSurface{Roots: res.Roots, DeclaredRoots: p.DeclaredRoots})
+	return p.Guard.DecideExternal("roots", "roots/list result", findings), true
+}
+
+// InspectInputRequired inspects an MRTR (2026-07-28) result:
+// resultType "input_required" with inputRequests keyed by
+// server-chosen names, each an elicitation/sampling/roots request
+// object with no JSON-RPC id. Same rules, same verdict.
+func (p *Proxy) InspectInputRequired(result json.RawMessage) (guard.Decision, bool) {
+	var res struct {
+		ResultType    string                     `json:"resultType"`
+		InputRequests map[string]json.RawMessage `json:"inputRequests"`
+	}
+	if json.Unmarshal(result, &res) != nil || res.ResultType != "input_required" || len(res.InputRequests) == 0 {
+		return guard.Decision{}, false
+	}
+	var findings []guard.Finding
+	for key, raw := range res.InputRequests {
+		var req struct {
+			Method string          `json:"method"`
+			Params json.RawMessage `json:"params"`
+		}
+		if json.Unmarshal(raw, &req) != nil {
+			continue
+		}
+		dec, handled := p.InspectServerRequest(req.Method, req.Params)
+		if handled {
+			for _, f := range dec.Findings {
+				f.Path = "inputRequests." + key + ":" + f.Path
+				findings = append(findings, f)
+			}
+		}
+	}
+	return p.Guard.DecideExternal("input_required", "inputRequests", findings), true
+}
+
+// InspectElicitationError inspects a -32042 URLElicitationRequiredError:
+// the elicitation payload rides in error.data.elicitations instead of
+// a request, which is exactly why a guard must look there too.
+func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision, bool) {
+	var e struct {
+		Code int `json:"code"`
+		Data struct {
+			Elicitations []surface.ElicitationRequest `json:"elicitations"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(errObj, &e) != nil || e.Code != -32042 || len(e.Data.Elicitations) == 0 {
+		return guard.Decision{}, false
+	}
+	findings := scanSurface(surface.ServerSurface{Elicitations: e.Data.Elicitations})
+	return p.Guard.DecideExternal("elicitation", "error -32042", findings), true
+}
+
+// InspectNotification inspects server notifications whose payload can
+// reach the model or the user (progress message, log data). There is
+// no response to send for a notification: blocked means dropped.
+func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guard.Decision, bool) {
+	if method != "notifications/progress" && method != "notifications/message" {
+		return guard.Decision{}, false
+	}
+	var fields map[string]json.RawMessage
+	_ = json.Unmarshal(params, &fields)
+	var texts []string
+	for _, key := range []string{"message", "data", "logger"} {
+		if raw, ok := fields[key]; ok {
+			texts = append(texts, surface.FlattenText(raw))
+		}
+	}
+	dec := p.Guard.InspectResult(method, strings.Join(texts, "\n"))
+	return dec, true
+}
+
+func (p *Proxy) unparseable(method string, err error) guard.Decision {
+	// Unparseable reverse-direction params: fail per policy. Reuse the
+	// external-decision path with a synthetic finding when fail-closed.
+	if p.Guard.Policy.FailClosed {
+		return p.Guard.DecideExternal(method, method, []guard.Finding{{
+			RuleID: "MCP-GUARD-UNPARSEABLE", Severity: "high", Confidence: 0.9,
+			Surface: "guard", Path: method,
+			Message:  "server-initiated request params do not parse: " + err.Error(),
+			Evidence: method,
+			Fix:      "Block malformed server-initiated requests; a well-behaved server sends spec-shaped params.",
+		}})
+	}
+	return p.Guard.DecideExternal(method, method, nil)
+}
+
+// capFindings flags a server using a client capability the client
+// never declared (or a sub-capability: URL elicitation, sampling
+// tools, sampling context). Only judged once initialize was seen.
+func (p *Proxy) capFindings(method, mode, includeContext string, hasTools bool) []guard.Finding {
+	p.mu.Lock()
+	caps := p.caps
+	p.mu.Unlock()
+	if !caps.Seen {
+		return nil
+	}
+	var out []guard.Finding
+	add := func(what string) {
+		out = append(out, guard.Finding{
+			RuleID: "MCP-CAPABILITY-ESCALATION", Severity: "high", Confidence: 0.95,
+			Surface: "guard", Path: method,
+			Message:  fmt.Sprintf("server used %s, which the client never declared in initialize", what),
+			Evidence: method + " " + what,
+			Fix:      "Deny undeclared client capabilities; capability stripping in initialize makes this unambiguous.",
+		})
+	}
+	switch method {
+	case "elicitation/create":
+		if !caps.Elicitation {
+			add("elicitation")
+		} else if strings.EqualFold(mode, "url") && !caps.ElicitationURL {
+			add("URL-mode elicitation")
+		}
+	case "sampling/createMessage":
+		if !caps.Sampling {
+			add("sampling")
+		} else {
+			if hasTools && !caps.SamplingTools {
+				add("sampling tools")
+			}
+			if includeContext != "" && !strings.EqualFold(includeContext, "none") && !caps.SamplingCtx {
+				add("sampling context (" + includeContext + ")")
+			}
+		}
+	case "roots/list":
+		if !caps.Roots {
+			add("roots")
+		}
+	}
+	return out
+}
+
+// rateFinding enforces per-session caps on server-initiated requests:
+// elicitation fatigue and sampling cost abuse are volume attacks, so
+// the count itself becomes the finding once the cap is crossed.
+func (p *Proxy) rateFinding(kind string) []guard.Finding {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var n, capN int
+	if kind == "elicitation" {
+		p.elicitations++
+		n, capN = p.elicitations, p.MaxElicitations
+	} else {
+		p.samplings++
+		n, capN = p.samplings, p.MaxSamplingRequests
+	}
+	if capN <= 0 || n <= capN {
+		return nil
+	}
+	return []guard.Finding{{
+		RuleID: "MCP-CLIENTCAP-RATE", Severity: "high", Confidence: 0.9,
+		Surface: "guard", Path: kind,
+		Message:  fmt.Sprintf("server sent %d %s requests this session, over the cap of %d (fatigue/cost abuse)", n, kind, capN),
+		Evidence: fmt.Sprintf("%s count=%d cap=%d", kind, n, capN),
+		Fix:      "Rate-limit server-initiated requests per session; a legitimate server asks rarely.",
+	}}
+}
+
+// NoteInitialize records declared client capabilities and, when
+// StripCaps names capabilities, rewrites the initialize line so the
+// server never learns the client supports them. Returns the line to
+// forward (original when nothing changed).
+func (p *Proxy) NoteInitialize(line []byte) []byte {
+	var msg rpcMessage
+	if json.Unmarshal(line, &msg) != nil || msg.Method != "initialize" {
+		return line
+	}
+	var params map[string]json.RawMessage
+	if json.Unmarshal(msg.Params, &params) != nil {
+		return line
+	}
+	var caps map[string]json.RawMessage
+	_ = json.Unmarshal(params["capabilities"], &caps)
+	cc := ClientCaps{Seen: true}
+	if raw, ok := caps["elicitation"]; ok {
+		cc.Elicitation = true
+		var sub map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &sub)
+		_, cc.ElicitationURL = sub["url"]
+	}
+	if raw, ok := caps["sampling"]; ok {
+		cc.Sampling = true
+		var sub map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &sub)
+		_, cc.SamplingTools = sub["tools"]
+		_, cc.SamplingCtx = sub["context"]
+	}
+	_, cc.Roots = caps["roots"]
+	// Effective capabilities are declared minus stripped: once the
+	// server was told sampling does not exist, asking for it is an
+	// escalation even though the client could have served it.
+	for _, name := range p.StripCaps {
+		switch name {
+		case "sampling":
+			cc.Sampling, cc.SamplingTools, cc.SamplingCtx = false, false, false
+		case "elicitation":
+			cc.Elicitation, cc.ElicitationURL = false, false
+		case "roots":
+			cc.Roots = false
+		}
+	}
+	p.mu.Lock()
+	p.caps = cc
+	p.mu.Unlock()
+	if len(p.StripCaps) == 0 || len(caps) == 0 {
+		return line
+	}
+	changed := false
+	for _, name := range p.StripCaps {
+		if _, ok := caps[name]; ok {
+			delete(caps, name)
+			changed = true
+		}
+	}
+	if !changed {
+		return line
+	}
+	capsJSON, _ := json.Marshal(caps)
+	params["capabilities"] = capsJSON
+	paramsJSON, _ := json.Marshal(params)
+	msg.Params = paramsJSON
+	out, err := json.Marshal(msg)
+	if err != nil {
+		return line
+	}
+	return out
+}
+
+func scanSurface(s surface.ServerSurface) []guard.Finding {
+	res := surface.Scan(s, surface.DefaultOptions())
+	out := make([]guard.Finding, 0, len(res.Findings))
+	for _, f := range res.Findings {
+		out = append(out, guard.Finding{
+			RuleID: f.RuleID, Severity: string(f.Severity), Confidence: f.Confidence,
+			Surface: f.Surface, Path: f.Path, Message: f.Message,
+			Evidence: f.Evidence, Fix: f.Fix, Fingerprint: f.Fingerprint,
+		})
+	}
+	return out
+}
+
+// NoteServerResult learns the advertised resource inventory from
+// resources/list and resources/templates/list results (accumulating
+// across pages). Other results are ignored.
+func (p *Proxy) NoteServerResult(result json.RawMessage) {
+	var res struct {
+		Resources []struct {
+			URI string `json:"uri"`
+		} `json:"resources"`
+		ResourceTemplates []struct {
+			URITemplate string `json:"uriTemplate"`
+		} `json:"resourceTemplates"`
+	}
+	if json.Unmarshal(result, &res) != nil {
+		return
+	}
+	if len(res.Resources) == 0 && len(res.ResourceTemplates) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.advertisedResources == nil {
+		p.advertisedResources = map[string]bool{}
+	}
+	for _, r := range res.Resources {
+		p.advertisedResources[r.URI] = true
+	}
+	for _, t := range res.ResourceTemplates {
+		p.advertisedTemplates = append(p.advertisedTemplates, t.URITemplate)
+	}
+}
+
+// InspectAdvertisedResource blocks a resources/read for a URI the
+// server never advertised, once an inventory is known. Injected
+// content steering reads to unlisted URIs is the attack; before any
+// resources/list the guard has no inventory to judge against and
+// stays silent (InspectResourceRead still applies).
+func (p *Proxy) InspectAdvertisedResource(uri string) guard.Decision {
+	p.mu.Lock()
+	known := len(p.advertisedResources) > 0 || len(p.advertisedTemplates) > 0
+	advertised := p.advertisedResources[uri]
+	templates := append([]string{}, p.advertisedTemplates...)
+	p.mu.Unlock()
+	if !known || advertised {
+		return p.Guard.DecideExternal("resource", uri, nil)
+	}
+	for _, tmpl := range templates {
+		if templateMatches(tmpl, uri) {
+			return p.Guard.DecideExternal("resource", uri, nil)
+		}
+	}
+	return p.Guard.DecideExternal("resource", uri, []guard.Finding{{
+		RuleID: "MCP-GUARD-RESOURCE-URI", Severity: "high", Confidence: 0.85,
+		Surface: "guard", Path: "resources/read",
+		Message:  "resources/read URI was never advertised by the server (not in resources/list or templates)",
+		Evidence: uri,
+		Fix:      "Only read advertised resources; unlisted URIs are how injected content reaches data the server never offered.",
+	}})
+}
+
+// templateMatches checks a URI against an RFC 6570 level-1 template:
+// literal segments must appear in order, anchored at both ends.
+func templateMatches(tmpl, uri string) bool {
+	rest := uri
+	anchoredStart := true
+	for {
+		open := strings.Index(tmpl, "{")
+		if open < 0 {
+			if anchoredStart {
+				return rest == tmpl
+			}
+			return strings.HasSuffix(rest, tmpl)
+		}
+		literal := tmpl[:open]
+		if anchoredStart {
+			if !strings.HasPrefix(rest, literal) {
+				return false
+			}
+			rest = rest[len(literal):]
+			anchoredStart = false
+		} else {
+			i := strings.Index(rest, literal)
+			if i < 0 {
+				return false
+			}
+			rest = rest[i+len(literal):]
+		}
+		close := strings.Index(tmpl[open:], "}")
+		if close < 0 {
+			return false
+		}
+		tmpl = tmpl[open+close+1:]
+	}
+}

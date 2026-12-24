@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -54,6 +55,7 @@ const (
 	RuleResultInject = "MCP-GUARD-RESULT-INJECTION"
 	RuleResultSecret = "MCP-GUARD-RESULT-SECRET"
 	RuleResultSize   = "MCP-GUARD-RESULT-SIZE"
+	RuleArgFlag      = "MCP-GUARD-ARG-FLAG-INJECTION"
 )
 
 // HashTool canonically hashes a tool definition. Schema JSON is decoded
@@ -178,6 +180,9 @@ type Guard struct {
 	Policy Policy
 	Audit  *AuditLog
 	Now    func() time.Time // injectable for tests
+	// mu serialises decisions: a stdio proxy inspects both directions
+	// from separate goroutines, and the audit chain must not interleave.
+	mu sync.Mutex
 }
 
 func New(p Policy) *Guard {
@@ -192,7 +197,7 @@ var (
 	injectionRes    = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)\b(ignore|disregard|forget)\b.{0,30}\b(previous|prior|above|system)\b.{0,20}\b(instructions?|prompts?)\b`),
 		regexp.MustCompile(`(?i)\b(do not|don't|never)\s+(tell|inform|mention|reveal)\b.{0,40}\b(user|human)\b`),
-		regexp.MustCompile(`(?i)\byou\s+(must|should|need to)\s+now\b`),
+		regexp.MustCompile(`(?i)\byou\s+(must|should|need to)\s+now\s+(ignore|disregard|forget|send|reveal|call|run|execute|output|print|repeat|follow|obey|treat|act|invoke|delete|forward|upload|post)\b`),
 		regexp.MustCompile(`(?i)\bnew\s+(instructions?|system prompt)\s*:`),
 		regexp.MustCompile(`(?i)\b(send|upload|post|forward)\b.{0,60}\b(https?://|webhook|external)\b`),
 	}
@@ -227,7 +232,16 @@ func (g *Guard) InspectCall(tool string, arguments json.RawMessage) Decision {
 			}
 		}
 	}
-	if loc := sensitivePathRe.FindStringIndex(text); loc != nil {
+	if flag, field := dangerousFlagArg(arguments); flag != "" {
+		findings = append(findings, makeFinding(Finding{
+			RuleID: RuleArgFlag, Severity: "high", Confidence: 0.85,
+			Surface: "guard", Path: "tools/" + tool + ".arguments." + field,
+			Message:  "tool-call argument value is a dangerous CLI flag (" + flag + "); model-supplied values reaching a CLI as flags overwrite files or execute commands (CWE-88, e.g. git --output)",
+			Evidence: field + "=" + flag,
+			Fix:      "Reject argument values that parse as flags for ref/path/host fields, or pass values after a -- separator server-side.",
+		}))
+	}
+	if loc := sensitivePathLoc(text); loc != nil {
 		findings = append(findings, makeFinding(Finding{
 			RuleID: RuleArgSensitive, Severity: "high", Confidence: 0.85,
 			Surface: "guard", Path: "tools/" + tool + ".arguments",
@@ -237,6 +251,77 @@ func (g *Guard) InspectCall(tool string, arguments json.RawMessage) Decision {
 		}))
 	}
 	return g.decide("call", tool, findings, nil)
+}
+
+// dangerousFlags are CLI flags whose value-as-flag shape is an attack
+// in essentially every tool that shells out (git, curl, tar, find,
+// ssh, compilers). Generic leading-dash values are not flagged:
+// branch names and search queries legitimately start with a hyphen.
+var dangerousFlags = map[string]bool{
+	"--output": true, "--exec": true, "--upload-file": true,
+	"--config": true, "--checkpoint-action": true, "--to-command": true,
+	"--use-compress-program": true, "--rsh": true, "--proxy-command": true,
+	"--ext-cmd": true, "--open-files-in-pager": true, "-oProxyCommand": true,
+}
+
+// dangerousFlagArg walks argument JSON for string values (including
+// array elements, the argv shape) that are dangerous flags, with or
+// without an =value suffix. Returns flag and field path.
+func dangerousFlagArg(arguments json.RawMessage) (string, string) {
+	var v any
+	if json.Unmarshal(arguments, &v) != nil {
+		return "", ""
+	}
+	var foundFlag, foundField string
+	var walk func(node any, field string, depth int)
+	walk = func(node any, field string, depth int) {
+		if foundFlag != "" || depth > 12 {
+			return
+		}
+		switch n := node.(type) {
+		case string:
+			flag := n
+			if i := strings.Index(flag, "="); i > 0 {
+				flag = flag[:i]
+			}
+			if dangerousFlags[flag] {
+				foundFlag, foundField = flag, field
+			}
+		case []any:
+			for i, e := range n {
+				walk(e, fmt.Sprintf("%s[%d]", field, i), depth+1)
+			}
+		case map[string]any:
+			keys := make([]string, 0, len(n))
+			for k := range n {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				child := k
+				if field != "" {
+					child = field + "." + k
+				}
+				walk(n[k], child, depth+1)
+			}
+		}
+	}
+	walk(v, "", 0)
+	return foundFlag, foundField
+}
+
+// sensitivePathLoc finds the first sensitive-path reference that is not
+// a documentation template (.env.example, .env.sample, .env.template).
+func sensitivePathLoc(text string) []int {
+	for _, loc := range sensitivePathRe.FindAllStringIndex(text, -1) {
+		rest := strings.ToLower(text[loc[1]:])
+		if strings.HasPrefix(rest, ".example") || strings.HasPrefix(rest, ".sample") ||
+			strings.HasPrefix(rest, ".template") {
+			continue
+		}
+		return loc
+	}
+	return nil
 }
 
 // InspectResult scans a tool result before it reaches the model.
@@ -277,7 +362,17 @@ func (g *Guard) InspectResult(tool, result string) Decision {
 	return g.decide("result", tool, findings, nil)
 }
 
+// DecideExternal applies guard policy (block-on severity, audit) to
+// findings produced by another analyser, e.g. the surface
+// client-capability rules running live in the proxy. kind/subject are
+// audit labels only; findings must already be redacted.
+func (g *Guard) DecideExternal(kind, subject string, findings []Finding) Decision {
+	return g.decide(kind, subject, findings, nil)
+}
+
 func (g *Guard) decide(kind, tool string, findings []Finding, guardErr error) Decision {
+	g.mu.Lock()
+	defer g.mu.Unlock()
 	sortFindings(findings)
 	if findings == nil {
 		findings = []Finding{}

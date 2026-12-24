@@ -516,16 +516,33 @@ func cmdGuard(args []string) int {
 	pinsPath := fs.String("pins", "", "approved tool pin set (JSON); drift is reported on tools/list")
 	auditPath := fs.String("audit", "", "append guard audit entries (JSONL, verdicts only)")
 	failOpen := fs.Bool("fail-open", false, "allow on guard error instead of blocking (default fail-closed)")
+	stripCaps := fs.String("strip-caps", "", "comma-separated client capabilities to hide from the server (sampling,elicitation,roots)")
+	maxElicit := fs.Int("max-elicitations", 20, "per-session cap on server elicitation requests (0 = unlimited)")
+	maxSampling := fs.Int("max-sampling", 50, "per-session cap on server sampling requests (0 = unlimited)")
+	declaredRoot := fs.String("declared-root", "", "operator-declared root URI; roots results outside it are blocked")
 	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
-		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r guard [--pins f] [--audit f] [--fail-open] -- <server command> [args...]")
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r guard [--pins f] [--audit f] [--fail-open] [--strip-caps sampling,roots] [--declared-root file:///project] -- <server command> [args...]")
 		return 1
 	}
 	g := guard.New(guard.Policy{FailClosed: !*failOpen})
-	proxy := &guardproxy.Proxy{Guard: g, OnDrift: func(drift []guard.Finding) {
-		for _, f := range drift {
-			fmt.Fprintf(os.Stderr, "guard: drift [%s] %s %s\n", f.Severity, f.RuleID, f.Path)
-		}
-	}}
+	proxy := &guardproxy.Proxy{Guard: g,
+		MaxElicitations: *maxElicit, MaxSamplingRequests: *maxSampling,
+		OnDrift: func(drift []guard.Finding) {
+			for _, f := range drift {
+				fmt.Fprintf(os.Stderr, "guard: drift [%s] %s %s\n", f.Severity, f.RuleID, f.Path)
+			}
+		},
+		OnClientCap: func(method string, findings []guard.Finding) {
+			for _, f := range findings {
+				fmt.Fprintf(os.Stderr, "guard: %s [%s] %s %s\n", method, f.Severity, f.RuleID, f.Path)
+			}
+		}}
+	if *stripCaps != "" {
+		proxy.StripCaps = strings.Split(*stripCaps, ",")
+	}
+	if *declaredRoot != "" {
+		proxy.DeclaredRoots = []surface.Root{{URI: *declaredRoot}}
+	}
 	if *pinsPath != "" {
 		pins, err := guardproxy.LoadPins(*pinsPath)
 		if err != nil {
@@ -551,16 +568,21 @@ func cmdGuard(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
+	// Both directions write to stdout (client replies) and to the
+	// child's stdin (forwarded calls + refusals): serialise each
+	// stream so JSON-RPC lines can never interleave mid-line.
+	stdout := &lockedWriter{w: os.Stdout}
+	childStdin := &lockedWriter{w: childIn}
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_, _ = proxy.ForwardClient(os.Stdin, childIn, os.Stdout)
+		_, _ = proxy.ForwardClient(os.Stdin, childStdin, stdout)
 		_ = childIn.Close()
 	}()
 	go func() {
 		defer wg.Done()
-		_, _ = proxy.ForwardServer(childOut, os.Stdout, nil)
+		_, _ = proxy.ForwardServer(childOut, stdout, childStdin, nil)
 	}()
 	wg.Wait()
 	_ = cmd.Wait()
@@ -572,6 +594,17 @@ func cmdGuard(args []string) int {
 		}
 	}
 	return 0
+}
+
+type lockedWriter struct {
+	mu sync.Mutex
+	w  interface{ Write([]byte) (int, error) }
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Write(p)
 }
 
 // cmdProbeV2 is the explicit-probe path: it starts each named stdio

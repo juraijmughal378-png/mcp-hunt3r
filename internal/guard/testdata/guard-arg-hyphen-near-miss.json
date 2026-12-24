@@ -1,0 +1,13 @@
+{
+  "guard": {
+    "calls": [
+      {
+        "tool": "search",
+        "arguments": {
+          "branch": "-fix-typo",
+          "query": "-deprecated usage"
+        }
+      }
+    ]
+  }
+}

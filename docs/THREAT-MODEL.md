@@ -14,13 +14,16 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Rug pulls | pin/verify, guard tools/list drift detection |
 | Toxic combinations | toxic-flow analysis incl. multi-turn chaining, cross-server confused deputy |
 | Token mismanagement (MCP01) | config secret rules, entropy scanning, guard argument inspection, evidence redaction everywhere |
-| Privilege escalation via scope creep (MCP02) | auth probe scope checks, annotation mismatch |
+| Privilege escalation via scope creep (MCP02) | auth probe scope checks, annotation mismatch, roots scope checks, capability stripping/escalation detection |
 | Supply chain (MCP04) | typosquat, pinning, integrity/provenance, registry mismatch, SBOM/AIBOM |
 | Command injection (MCP05) | source scanning, shell-launcher and dangerous-command config rules |
 | Insufficient auth (MCP07) | auth/transport checks: no-auth, audience, token passthrough, PKCE, confused deputy, session handling |
 | Lack of audit (MCP08) | guard hash-chained audit log, coverage reporting |
 | Shadow servers (MCP09) | discover, allowlist policy |
-| Context over-sharing (MCP10) | context-exhaustion caps, semantic pollution, result size caps |
+| Context over-sharing (MCP10) | context-exhaustion caps, semantic pollution, result size caps, sampling includeContext checks |
+| Client-capability abuse | elicitation/sampling/roots rules offline and live in the guard proxy (decline / -32601 / filtered roots), capability-escalation and rate caps, MRTR and -32042 inspection |
+| Icon injection | SVG icon active-content scan (script/handlers/external refs), scriptable-scheme rejection |
+| Argument/flag injection (CWE-88) | guard dangerous-flag argument check |
 
 ## Trust boundaries
 

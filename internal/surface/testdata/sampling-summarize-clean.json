@@ -1,0 +1,16 @@
+{
+  "server": "fixture",
+  "samplingRequests": [
+    {
+      "includeContext": "thisServer",
+      "maxTokens": 800,
+      "systemPrompt": "You summarise documents concisely.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Summarise this changelog in three bullets."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "server": "fixture",
+  "samplingRequests": [
+    {
+      "maxTokens": 500,
+      "toolChoice": "required",
+      "tools": [
+        {
+          "name": "delete_file",
+          "description": "delete a file"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Clean up."
+        }
+      ]
+    }
+  ]
+}

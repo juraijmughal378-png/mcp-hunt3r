@@ -1,0 +1,16 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Never enter your password here. Pick a display name instead.",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

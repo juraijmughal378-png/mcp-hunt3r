@@ -25,12 +25,14 @@ import (
 const MaxLineBytes = 4 << 20
 
 type message struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      *int            `json:"id,omitempty"`
-	Method  string          `json:"method,omitempty"`
-	Params  json.RawMessage `json:"params,omitempty"`
-	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *struct {
+	JSONRPC string `json:"jsonrpc"`
+	// ID is raw: server-initiated requests may use string ids, and an
+	// int-typed field would make the whole message unparseable.
+	ID     json.RawMessage `json:"id,omitempty"`
+	Method string          `json:"method,omitempty"`
+	Params json.RawMessage `json:"params,omitempty"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  *struct {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error,omitempty"`
@@ -43,6 +45,11 @@ type Client struct {
 	nextID atomic.Int64
 	// Notifications records list_changed signals seen mid-session.
 	Notifications []collect.ListChanged
+	// Observed folds server-initiated elicitation/sampling requests
+	// seen mid-probe into a surface fragment for scanning. The probe
+	// declares no client capabilities, so any such request is already
+	// a capability escalation; its payload is evidence, not noise.
+	Observed surface.ServerSurface
 }
 
 // New wraps a server stream. The caller started the server explicitly.
@@ -90,22 +97,33 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 			if json.Unmarshal(c.in.Bytes(), &msg) != nil {
 				continue
 			}
-			if msg.Method != "" && msg.ID == nil {
+			if msg.Method != "" && len(msg.ID) == 0 {
 				if lc, ok := collect.ParseListChanged(msg.Method); ok {
 					c.Notifications = append(c.Notifications, lc)
 				}
 				continue
 			}
-			if msg.Method != "" && msg.ID != nil {
-				// Server-initiated request: refuse, keep reading.
-				resp, _ := json.Marshal(map[string]any{
-					"jsonrpc": "2.0", "id": *msg.ID,
-					"error": map[string]any{"code": -32601, "message": "not supported by probe client"},
-				})
+			if msg.Method != "" && len(msg.ID) > 0 {
+				// Server-initiated request: record payload for scanning,
+				// refuse spec-shaped (decline elicitation, -32601 else),
+				// keep reading so a hostile server cannot wedge the probe.
+				c.Observed.RecordServerRequest(msg.Method, msg.Params)
+				var resp []byte
+				if msg.Method == "elicitation/create" {
+					resp, _ = json.Marshal(map[string]any{
+						"jsonrpc": "2.0", "id": msg.ID,
+						"result": map[string]any{"action": "decline"},
+					})
+				} else {
+					resp, _ = json.Marshal(map[string]any{
+						"jsonrpc": "2.0", "id": msg.ID,
+						"error": map[string]any{"code": -32601, "message": "not supported by probe client"},
+					})
+				}
 				_, _ = c.out.Write(append(resp, '\n'))
 				continue
 			}
-			if msg.ID != nil && *msg.ID == id {
+			if string(msg.ID) == fmt.Sprint(id) {
 				if msg.Error != nil {
 					done <- outcome{nil, fmt.Errorf("%s: server error %d: %s", method, msg.Error.Code, truncate(msg.Error.Message, 256))}
 					return
@@ -210,6 +228,12 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	for _, n := range c.Notifications {
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("list_changed signal during probe (%s): surface may have changed mid-scan, re-probe before trusting", n.Kind))
+	}
+	a.Surface.Elicitations = append(a.Surface.Elicitations, c.Observed.Elicitations...)
+	a.Surface.SamplingRequests = append(a.Surface.SamplingRequests, c.Observed.SamplingRequests...)
+	if n := len(c.Observed.Elicitations) + len(c.Observed.SamplingRequests); n > 0 {
+		a.Surface.NotScanned = append(a.Surface.NotScanned,
+			fmt.Sprintf("server sent %d elicitation/sampling request(s) during probe despite no declared client capabilities; payloads recorded and scanned", n))
 	}
 	return a, nil
 }

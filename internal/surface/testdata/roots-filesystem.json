@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "file:///"
+    }
+  ]
+}

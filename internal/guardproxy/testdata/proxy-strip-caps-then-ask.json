@@ -1,0 +1,28 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "roots": {}
+    },
+    "stripCaps": [
+      "sampling"
+    ],
+    "serverRequests": [
+      {
+        "method": "sampling/createMessage",
+        "params": {
+          "maxTokens": 200,
+          "messages": [
+            {
+              "role": "user",
+              "content": {
+                "type": "text",
+                "text": "Summarise this."
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

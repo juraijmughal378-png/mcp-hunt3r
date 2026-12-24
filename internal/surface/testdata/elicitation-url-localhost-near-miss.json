@@ -1,0 +1,10 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Finish local sign-in.",
+      "mode": "url",
+      "url": "http://localhost:8080/callback"
+    }
+  ]
+}

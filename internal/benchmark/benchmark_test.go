@@ -14,8 +14,13 @@ func TestSeedCorpusParses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Cases) != 9 {
-		t.Fatalf("expected 9 seed cases, got %d", len(c.Cases))
+	// Corpus only grows: 7 seed cases at v1.0.0, 190 after the
+	// 2026-12-24/25 growth sessions (surface/toxicflow, config/supplychain,
+	// sourcescan/guard, authprobe/discovery, then client-capability
+	// abuse). Assert a floor, not an exact count, so adding labelled
+	// cases never breaks this test.
+	if len(c.Cases) < 190 {
+		t.Fatalf("expected at least 190 corpus cases, got %d", len(c.Cases))
 	}
 }
 

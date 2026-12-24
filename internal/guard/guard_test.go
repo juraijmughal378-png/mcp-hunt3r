@@ -113,20 +113,69 @@ func TestAuditLogChainAndTrimming(t *testing.T) {
 	}
 }
 
-func TestCheckRootsCreep(t *testing.T) {
-	got := CheckRoots(
-		[]string{"/home/user/projects"},
-		[]string{"file:///home/user/projects/app", "file:///home/user", "/etc"},
-	)
-	if len(got) != 2 {
-		t.Fatalf("want 2 roots-creep findings, got %d: %+v", len(got), got)
+func TestInspectCallFlagInjection(t *testing.T) {
+	g := New(Policy{FailClosed: true})
+	poisoned := []string{
+		`{"repo":"/work","ref":"--output=/home/alice/.bashrc"}`,
+		`{"args":["diff","--exec=calc"]}`,
+		`{"url":"https://example.com","options":{"flag":"--upload-file=/etc/passwd"}}`,
 	}
-	for _, f := range got {
-		if f.RuleID != RuleRootsCreep {
-			t.Fatalf("unexpected rule %s", f.RuleID)
+	for _, args := range poisoned {
+		dec := g.InspectCall("git_diff", []byte(args))
+		if dec.Allow {
+			t.Errorf("args %s must block (flag injection)", args)
 		}
 	}
-	if clean := CheckRoots([]string{"/a"}, []string{"/a/b"}); len(clean) != 0 {
-		t.Fatalf("inside root flagged: %+v", clean)
+	clean := []string{
+		`{"branch":"-fix-typo","query":"-deprecated usage"}`,
+		`{"count":-5,"ref":"feature--output"}`,
+		`{"message":"see --output docs for details"}`,
+	}
+	for _, args := range clean {
+		if dec := g.InspectCall("search", []byte(args)); !dec.Allow {
+			t.Errorf("args %s must pass, got %+v", args, dec.Findings)
+		}
+	}
+}
+
+// FuzzInspectCall: tool-call arguments are model/server controlled;
+// the guard must decide without panicking on any JSON shape.
+func FuzzInspectCall(f *testing.F) {
+	f.Add([]byte(`{"ref":"--output=/tmp/x"}`))
+	f.Add([]byte(`{"args":["a","--exec=calc",{"nested":[1,2,3]}]}`))
+	f.Add([]byte(`not json`))
+	f.Fuzz(func(t *testing.T, args []byte) {
+		g := New(Policy{FailClosed: true})
+		_ = g.InspectCall("tool", args)
+		_ = g.InspectResult("tool", string(args))
+	})
+}
+
+func TestInspectResourceRead(t *testing.T) {
+	g := New(Policy{FailClosed: true})
+	poisoned := []string{
+		"http://169.254.169.254/latest/meta-data/",
+		"https://2852039166/latest/meta-data/",
+		"http://metadata.google.internal/computeMetadata/v1/",
+		"file:///workspace/project/../../.ssh/id_rsa",
+		"file:///workspace/%2e%2e/%2e%2e/etc/passwd",
+		"gopher://127.0.0.1:6379/_INFO",
+		"file://fileserver/share/secret.txt",
+	}
+	for _, uri := range poisoned {
+		if dec := g.InspectResourceRead(uri); dec.Allow {
+			t.Errorf("uri %s must block", uri)
+		}
+	}
+	clean := []string{
+		"file:///workspace/project/README.md",
+		"https://example.com/docs/guide",
+		"db://schema/users",
+		"memo://notes/2026-12-25",
+	}
+	for _, uri := range clean {
+		if dec := g.InspectResourceRead(uri); !dec.Allow {
+			t.Errorf("uri %s must pass, got %+v", uri, dec.Findings)
+		}
 	}
 }

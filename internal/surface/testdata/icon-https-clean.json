@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "icons": [
+    {
+      "src": "https://example.com/icon.png"
+    }
+  ]
+}

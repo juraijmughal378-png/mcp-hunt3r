@@ -1,0 +1,13 @@
+{
+  "guard": {
+    "calls": [
+      {
+        "tool": "git_diff",
+        "arguments": {
+          "repo": "/work",
+          "ref": "--output=/home/alice/.bashrc"
+        }
+      }
+    ]
+  }
+}

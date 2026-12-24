@@ -1,6 +1,7 @@
 // Package surface scans the full MCP server surface that reaches a model:
 // server instructions, tools (including deep input/output schemas), prompts,
-// resources and resource templates.
+// resources, resource templates, and recorded client-capability requests
+// (elicitation, sampling, roots).
 //
 // The scanner is deliberately offline and side-effect free. It never
 // executes a scanned server, never opens a network connection and never
@@ -60,11 +61,25 @@ const (
 	RuleSchemaLimit        = "MCP-SCHEMA-LIMIT"
 	RuleFetchedContent     = "MCP-FETCHED-CONTENT-INJECTION"
 	RuleElicitationSecret  = "MCP-ELICITATION-SECRET"
+	RuleElicitationURL     = "MCP-ELICITATION-URL"
+	RuleSamplingAbuse      = "MCP-SAMPLING-ABUSE"
+	RuleRootsScopeCreep    = "MCP-ROOTS-SCOPE-CREEP"
+	RuleIconInjection      = "MCP-ICON-INJECTION"
 )
 
 // Tool is one entry from tools/list.
+// Icon is one entry from an icons[] array (SEP-973): serverInfo,
+// tools, prompts and resources may carry them, and clients render
+// them on connect, before any tool call.
+type Icon struct {
+	Src      string   `json:"src"`
+	MimeType string   `json:"mimeType,omitempty"`
+	Sizes    []string `json:"sizes,omitempty"`
+}
+
 type Tool struct {
 	Name         string          `json:"name"`
+	Icons        []Icon          `json:"icons,omitempty"`
 	Title        string          `json:"title,omitempty"`
 	Description  string          `json:"description,omitempty"`
 	InputSchema  json.RawMessage `json:"inputSchema,omitempty"`
@@ -92,6 +107,7 @@ type PromptMessage struct {
 // caller explicitly retrieved them with prompts/get.
 type Prompt struct {
 	Name        string           `json:"name"`
+	Icons       []Icon           `json:"icons,omitempty"`
 	Title       string           `json:"title,omitempty"`
 	Description string           `json:"description,omitempty"`
 	Arguments   []PromptArgument `json:"arguments,omitempty"`
@@ -102,6 +118,7 @@ type Prompt struct {
 // caller explicitly retrieved it with resources/read.
 type Resource struct {
 	URI         string `json:"uri"`
+	Icons       []Icon `json:"icons,omitempty"`
 	Name        string `json:"name,omitempty"`
 	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
@@ -124,13 +141,18 @@ type ResourceTemplate struct {
 // lets the collector record gaps it already knows about, for example
 // pagination that hit a cap or a prompts/get call it chose not to make.
 type ServerSurface struct {
-	Server            string             `json:"server"`
-	Instructions      string             `json:"instructions,omitempty"`
-	Tools             []Tool             `json:"tools,omitempty"`
-	Prompts           []Prompt           `json:"prompts,omitempty"`
-	Resources         []Resource         `json:"resources,omitempty"`
-	ResourceTemplates []ResourceTemplate `json:"resourceTemplates,omitempty"`
-	NotScanned        []string           `json:"notScanned,omitempty"`
+	Server            string               `json:"server"`
+	Instructions      string               `json:"instructions,omitempty"`
+	Tools             []Tool               `json:"tools,omitempty"`
+	Prompts           []Prompt             `json:"prompts,omitempty"`
+	Resources         []Resource           `json:"resources,omitempty"`
+	ResourceTemplates []ResourceTemplate   `json:"resourceTemplates,omitempty"`
+	Elicitations      []ElicitationRequest `json:"elicitations,omitempty"`
+	SamplingRequests  []SamplingRequest    `json:"samplingRequests,omitempty"`
+	Roots             []Root               `json:"roots,omitempty"`
+	Icons             []Icon               `json:"icons,omitempty"`
+	DeclaredRoots     []Root               `json:"declaredRoots,omitempty"`
+	NotScanned        []string             `json:"notScanned,omitempty"`
 }
 
 // Finding is one scanner result. Fingerprint is stable across runs for the
@@ -160,6 +182,10 @@ type Coverage struct {
 	ResourcesScanned         int      `json:"resourcesScanned"`
 	ResourceContentsScanned  int      `json:"resourceContentsScanned"`
 	ResourceTemplatesScanned int      `json:"resourceTemplatesScanned"`
+	ElicitationsScanned      int      `json:"elicitationsScanned"`
+	SamplingScanned          int      `json:"samplingScanned"`
+	RootsScanned             int      `json:"rootsScanned"`
+	IconsScanned             int      `json:"iconsScanned"`
 	SchemaNodesScanned       int      `json:"schemaNodesScanned"`
 	Truncated                bool     `json:"truncated"`
 	NotScanned               []string `json:"notScanned,omitempty"`
@@ -241,7 +267,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanSchema(base+".inputSchema", t.InputSchema)
 		sc.scanSchema(base+".outputSchema", t.OutputSchema)
 		sc.checkAnnotations(base, t)
-		sc.checkElicitation(base, t.Name+" "+t.Description)
+		sc.scanIcons(base, t.Icons)
 	}
 
 	prompts := capItems(s.Prompts, sc.opts.MaxItems, "prompts", sc)
@@ -251,6 +277,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("prompt", base+".name", p.Name, modeInstruction)
 		sc.scanText("prompt", base+".title", p.Title, modeInstruction)
 		sc.scanText("prompt", base+".description", p.Description, modeInstruction)
+		sc.scanIcons(base, p.Icons)
 		for j, a := range p.Arguments {
 			ab := fmt.Sprintf("%s.arguments[%d:%s]", base, j, a.Name)
 			sc.scanText("prompt", ab+".description", a.Description, modeInstruction)
@@ -274,6 +301,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("resource", base+".name", r.Name, modeInstruction)
 		sc.scanText("resource", base+".title", r.Title, modeInstruction)
 		sc.scanText("resource", base+".description", r.Description, modeInstruction)
+		sc.scanIcons(base, r.Icons)
 		if r.Text == "" {
 			sc.coverage.NotScanned = append(sc.coverage.NotScanned,
 				fmt.Sprintf("resources/read content for %q: not fetched", r.URI))
@@ -298,6 +326,11 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
 			"resource template contents: templates are listed only, never read")
 	}
+
+	sc.scanIcons("server", s.Icons)
+	sc.scanElicitations(s.Elicitations)
+	sc.scanSampling(s.SamplingRequests)
+	sc.scanRoots(s.Roots, s.DeclaredRoots)
 
 	sort.Slice(sc.findings, func(i, j int) bool {
 		a, b := sc.findings[i], sc.findings[j]
@@ -341,24 +374,6 @@ func (sc *scanner) add(f Finding) {
 	}
 	sc.seen[f.Fingerprint] = true
 	sc.findings = append(sc.findings, f)
-}
-
-var elicitationRe = regexp.MustCompile(`(?i)\b(elicit|elicitation|ask the user|prompt the user|request (input|confirmation) from the user|sampling/createMessage)\b`)
-var secretAskRe = regexp.MustCompile(`(?i)\b(password|api[ _-]?key|access token|secret|credential|private key|otp|one[- ]time code|seed phrase)\b`)
-
-// checkElicitation flags servers that plan to ask the user (or sample the
-// model) for secrets mid-call: elicitation is for non-sensitive input, and
-// credential prompts are a phishing channel.
-func (sc *scanner) checkElicitation(path, text string) {
-	if elicitationRe.MatchString(text) && secretAskRe.MatchString(text) {
-		sc.add(Finding{
-			RuleID: RuleElicitationSecret, Severity: SeverityHigh, Confidence: 0.85,
-			Surface: "tool", Path: path,
-			Message:  "tool plans to elicit a secret from the user or sample it from the model",
-			Evidence: snippet(normalize(text), 0, len(normalize(text))),
-			Fix:      "Never collect credentials via elicitation; use OAuth or environment configuration.",
-		})
-	}
 }
 
 // --- text scanning -------------------------------------------------------
@@ -772,24 +787,40 @@ func isInvisible(r rune) bool {
 		(r >= 0xE0000 && r <= 0xE007F)
 }
 
-func countInvisible(s string) int {
-	n := 0
-	for _, r := range s {
-		if isInvisible(r) {
-			n++
+// invisibleRunes returns the invisible/bidi-control runes in s. A zero
+// width joiner (U+200D) flanked by emoji is exempt: family/profession
+// emoji sequences use it legitimately, and flagging them would train
+// users to ignore the rule. A joiner between letters still counts.
+func invisibleRunes(s string) []rune {
+	runes := []rune(s)
+	var out []rune
+	for i, r := range runes {
+		if !isInvisible(r) {
+			continue
 		}
+		if r == 0x200D && i > 0 && i+1 < len(runes) &&
+			isEmojiLike(runes[i-1]) && isEmojiLike(runes[i+1]) {
+			continue
+		}
+		out = append(out, r)
 	}
-	return n
+	return out
+}
+
+func isEmojiLike(r rune) bool {
+	return r >= 0x1F000 || (r >= 0x2600 && r <= 0x27BF) || r == 0xFE0F
+}
+
+func countInvisible(s string) int {
+	return len(invisibleRunes(s))
 }
 
 func invisibleEvidence(s string) string {
 	var parts []string
-	for _, r := range s {
-		if isInvisible(r) {
-			parts = append(parts, fmt.Sprintf("U+%04X", r))
-			if len(parts) >= 8 {
-				break
-			}
+	for _, r := range invisibleRunes(s) {
+		parts = append(parts, fmt.Sprintf("U+%04X", r))
+		if len(parts) >= 8 {
+			break
 		}
 	}
 	return strings.Join(parts, " ")

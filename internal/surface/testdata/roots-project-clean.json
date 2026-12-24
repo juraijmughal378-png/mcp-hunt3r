@@ -1,0 +1,9 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "file:///workspace/project",
+      "name": "project"
+    }
+  ]
+}
