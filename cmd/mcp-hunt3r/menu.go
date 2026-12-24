@@ -16,18 +16,18 @@ const banner = `
 ╚═╝     ╚═╝ ╚═════╝╚═╝           ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝   ╚═╝   ╚═════╝ ╚═╝  ╚═╝`
 
 func cmdMenu() int {
-	red, cyan, reset := "\033[31m", "\033[36m", "\033[0m"
+	red, cyan, reset, green, yellow, magenta := "\033[31m", "\033[36m", "\033[0m", "\033[32m", "\033[33m", "\033[35m"
 	fmt.Println(red + banner + reset)
 	fmt.Printf("\n  MCP-HUNT3R  %sv%s%s\n", cyan, version, reset)
-	fmt.Println("  Coded by Juraij Sadaqat (Dr4g0n J)")
-	fmt.Println("  github: https://github.com/juraijmughal378-png/mcp-hunt3r")
+	fmt.Println(green + "  Coded by Juraij Sadaqat (Dr4g0n J)" + reset)
+	fmt.Println(magenta + "  github: https://github.com/juraijmughal378-png/mcp-hunt3r" + reset)
 	fmt.Println(cyan + "  For authorised security assessments only." + reset)
-	fmt.Println("\nSelect an option:")
-	fmt.Println("[1] Scan MCP config              [5] Toxic-flow analysis")
-	fmt.Println("[2] Discover MCP configs         [6] Supply-chain check")
-	fmt.Println("[3] Probe live server            [7] Source-code scan")
-	fmt.Println("[4] Fix config (diff-first)      [8] About")
-	fmt.Println("[0] Exit")
+	fmt.Println(yellow + "\nSelect an option:" + reset)
+	fmt.Println(cyan + "[1] Scan MCP config              [5] Toxic-flow analysis" + reset)
+	fmt.Println(cyan + "[2] Discover MCP configs         [6] Supply-chain check" + reset)
+	fmt.Println(cyan + "[3] Probe live server            [7] Source-code scan" + reset)
+	fmt.Println(cyan + "[4] Fix config (diff-first)      [8] About" + reset)
+	fmt.Println(cyan + "[0] Exit" + reset)
 	fmt.Print("\nEnter your choice: ")
 	r := bufio.NewReader(os.Stdin)
 	choice, _ := r.ReadString('\n')
