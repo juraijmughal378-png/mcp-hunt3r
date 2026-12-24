@@ -196,10 +196,10 @@ func (r *Report) Text() string {
 	fmt.Fprintf(&b, "\033[36m\033[1m🐉 MCP-HUNT3R scan:\033[0m %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]\n",
 		len(r.Files), len(r.Findings), r.Summary["critical"], r.Summary["high"], r.Summary["medium"], r.Summary["low"])
 	for _, c := range r.Coverage {
-		fmt.Fprintf(&b, "\033[36mcoverage:\033[0m %s\n", c)
+		fmt.Fprintf(&b, "\033[36m\033[1mcoverage:\033[0m %s\n", c)
 	}
 	for _, n := range r.NotChecked {
-		fmt.Fprintf(&b, "\033[33mnot checked:\033[0m %s\n", n)
+		fmt.Fprintf(&b, "\033[33m\033[1mnot checked:\033[0m %s\n", n)
 	}
 	for _, f := range r.Findings {
 		col := "\033[34m"
@@ -211,7 +211,7 @@ func (r *Report) Text() string {
 		case "medium":
 			col = "\033[33m"
 		}
-		fmt.Fprintf(&b, "\n%s[%s]\033[0m \033[1m%s\033[0m (\033[36m%s\033[0m) server=%s path=%s confidence=%.2f fingerprint=%s\n  \033[35mevidence:\033[0m %s\n  \033[32mfix:\033[0m %s\n",
+		fmt.Fprintf(&b, "\n%s[%s]\033[0m \033[1m%s\033[0m (\033[36m%s\033[0m) server=%s path=%s confidence=%.2f fingerprint=%s\n  \033[35m\033[1mevidence:\033[0m %s\n  \033[32m\033[1mfix:\033[0m %s\n",
 			col, strings.ToUpper(f.Severity), f.Message, f.RuleID, f.Server, f.Path, f.Confidence, f.Fingerprint, f.Evidence, f.Fix)
 	}
 	if len(r.Suppressed) > 0 {

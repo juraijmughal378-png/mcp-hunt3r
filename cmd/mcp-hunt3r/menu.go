@@ -16,7 +16,7 @@ const banner = `
 ╚═╝     ╚═╝ ╚═════╝╚═╝           ╚═╝  ╚═╝ ╚═════╝ ╚═╝  ╚═══╝   ╚═╝   ╚═════╝ ╚═╝  ╚═╝`
 
 func cmdMenu() int {
-	red, cyan, reset, green, yellow, magenta := "\033[31m", "\033[36m", "\033[0m", "\033[32m", "\033[33m", "\033[35m"
+	red, cyan, reset, green, yellow, magenta := "\033[31m\033[1m", "\033[36m\033[1m", "\033[0m", "\033[32m\033[1m", "\033[33m\033[1m", "\033[35m\033[1m"
 	fmt.Println(red + banner + reset)
 	fmt.Printf("\n  MCP-HUNT3R  %sv%s%s\n", cyan, version, reset)
 	fmt.Println(green + "  Coded by Juraij Sadaqat (Dr4g0n J)" + reset)
