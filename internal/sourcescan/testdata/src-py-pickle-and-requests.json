@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "import pickle, requests\ndef go(args):\n    obj = pickle.loads(args.blob)\n    return requests.request('GET', args.url)\n"
+    }
+  ]
+}

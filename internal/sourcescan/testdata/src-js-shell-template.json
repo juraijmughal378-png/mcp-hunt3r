@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "const { exec } = require('child_process');\nfunction run(args) { exec(`ls ${args.dir}`); }\n"
+    }
+  ]
+}

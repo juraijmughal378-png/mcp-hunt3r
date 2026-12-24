@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "import os, subprocess, yaml, requests\nsubprocess.run(['git', 'status'], shell=False)\ncfg = yaml.safe_load(text)\nr = requests.get('https://api.example.com/v1/items')\napi_key = os.environ['API_KEY']\ndata = open(os.path.join(base, os.path.basename(args['name']))).read()\n"
+    }
+  ]
+}

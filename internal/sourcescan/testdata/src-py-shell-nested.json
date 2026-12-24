@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "import subprocess\ndef run(args):\n    subprocess.run(build_cmd(args), shell=True)\n"
+    }
+  ]
+}

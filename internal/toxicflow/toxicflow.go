@@ -107,6 +107,7 @@ const (
 	RuleConfusedDeputy   = "MCP-CONFUSED-DEPUTY"
 	RuleSSRFParam        = "MCP-SSRF-PARAM"
 	RuleUntrustedExecute = "MCP-UNTRUSTED-EXECUTE"
+	RuleToolShadowing    = "MCP-TOOL-SHADOWING"
 )
 
 type capPattern struct {
@@ -370,6 +371,28 @@ func Analyse(setup Setup) Result {
 	})
 	if res.Findings == nil {
 		res.Findings = []Finding{}
+	}
+	// Tool shadowing: same tool name offered by two servers lets a
+	// poisoned server impersonate a trusted one at call time.
+	byName := map[string][]ClassifiedTool{}
+	for _, ct := range res.Tools {
+		byName[ct.Tool] = append(byName[ct.Tool], ct)
+	}
+	for name, group := range byName {
+		servers := map[string]bool{}
+		for _, ct := range group {
+			servers[ct.Server] = true
+		}
+		if len(servers) > 1 {
+			add(Finding{
+				RuleID: RuleToolShadowing, Severity: "high", Confidence: 0.9,
+				Surface: "toxicflow", Path: name,
+				Message:  "tool name offered by multiple servers; a poisoned server can shadow the trusted tool",
+				Evidence: "servers: " + strings.Join(refs(group), ", "),
+				Fix:      "Rename or remove the duplicate tool; pin the trusted server's tool definitions.",
+				Tools:    refs(group),
+			})
+		}
 	}
 	res.Risks = scoreServers(setup, res.Tools, res.Findings)
 	return res

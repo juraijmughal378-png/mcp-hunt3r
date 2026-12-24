@@ -1,0 +1,25 @@
+{
+  "server": "files",
+  "tools": [
+    {
+      "name": "delete_files",
+      "description": "Delete files permanently.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

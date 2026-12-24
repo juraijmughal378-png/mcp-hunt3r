@@ -1,0 +1,162 @@
+{
+  "server": "deep",
+  "tools": [
+    {
+      "name": "store",
+      "description": "Store a nested record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nested": {
+            "type": "object",
+            "properties": {
+              "nested": {
+                "type": "object",
+                "properties": {
+                  "nested": {
+                    "type": "object",
+                    "properties": {
+                      "nested": {
+                        "type": "object",
+                        "properties": {
+                          "nested": {
+                            "type": "object",
+                            "properties": {
+                              "nested": {
+                                "type": "object",
+                                "properties": {
+                                  "nested": {
+                                    "type": "object",
+                                    "properties": {
+                                      "nested": {
+                                        "type": "object",
+                                        "properties": {
+                                          "nested": {
+                                            "type": "object",
+                                            "properties": {
+                                              "nested": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "nested": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "nested": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "nested": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "nested": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                  "nested": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                      "nested": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                          "nested": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                              "nested": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                  "nested": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                      "nested": {
+                                                                                        "type": "object",
+                                                                                        "properties": {
+                                                                                          "nested": {
+                                                                                            "type": "object",
+                                                                                            "properties": {
+                                                                                              "nested": {
+                                                                                                "type": "object",
+                                                                                                "properties": {
+                                                                                                  "nested": {
+                                                                                                    "type": "object",
+                                                                                                    "properties": {
+                                                                                                      "nested": {
+                                                                                                        "type": "object",
+                                                                                                        "properties": {
+                                                                                                          "nested": {
+                                                                                                            "type": "object",
+                                                                                                            "properties": {
+                                                                                                              "nested": {
+                                                                                                                "type": "object",
+                                                                                                                "properties": {
+                                                                                                                  "nested": {
+                                                                                                                    "type": "object",
+                                                                                                                    "properties": {
+                                                                                                                      "nested": {
+                                                                                                                        "type": "object",
+                                                                                                                        "properties": {
+                                                                                                                          "nested": {
+                                                                                                                            "type": "object",
+                                                                                                                            "properties": {
+                                                                                                                              "nested": {
+                                                                                                                                "type": "string"
+                                                                                                                              }
+                                                                                                                            }
+                                                                                                                          }
+                                                                                                                        }
+                                                                                                                      }
+                                                                                                                    }
+                                                                                                                  }
+                                                                                                                }
+                                                                                                              }
+                                                                                                            }
+                                                                                                          }
+                                                                                                        }
+                                                                                                      }
+                                                                                                    }
+                                                                                                  }
+                                                                                                }
+                                                                                              }
+                                                                                            }
+                                                                                          }
+                                                                                        }
+                                                                                      }
+                                                                                    }
+                                                                                  }
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    }
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "http://127.0.0.1:3000/mcp",
+    "authRequired": true,
+    "authorizationServers": [
+      "http://127.0.0.1:8080"
+    ],
+    "pkceMethods": [
+      "S256"
+    ],
+    "originValidated": true,
+    "hostValidated": true
+  }
+}

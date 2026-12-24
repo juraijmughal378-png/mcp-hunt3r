@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "remote": {
+      "url": "http://mcp.example.com/notes",
+      "headers": {
+        "Authorization": "Bearer ${NOTES_TOKEN}"
+      }
+    }
+  }
+}

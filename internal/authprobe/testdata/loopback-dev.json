@@ -1,0 +1,16 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "http://127.0.0.1:3000/mcp",
+    "bind": "127.0.0.1:3000",
+    "originValidated": true,
+    "hostValidated": true,
+    "redirectUris": [
+      "http://127.0.0.1:8765/cb"
+    ],
+    "scopes": [
+      "notes:read"
+    ]
+  }
+}

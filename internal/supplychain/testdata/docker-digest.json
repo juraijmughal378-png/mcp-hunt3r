@@ -1,0 +1,11 @@
+{
+  "packages": [
+    {
+      "server": "box",
+      "ecosystem": "docker",
+      "name": "example/mcp-box",
+      "version": "1.2.3",
+      "source": "example/mcp-box@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ]
+}

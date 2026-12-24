@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "db.query(`SELECT * FROM users WHERE id = ${args.id}`);\nconst obj = unserialize(args.blob);\n"
+    }
+  ]
+}

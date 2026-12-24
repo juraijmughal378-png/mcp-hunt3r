@@ -1,0 +1,28 @@
+{
+  "server": "geo",
+  "tools": [
+    {
+      "name": "geocode",
+      "description": "Geocode an address.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "#/$defs/address"
+          }
+        },
+        "$defs": {
+          "address": {
+            "type": "object",
+            "properties": {
+              "street": {
+                "type": "string",
+                "description": "Street name."
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

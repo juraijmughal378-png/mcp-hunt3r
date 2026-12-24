@@ -1,0 +1,11 @@
+{
+  "packages": [
+    {
+      "server": "helper",
+      "ecosystem": "git",
+      "name": "helper-mcp",
+      "version": "main",
+      "source": "https://github.com/example/helper-mcp"
+    }
+  ]
+}

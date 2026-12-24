@@ -1,0 +1,11 @@
+{
+  "packages": [
+    {
+      "server": "docs",
+      "ecosystem": "npm",
+      "name": "@example/docs-mcp",
+      "version": "^1.4.2",
+      "integrity": "sha512-FAKE"
+    }
+  ]
+}

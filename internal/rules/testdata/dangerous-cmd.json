@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "box": {
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "--privileged",
+        "example/mcp-box:1.2.3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "servers": [
+    {
+      "name": "web",
+      "tools": [
+        {
+          "name": "fetch_page",
+          "description": "Fetch a URL and return the web page content.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "records",
+      "tools": [
+        {
+          "name": "delete_records",
+          "description": "Delete records from the database.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

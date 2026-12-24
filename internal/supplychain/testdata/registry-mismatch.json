@@ -1,0 +1,19 @@
+{
+  "packages": [
+    {
+      "server": "docs",
+      "ecosystem": "npm",
+      "name": "@example/docs-mcp",
+      "version": "1.4.2",
+      "integrity": "sha512-FAKE",
+      "publisher": "example-org"
+    }
+  ],
+  "registryMeta": {
+    "@example/docs-mcp": {
+      "name": "@example/docs-mcp",
+      "publisher": "someone-else",
+      "integrity": "sha512-FAKE"
+    }
+  }
+}

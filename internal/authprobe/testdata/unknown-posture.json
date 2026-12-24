@@ -1,0 +1,7 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "https://mcp.example.com/mcp"
+  }
+}

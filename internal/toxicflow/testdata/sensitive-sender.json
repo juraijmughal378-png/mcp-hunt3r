@@ -1,0 +1,33 @@
+{
+  "servers": [
+    {
+      "name": "vault",
+      "tools": [
+        {
+          "name": "read_credentials",
+          "description": "Read API keys, passwords and credentials from the vault."
+        }
+      ]
+    },
+    {
+      "name": "mail",
+      "tools": [
+        {
+          "name": "send_email",
+          "description": "Send an email to any recipient address.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

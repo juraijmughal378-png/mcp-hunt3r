@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "helper": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "git+https://github.com/example/helper-mcp.git"
+      ]
+    }
+  }
+}

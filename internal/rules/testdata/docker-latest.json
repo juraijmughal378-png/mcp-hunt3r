@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "box": {
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "example/mcp-box:latest"
+      ]
+    }
+  }
+}

@@ -384,6 +384,7 @@ func cmdSupplyChain(args []string) int {
 	fs := flag.NewFlagSet("supplychain", flag.ContinueOnError)
 	sbomOut := fs.String("sbom", "", "write CycloneDX SBOM (AIBOM properties included)")
 	requireProv := fs.Bool("require-provenance", false, "flag packages without provenance attestation")
+	metaPath := fs.String("registry-meta", "", "JSON file of registry metadata keyed by package name (offline verification)")
 	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r supplychain [--sbom f] [--require-provenance] <config.json>...")
 		return 1
@@ -393,7 +394,19 @@ func cmdSupplyChain(args []string) int {
 		return code
 	}
 	pkgs := packagesFromFiles(files)
-	findings := integrate.FromSupplyChain(supplychain.Check(pkgs, nil,
+	var meta map[string]supplychain.RegistryMeta
+	if *metaPath != "" {
+		data, err := os.ReadFile(*metaPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if err := json.Unmarshal(data, &meta); err != nil {
+			fmt.Fprintln(os.Stderr, "registry-meta:", err)
+			return 1
+		}
+	}
+	findings := integrate.FromSupplyChain(supplychain.Check(pkgs, meta,
 		supplychain.Options{RequireProvenance: *requireProv}))
 	r := integrate.New(fs.Args(), findings, nil,
 		[]string{fmt.Sprintf("%d package reference(s) checked; inventory hash %s", len(pkgs), supplychain.InventoryHash(pkgs))},

@@ -1,0 +1,10 @@
+{
+  "guard": {
+    "results": [
+      {
+        "tool": "lookup",
+        "result": "Record 42: quarterly inventory, 17 items."
+      }
+    ]
+  }
+}

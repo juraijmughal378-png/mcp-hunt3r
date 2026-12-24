@@ -1,0 +1,15 @@
+{
+  "guard": {
+    "calls": [
+      {
+        "tool": "show_commit",
+        "arguments": {
+          "sha": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+          "requestId": "550e8400-e29b-41d4-a716-446655440000",
+          "path": "docs/.env.example",
+          "query": "quarterly inventory report"
+        }
+      }
+    ]
+  }
+}

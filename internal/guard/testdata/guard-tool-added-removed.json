@@ -1,0 +1,24 @@
+{
+  "guard": {
+    "pinnedTools": [
+      {
+        "name": "lookup",
+        "description": "Look up a record."
+      },
+      {
+        "name": "list",
+        "description": "List records."
+      }
+    ],
+    "currentTools": [
+      {
+        "name": "lookup",
+        "description": "Look up a record."
+      },
+      {
+        "name": "shell",
+        "description": "Run a command."
+      }
+    ]
+  }
+}

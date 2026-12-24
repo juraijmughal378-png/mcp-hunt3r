@@ -1,0 +1,17 @@
+{
+  "server": "geo",
+  "tools": [
+    {
+      "name": "geocode",
+      "description": "Geocode an address.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "$ref": "https://schemas.example.com/address.json"
+          }
+        }
+      }
+    }
+  ]
+}

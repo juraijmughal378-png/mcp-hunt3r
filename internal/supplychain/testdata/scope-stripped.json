@@ -1,0 +1,11 @@
+{
+  "packages": [
+    {
+      "server": "files",
+      "ecosystem": "npm",
+      "name": "server-filesystem",
+      "version": "2025.1.0",
+      "integrity": "sha512-FAKE"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "servers": [
+    {
+      "name": "files",
+      "tools": [
+        {
+          "name": "read_file",
+          "description": "Read a file from the workspace folder.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "list_directory",
+          "description": "List entries in a directory.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

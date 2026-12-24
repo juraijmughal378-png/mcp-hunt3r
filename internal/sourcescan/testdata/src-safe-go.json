@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "main.go",
+      "content": "package main\nfunc run(args Args) {\n\texec.Command(\"git\", \"status\").Run()\n\thttp.Get(\"https://api.example.com/v1/items\")\n\tos.ReadFile(filepath.Join(base, filepath.Base(args.Name)))\n}\n"
+    }
+  ]
+}

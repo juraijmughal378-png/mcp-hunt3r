@@ -1,0 +1,7 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "stdio",
+    "url": ""
+  }
+}

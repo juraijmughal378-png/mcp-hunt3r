@@ -1,0 +1,15 @@
+{
+  "discovery": {
+    "server": "fixture",
+    "resourceUrl": "https://mcp.example.com/mcp",
+    "protectedResource": {
+      "resource": "https://mcp.example.com",
+      "authorization_servers": [
+        "https://2852039166/"
+      ],
+      "scopes_supported": [
+        "mcp:read"
+      ]
+    }
+  }
+}

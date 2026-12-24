@@ -1,0 +1,12 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "/* Never call exec(cmd) or eval(code) with tool input. */\nconst help = 'Do not use exec(cmd); use execFile with an argument array.';\n"
+    },
+    {
+      "path": "server.py",
+      "content": "\"\"\"This server never calls os.system(cmd) or pickle.loads(blob).\"\"\"\ndef describe():\n    return 'safe'\n"
+    }
+  ]
+}

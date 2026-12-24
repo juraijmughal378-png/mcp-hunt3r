@@ -112,3 +112,21 @@ func TestAuditLogChainAndTrimming(t *testing.T) {
 		t.Fatal("tampered audit log verified")
 	}
 }
+
+func TestCheckRootsCreep(t *testing.T) {
+	got := CheckRoots(
+		[]string{"/home/user/projects"},
+		[]string{"file:///home/user/projects/app", "file:///home/user", "/etc"},
+	)
+	if len(got) != 2 {
+		t.Fatalf("want 2 roots-creep findings, got %d: %+v", len(got), got)
+	}
+	for _, f := range got {
+		if f.RuleID != RuleRootsCreep {
+			t.Fatalf("unexpected rule %s", f.RuleID)
+		}
+	}
+	if clean := CheckRoots([]string{"/a"}, []string{"/a/b"}); len(clean) != 0 {
+		t.Fatalf("inside root flagged: %+v", clean)
+	}
+}

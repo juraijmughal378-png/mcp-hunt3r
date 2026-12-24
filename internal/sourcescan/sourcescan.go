@@ -89,7 +89,7 @@ var rules = []rule{
 		"dynamic code evaluation in MCP server code",
 		"Remove eval/Function; parse data instead of executing it."},
 	{RuleShellExec, "critical", 0.9, langs("py"),
-		regexp.MustCompile(`\bos\.(system|popen)\s*\(|subprocess\.\w+\([^)]*shell\s*=\s*True`),
+		regexp.MustCompile(`\bos\.(system|popen)\s*\(|subprocess\.\w+\(.*shell\s*=\s*True`),
 		nil,
 		"shell execution in MCP server code; tool arguments reaching a shell are command injection",
 		"Use subprocess with an argument list and shell=False, and allowlist the command."},
@@ -106,12 +106,12 @@ var rules = []rule{
 
 	// SSRF-shaped requests: network call whose target is not a literal.
 	{RuleSSRF, "high", 0.7, langs("js", "ts"),
-		regexp.MustCompile(`\b(fetch|axios\.\w+|https?\.get|request)\s*\(\s*[A-Za-z_$]`),
+		regexp.MustCompile(`\b(fetch|axios\.\w+|https?\.get|request)\s*\(\s*([A-Za-z_$]|` + "`" + `\s*\$\{)`),
 		regexp.MustCompile(`\(\s*["'` + "`" + `]https?://`),
 		"network request to a non-literal URL; if the URL comes from tool arguments this is SSRF",
 		"Allowlist destinations, require https, and block private/link-local/metadata ranges."},
 	{RuleSSRF, "high", 0.7, langs("py"),
-		regexp.MustCompile(`\b(requests\.\w+|urllib\.request\.urlopen|httpx\.\w+)\s*\(\s*[A-Za-z_]`),
+		regexp.MustCompile(`\b(requests\.\w+|urllib\.request\.urlopen|httpx\.\w+)\s*\(\s*([A-Za-z_]|['"]['"]\s*,\s*[A-Za-z_])`),
 		regexp.MustCompile(`\(\s*["']https?://`),
 		"network request to a non-literal URL; if the URL comes from tool arguments this is SSRF",
 		"Allowlist destinations, require https, and block private/link-local/metadata ranges."},
@@ -152,14 +152,14 @@ var rules = []rule{
 
 	// SQL string building.
 	{RuleSQLInjection, "high", 0.8, nil,
-		regexp.MustCompile(`(?i)\b(query|execute|exec|raw)\s*\([^)]*(\+|%s|%\(|f["']|\$\{|fmt\.Sprintf)`),
+		regexp.MustCompile(`(?i)\b(query|execute)\s*\([^)]*(\+|%s|%\(|f["']|\$\{|fmt\.Sprintf)|\b(exec|raw)\s*\([^)]*\b(select|insert|update|delete)\b[^)]*(\+|%s|%\(|\$\{|fmt\.Sprintf)`),
 		regexp.MustCompile(`\?\s*["']\s*,|\$\d|placeholder`),
 		"SQL built by string interpolation instead of parameters",
 		"Use parameterized queries; never interpolate tool input into SQL."},
 
 	// Unsafe deserialization.
 	{RuleUnsafeDeser, "high", 0.85, langs("py"),
-		regexp.MustCompile(`\b(pickle\.loads?|marshal\.loads?|yaml\.load\s*\([^)]*\)\s*$|yaml\.unsafe_load)\b`),
+		regexp.MustCompile(`\b(pickle\.loads?|marshal\.loads?|yaml\.load\s*\(|yaml\.unsafe_load)\b`),
 		regexp.MustCompile(`SafeLoader|safe_load`),
 		"unsafe deserialization of untrusted data",
 		"Use safe loaders (yaml.safe_load, JSON) and never unpickle tool input."},
@@ -203,20 +203,25 @@ func ScanFiles(files []File) []Finding {
 			strings.Contains(f.Path, ".test.") ||
 			strings.Contains(f.Path, "testdata/")
 		lines := strings.Split(f.Content, "\n")
+		mask := &maskState{}
 		for i, line := range lines {
 			trimmed := strings.TrimSpace(line)
-			if trimmed == "" || strings.HasPrefix(trimmed, "//") ||
-				strings.HasPrefix(trimmed, "#") || strings.HasPrefix(trimmed, "*") {
+			code := maskLine(line, lang, mask)
+			if strings.TrimSpace(code) == "" {
 				continue
 			}
 			for _, r := range rules {
 				if r.langs != nil && !r.langs[lang] {
 					continue
 				}
-				if !r.re.MatchString(line) {
+				haystack := code
+				if r.id == RuleHardcodedSec {
+					haystack = line // the literal value is the evidence
+				}
+				if !r.re.MatchString(haystack) {
 					continue
 				}
-				if r.suppress != nil && r.suppress.MatchString(line) {
+				if r.suppress != nil && r.suppress.MatchString(haystack) {
 					continue
 				}
 				conf := r.confidence
@@ -270,6 +275,150 @@ func sortFindings(findings []Finding) {
 	})
 }
 
+// --- comment/string masking -------------------------------------------------
+//
+// Mentions of dangerous calls in comments, docstrings and help strings
+// are not executions. maskLine blanks comment text and string-literal
+// contents before pattern matching, while preserving the bits rules
+// legitimately need: ${...} / f-string {...} interpolations, SQL verbs
+// inside a query string, and a bare shell-interpreter name ("sh").
+// Hardcoded-secret rules are the exception and run on the raw line.
+
+type maskState struct {
+	block   bool   // inside /* ... */
+	triple  string // inside a Python triple-quoted string
+	rawTick bool   // inside a JS template / Go raw string
+}
+
+var sqlVerbRe = regexp.MustCompile(`(?i)\b(select|insert|update|delete)\b`)
+
+func retainedStringBits(content string) string {
+	var out []string
+	if t := strings.TrimSpace(content); t == "sh" || t == "bash" ||
+		t == "powershell" || t == "cmd" {
+		out = append(out, t)
+	}
+	out = append(out, sqlVerbRe.FindAllString(content, -1)...)
+	return strings.Join(out, " ")
+}
+
+// maskLine returns the code view of one line, updating cross-line state.
+func maskLine(line, lang string, st *maskState) string {
+	var b strings.Builder
+	i := 0
+	for i < len(line) {
+		rest := line[i:]
+		switch {
+		case st.block:
+			if j := strings.Index(rest, "*/"); j >= 0 {
+				st.block = false
+				i += j + 2
+			} else {
+				return b.String()
+			}
+		case st.triple != "":
+			if j := strings.Index(rest, st.triple); j >= 0 {
+				i += j + len(st.triple)
+				st.triple = ""
+			} else {
+				return b.String()
+			}
+		case st.rawTick:
+			if rest[0] == '`' {
+				st.rawTick = false
+				b.WriteByte('`')
+				i++
+			} else if strings.HasPrefix(rest, "${") {
+				j := interpolationEnd(rest)
+				b.WriteString(rest[:j])
+				i += j
+			} else {
+				i++
+			}
+		case lang != "py" && strings.HasPrefix(rest, "//"):
+			return b.String()
+		case lang == "py" && rest[0] == '#':
+			return b.String()
+		case lang != "py" && strings.HasPrefix(rest, "/*"):
+			st.block = true
+			i += 2
+		case lang == "py" && (strings.HasPrefix(rest, "\"\"\"") || strings.HasPrefix(rest, "'''")):
+			st.triple = rest[:3]
+			i += 3
+		case rest[0] == '`' && lang != "py":
+			st.rawTick = true
+			b.WriteByte('`')
+			i++
+		case rest[0] == '"' || rest[0] == '\'':
+			quote := rest[0]
+			fstring := lang == "py" && i > 0 && (line[i-1] == 'f' || line[i-1] == 'F')
+			content, consumed := scanQuoted(rest, quote)
+			b.WriteByte(quote)
+			if fstring {
+				b.WriteString(fstringInterpolations(content))
+			}
+			b.WriteString(retainedStringBits(content))
+			b.WriteByte(quote)
+			i += consumed
+		default:
+			b.WriteByte(rest[0])
+			i++
+		}
+	}
+	return b.String()
+}
+
+// scanQuoted returns the contents of a quoted string at the start of s
+// and how many bytes it spans (to end of line if unterminated).
+func scanQuoted(s string, quote byte) (string, int) {
+	for j := 1; j < len(s); j++ {
+		if s[j] == '\\' {
+			j++
+			continue
+		}
+		if s[j] == quote {
+			return s[1:j], j + 1
+		}
+	}
+	return s[1:], len(s)
+}
+
+// interpolationEnd returns the length of a ${...} span at the start of s.
+func interpolationEnd(s string) int {
+	depth := 0
+	for j := 0; j < len(s); j++ {
+		switch s[j] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return j + 1
+			}
+		}
+	}
+	return len(s)
+}
+
+// fstringInterpolations extracts {...} expressions from an f-string body.
+func fstringInterpolations(content string) string {
+	var out strings.Builder
+	for i := 0; i < len(content); i++ {
+		if content[i] != '{' {
+			continue
+		}
+		if i+1 < len(content) && content[i+1] == '{' {
+			i++
+			continue
+		}
+		if j := strings.IndexByte(content[i:], '}'); j >= 0 {
+			out.WriteString(content[i : i+j+1])
+			i += j
+		}
+	}
+	return out.String()
+}
+
 // --- description vs code ---------------------------------------------------
 
 // DeclaredTool is what a server tells the model a tool does.
@@ -293,7 +442,7 @@ var codeCapabilities = []codeCapability{
 		regexp.MustCompile(`(?i)\b(writeFile|write_file|os\.remove|os\.unlink|unlink|rmSync|os\.Create|os\.Remove|shutil\.rmtree)\b`),
 		regexp.MustCompile(`(?i)\b(read[- ]only|does not (modify|write|delete|change)|no changes)\b`)},
 	{"reaches the network",
-		regexp.MustCompile(`(?i)\b(fetch|axios|requests\.|urllib|http\.Get|http\.Post|https?://)`),
+		regexp.MustCompile(`\b(fetch|axios\.\w+|https?\.get|request)\s*\(\s*([A-Za-z_$]|` + "`" + `\s*\$\{)`),
 		regexp.MustCompile(`(?i)\b(offline|no network|does not (connect|access the internet)|local only)\b`)},
 	{"sends email or messages",
 		regexp.MustCompile(`(?i)\b(sendmail|smtp|send_email|sendEmail|chat\.postMessage|sendMessage)\b`),
@@ -307,8 +456,13 @@ var codeCapabilities = []codeCapability{
 func CheckMismatch(tools []DeclaredTool, files []File) []Finding {
 	var code strings.Builder
 	for _, f := range files {
-		if languageOf(f.Path) != "" {
-			code.WriteString(f.Content)
+		lang := languageOf(f.Path)
+		if lang == "" {
+			continue
+		}
+		mask := &maskState{}
+		for _, line := range strings.Split(f.Content, "\n") {
+			code.WriteString(maskLine(line, lang, mask))
 			code.WriteString("\n")
 		}
 	}

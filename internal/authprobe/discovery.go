@@ -41,6 +41,9 @@ func SafeDiscoveryURL(raw string) error {
 		return fmt.Errorf("invalid discovery URL %q", raw)
 	}
 	host := u.Hostname()
+	if _, _, encoded := classifyHost(host); encoded {
+		return fmt.Errorf("discovery URL host %q is an obfuscated IP encoding; refusing", host)
+	}
 	if isPrivateOrMetadataHost(host) && !isLoopbackHost(host) {
 		return fmt.Errorf("discovery URL host %q is private or metadata; refusing", host)
 	}
@@ -61,6 +64,9 @@ func ParseProtectedResource(data []byte) (ProtectedResource, error) {
 		if err := SafeDiscoveryURL(as); err != nil {
 			return pr, err
 		}
+		if err := checkLoopbackContext(pr.Resource, as); err != nil {
+			return pr, err
+		}
 	}
 	return pr, nil
 }
@@ -76,6 +82,9 @@ func ParseAuthServer(data []byte) (AuthServer, error) {
 			continue
 		}
 		if err := SafeDiscoveryURL(ep); err != nil {
+			return as, err
+		}
+		if err := checkLoopbackContext(as.Issuer, ep); err != nil {
 			return as, err
 		}
 	}
@@ -103,4 +112,20 @@ func ObserveDiscovery(server, resourceURL string, pr ProtectedResource, as *Auth
 		obs.DynamicClientRegistration = strings.TrimSpace(as.RegistrationEndpoint) != ""
 	}
 	return obs
+}
+
+// checkLoopbackContext refuses a loopback URL advertised by a
+// non-loopback document: a remote server must not send clients to
+// authorization endpoints on their own machine. A loopback document
+// advertising loopback endpoints is ordinary local development.
+func checkLoopbackContext(documentURL, advertised string) error {
+	du, err := url.Parse(documentURL)
+	if err != nil || du.Host == "" || isLoopbackHost(du.Hostname()) {
+		return nil
+	}
+	au, err := url.Parse(advertised)
+	if err == nil && isLoopbackHost(au.Hostname()) {
+		return fmt.Errorf("discovery URL %q is loopback but advertised by non-loopback %q; refusing", advertised, documentURL)
+	}
+	return nil
 }

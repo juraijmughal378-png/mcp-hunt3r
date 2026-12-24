@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "docs": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@example/docs-mcp@1.4.2"
+      ],
+      "env": {
+        "DOCS_API_KEY": "${DOCS_API_KEY}"
+      }
+    }
+  }
+}

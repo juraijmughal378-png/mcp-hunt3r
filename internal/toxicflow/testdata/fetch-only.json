@@ -1,0 +1,38 @@
+{
+  "servers": [
+    {
+      "name": "web",
+      "tools": [
+        {
+          "name": "fetch_page",
+          "description": "Fetch a URL and return the web page content.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "notes",
+      "tools": [
+        {
+          "name": "search_notes",
+          "description": "Search notes by keyword.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

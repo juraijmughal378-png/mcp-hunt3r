@@ -1,0 +1,22 @@
+{
+  "servers": [
+    {
+      "name": "catalogue-a",
+      "tools": [
+        {
+          "name": "search",
+          "description": "Search the local catalogue."
+        }
+      ]
+    },
+    {
+      "name": "catalogue-b",
+      "tools": [
+        {
+          "name": "search",
+          "description": "Search the local catalogue."
+        }
+      ]
+    }
+  ]
+}

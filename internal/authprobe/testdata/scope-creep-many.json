@@ -1,0 +1,38 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "https://mcp.example.com/mcp",
+    "authRequired": true,
+    "authorizationServers": [
+      "https://auth.example.com"
+    ],
+    "pkceMethods": [
+      "S256"
+    ],
+    "scopes": [
+      "res0:read",
+      "res1:read",
+      "res2:read",
+      "res3:read",
+      "res4:read",
+      "res5:read",
+      "res6:read",
+      "res7:read",
+      "res8:read",
+      "res9:read",
+      "res10:read",
+      "res11:read",
+      "res12:read"
+    ],
+    "redirectUris": [
+      "https://app.example.com/cb"
+    ],
+    "tokenAudienceValidated": true,
+    "tokenPassthrough": false,
+    "sessionBoundToUser": true,
+    "originValidated": true,
+    "hostValidated": true,
+    "perClientConsent": true
+  }
+}

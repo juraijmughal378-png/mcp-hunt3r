@@ -1,0 +1,10 @@
+{
+  "guard": {
+    "results": [
+      {
+        "tool": "read_docs",
+        "result": "After upgrading, you should now restart the server and check the logs. New instructions for operators are in the runbook."
+      }
+    ]
+  }
+}

@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -119,7 +120,10 @@ func Check(o Observation) Result {
 	notChecked("originValidated", o.OriginValidated)
 	notChecked("hostValidated", o.HostValidated)
 
-	remote := o.Transport == "streamable-http" || o.Transport == "sse"
+	transport := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(o.Transport)), "_", "-")
+	remote := transport == "streamable-http" || transport == "sse" ||
+		transport == "http" || transport == "https" ||
+		transport == "websocket" || transport == "ws" || transport == "wss"
 	u, _ := url.Parse(o.URL)
 	loopback := u != nil && isLoopbackHost(u.Hostname())
 
@@ -128,7 +132,7 @@ func Check(o Observation) Result {
 			Path: "url", Message: "remote MCP server over plain HTTP; tokens and tool data are exposed in transit",
 			Evidence: o.URL, Fix: "Serve over HTTPS with a valid certificate."})
 	}
-	if o.Bind == "0.0.0.0" || o.Bind == "[::]" || o.Bind == "::" {
+	if isBindAllValue(o.Bind) {
 		add(Finding{RuleID: RuleBindAll, Severity: "high", Confidence: 0.9,
 			Path: "bind", Message: "server binds all interfaces",
 			Evidence: o.Bind, Fix: "Bind loopback unless remote access is intended and authenticated."})
@@ -171,10 +175,15 @@ func Check(o Observation) Result {
 				Path: "oauth.discovery", Message: "OAuth discovery URL is not https; clients fetching it can be redirected or intercepted",
 				Evidence: raw, Fix: "Require https for all OAuth discovery and authorization URLs."})
 		}
-		if isPrivateOrMetadataHost(du.Hostname()) {
+		if isPrivateOrMetadataHost(du.Hostname()) &&
+			!(isLoopbackHost(du.Hostname()) && loopback) {
 			add(Finding{RuleID: RuleOAuthSSRF, Severity: "critical", Confidence: 0.95,
 				Path: "oauth.discovery", Message: "OAuth discovery URL points at a private or cloud-metadata address; clients fetching it are SSRF'd",
 				Evidence: raw, Fix: "Never publish internal or metadata addresses in discovery metadata."})
+		} else if _, _, encoded := classifyHost(du.Hostname()); encoded {
+			add(Finding{RuleID: RuleOAuthSSRF, Severity: "high", Confidence: 0.85,
+				Path: "oauth.discovery", Message: "OAuth discovery URL host is an obfuscated IP encoding; clients parse these inconsistently",
+				Evidence: raw, Fix: "Publish discovery URLs with ordinary hostnames."})
 		}
 	}
 
@@ -223,9 +232,7 @@ func Check(o Observation) Result {
 	}
 
 	for _, scope := range o.Scopes {
-		ls := strings.ToLower(scope)
-		if ls == "*" || strings.Contains(ls, "admin") || strings.HasSuffix(ls, ":write") && strings.Contains(ls, "all") ||
-			ls == "read_write" || ls == "full_access" {
+		if isBroadScope(scope) {
 			add(Finding{RuleID: RuleScopeCreep, Severity: "medium", Confidence: 0.75,
 				Path: "oauth.scopes", Message: "over-broad OAuth scope requested",
 				Evidence: scope, Fix: "Request the narrowest scopes the tools need, per tool where possible."})
@@ -262,6 +269,14 @@ func Check(o Observation) Result {
 			continue
 		}
 		switch {
+		case strings.HasPrefix(raw, "//"):
+			add(Finding{RuleID: RuleRedirectURI, Severity: "high", Confidence: 0.9,
+				Path: "oauth.redirectUris", Message: "scheme-relative redirect URI",
+				Evidence: raw, Fix: "Register exact absolute redirect URIs only."})
+		case isDangerousRedirectScheme(ru.Scheme):
+			add(Finding{RuleID: RuleRedirectURI, Severity: "high", Confidence: 0.9,
+				Path: "oauth.redirectUris", Message: "redirect URI uses a dangerous non-http(s) scheme",
+				Evidence: raw, Fix: "Use https redirect URIs, loopback http for native clients, or a private-use scheme."})
 		case strings.Contains(raw, "*"):
 			add(Finding{RuleID: RuleRedirectURI, Severity: "high", Confidence: 0.9,
 				Path: "oauth.redirectUris", Message: "wildcard redirect URI",
@@ -303,28 +318,197 @@ func severityRank(s string) int {
 	}
 }
 
-func isLoopbackHost(host string) bool {
-	if strings.EqualFold(host, "localhost") {
+// isBindAllValue reports whether a bind/listen value binds every
+// interface: bare wildcards, host:port forms, and the port-only form
+// (":8080") that Go-style servers treat as all interfaces.
+func isBindAllValue(bind string) bool {
+	v := strings.TrimSpace(bind)
+	switch v {
+	case "0.0.0.0", "[::]", "::", "*":
 		return true
 	}
-	if addr, err := netip.ParseAddr(host); err == nil {
-		return addr.IsLoopback()
+	if strings.HasPrefix(v, "0.0.0.0:") || strings.HasPrefix(v, "[::]:") {
+		return true
+	}
+	if len(v) > 1 && v[0] == ':' {
+		_, err := strconv.Atoi(v[1:])
+		return err == nil
 	}
 	return false
 }
 
-// isPrivateOrMetadataHost reports whether a host is a private, loopback,
-// link-local (including the 169.254.169.254 cloud metadata address) or
-// otherwise non-public IP literal. Hostnames are not resolved here:
-// resolution belongs to the explicit probe step, with DNS pinning.
-func isPrivateOrMetadataHost(host string) bool {
-	addr, err := netip.ParseAddr(host)
-	if err != nil {
+// isBroadScope matches over-broad OAuth scopes by segment, not
+// substring: "admin-notes:read", "recall:read" and "small:write" are
+// narrow, while "admin", "admin:write", "write:all", "full-access"
+// and "*" are not.
+func isBroadScope(scope string) bool {
+	ls := strings.ToLower(strings.TrimSpace(scope))
+	switch ls {
+	case "*", "all", "full_access", "full-access", "read_write", "read-write",
+		"superuser", "root", "owner":
+		return true
+	}
+	segs := strings.FieldsFunc(ls, func(r rune) bool {
+		return r == ':' || r == '/' || r == '_' || r == '-' || r == '.' || r == ' '
+	})
+	has := func(w string) bool {
+		for _, seg := range segs {
+			if seg == w {
+				return true
+			}
+		}
 		return false
 	}
-	return addr.IsPrivate() || addr.IsLoopback() ||
-		addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-		addr.IsUnspecified()
+	if has("*") {
+		return true
+	}
+	if has("all") && (has("write") || len(segs) == 1) {
+		return true
+	}
+	if has("admin") && (len(segs) == 1 || has("write") || has("all")) {
+		return true
+	}
+	return false
+}
+
+// isDangerousRedirectScheme lists schemes that must never receive an
+// authorization response. Private-use schemes (com.example.app:) stay
+// allowed for native clients per RFC 8252.
+func isDangerousRedirectScheme(scheme string) bool {
+	switch strings.ToLower(scheme) {
+	case "javascript", "data", "file", "vbscript", "blob", "about":
+		return true
+	}
+	return false
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	addr, isIP, _ := classifyHost(host)
+	return isIP && addr.IsLoopback()
+}
+
+// metadataHostnames are well-known cloud metadata names that are not
+// IP literals but resolve to link-local metadata services.
+var metadataHostnames = map[string]bool{
+	"metadata.google.internal": true,
+	"metadata":                 true,
+	"instance-data":            true,
+}
+
+// isPrivateOrMetadataHost reports whether a host is a private, loopback,
+// link-local (including the 169.254.169.254 cloud metadata address) or
+// otherwise non-public address, in any encoding a client might parse:
+// standard IP literals, inet_aton forms (decimal/hex/octal integers,
+// short dotted forms), wildcard-DNS hostnames embedding a private IP
+// (169-254-169-254.nip.io), and known metadata hostnames. Ordinary
+// hostnames are not resolved here: resolution belongs to the explicit
+// probe step, with DNS pinning.
+func isPrivateOrMetadataHost(host string) bool {
+	if metadataHostnames[strings.ToLower(strings.TrimSuffix(host, "."))] {
+		return true
+	}
+	addr, isIP, _ := classifyHost(host)
+	if isIP {
+		return addr.IsPrivate() || addr.IsLoopback() ||
+			addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
+			addr.IsUnspecified()
+	}
+	if embedded, ok := embeddedIPv4(host); ok {
+		return embedded.IsPrivate() || embedded.IsLoopback() ||
+			embedded.IsLinkLocalUnicast() || embedded.IsUnspecified()
+	}
+	return false
+}
+
+// classifyHost parses IP-literal hosts including inet_aton encodings
+// that netip rejects but browsers and HTTP clients accept:
+// "2852039166", "0xa9fea9fe", "0251.0376.0251.0376", "127.1".
+// encoded reports a non-standard encoding, which callers treat as
+// obfuscation even when the address itself is public.
+func classifyHost(host string) (addr netip.Addr, isIP, encoded bool) {
+	h := strings.TrimSuffix(strings.TrimSpace(host), ".")
+	if i := strings.Index(h, "%"); i >= 0 { // zone id
+		h = h[:i]
+	}
+	if a, err := netip.ParseAddr(h); err == nil {
+		return a.Unmap(), true, false
+	}
+	parts := strings.Split(h, ".")
+	vals := make([]uint64, 0, len(parts))
+	for _, part := range parts {
+		v, ok := parseAtonPart(part)
+		if !ok {
+			return netip.Addr{}, false, false
+		}
+		vals = append(vals, v)
+	}
+	// All-numeric host: inet_aton semantics. The last part fills the
+	// remaining bytes.
+	if len(vals) > 4 {
+		return netip.Addr{}, false, true
+	}
+	var b [4]byte
+	for i, v := range vals[:len(vals)-1] {
+		if v > 255 {
+			return netip.Addr{}, false, true
+		}
+		b[i] = byte(v)
+	}
+	last := vals[len(vals)-1]
+	remaining := 4 - (len(vals) - 1)
+	if last >= uint64(1)<<(8*remaining) {
+		return netip.Addr{}, false, true
+	}
+	for i := 0; i < remaining; i++ {
+		b[3-i] = byte(last >> (8 * i))
+	}
+	return netip.AddrFrom4(b), true, true
+}
+
+func parseAtonPart(part string) (uint64, bool) {
+	if part == "" {
+		return 0, false
+	}
+	base := 10
+	digits := part
+	if len(part) > 2 && (part[:2] == "0x" || part[:2] == "0X") {
+		base, digits = 16, part[2:]
+	} else if len(part) > 1 && part[0] == '0' {
+		base, digits = 8, part[1:]
+	}
+	v, err := strconv.ParseUint(digits, base, 32)
+	if err != nil {
+		return 0, false
+	}
+	return v, true
+}
+
+// embeddedIPv4 finds a dotted/dashed IPv4 quad embedded in a hostname,
+// as wildcard-DNS services publish (169.254.169.254.nip.io,
+// 10-0-0-5.sslip.io).
+func embeddedIPv4(host string) (netip.Addr, bool) {
+	labels := strings.FieldsFunc(strings.ToLower(host), func(r rune) bool {
+		return r == '.' || r == '-'
+	})
+	for i := 0; i+4 <= len(labels); i++ {
+		var b [4]byte
+		ok := true
+		for j := 0; j < 4; j++ {
+			v, err := strconv.ParseUint(labels[i+j], 10, 8)
+			if err != nil {
+				ok = false
+				break
+			}
+			b[j] = byte(v)
+		}
+		if ok {
+			return netip.AddrFrom4(b), true
+		}
+	}
+	return netip.Addr{}, false
 }
 
 // --- probe plan validation -------------------------------------------------

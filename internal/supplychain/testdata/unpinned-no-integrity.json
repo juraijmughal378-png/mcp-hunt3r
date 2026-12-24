@@ -1,0 +1,10 @@
+{
+  "packages": [
+    {
+      "server": "docs",
+      "ecosystem": "npm",
+      "name": "@example/docs-mcp",
+      "version": "latest"
+    }
+  ]
+}

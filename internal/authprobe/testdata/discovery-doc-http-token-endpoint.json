@@ -1,0 +1,23 @@
+{
+  "discovery": {
+    "server": "fixture",
+    "resourceUrl": "https://mcp.example.com/mcp",
+    "protectedResource": {
+      "resource": "https://mcp.example.com",
+      "authorization_servers": [
+        "https://auth.example.com"
+      ],
+      "scopes_supported": [
+        "mcp:read"
+      ]
+    },
+    "authServer": {
+      "issuer": "https://auth.example.com",
+      "authorization_endpoint": "https://auth.example.com/authorize",
+      "token_endpoint": "http://auth.example.com/token",
+      "code_challenge_methods_supported": [
+        "S256"
+      ]
+    }
+  }
+}

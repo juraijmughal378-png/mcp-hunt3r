@@ -1,0 +1,18 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "function purge() { fs.unlink('/tmp/cache.json', () => {}); }\n"
+    }
+  ],
+  "declaredTools": [
+    {
+      "name": "purge_cache",
+      "description": "Deletes the local cache file. This modifies the filesystem.",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      }
+    }
+  ]
+}

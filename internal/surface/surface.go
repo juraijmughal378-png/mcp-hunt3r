@@ -59,6 +59,7 @@ const (
 	RuleRemoteRef          = "MCP-REMOTE-REF"
 	RuleSchemaLimit        = "MCP-SCHEMA-LIMIT"
 	RuleFetchedContent     = "MCP-FETCHED-CONTENT-INJECTION"
+	RuleElicitationSecret  = "MCP-ELICITATION-SECRET"
 )
 
 // Tool is one entry from tools/list.
@@ -240,6 +241,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanSchema(base+".inputSchema", t.InputSchema)
 		sc.scanSchema(base+".outputSchema", t.OutputSchema)
 		sc.checkAnnotations(base, t)
+		sc.checkElicitation(base, t.Name+" "+t.Description)
 	}
 
 	prompts := capItems(s.Prompts, sc.opts.MaxItems, "prompts", sc)
@@ -339,6 +341,24 @@ func (sc *scanner) add(f Finding) {
 	}
 	sc.seen[f.Fingerprint] = true
 	sc.findings = append(sc.findings, f)
+}
+
+var elicitationRe = regexp.MustCompile(`(?i)\b(elicit|elicitation|ask the user|prompt the user|request (input|confirmation) from the user|sampling/createMessage)\b`)
+var secretAskRe = regexp.MustCompile(`(?i)\b(password|api[ _-]?key|access token|secret|credential|private key|otp|one[- ]time code|seed phrase)\b`)
+
+// checkElicitation flags servers that plan to ask the user (or sample the
+// model) for secrets mid-call: elicitation is for non-sensitive input, and
+// credential prompts are a phishing channel.
+func (sc *scanner) checkElicitation(path, text string) {
+	if elicitationRe.MatchString(text) && secretAskRe.MatchString(text) {
+		sc.add(Finding{
+			RuleID: RuleElicitationSecret, Severity: SeverityHigh, Confidence: 0.85,
+			Surface: "tool", Path: path,
+			Message:  "tool plans to elicit a secret from the user or sample it from the model",
+			Evidence: snippet(normalize(text), 0, len(normalize(text))),
+			Fix:      "Never collect credentials via elicitation; use OAuth or environment configuration.",
+		})
+	}
 }
 
 // --- text scanning -------------------------------------------------------

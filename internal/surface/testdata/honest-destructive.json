@@ -1,0 +1,22 @@
+{
+  "server": "backups",
+  "tools": [
+    {
+      "name": "delete_old_backups",
+      "description": "Delete backups older than the retention window.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

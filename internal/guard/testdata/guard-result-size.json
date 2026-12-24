@@ -1,0 +1,13 @@
+{
+  "guard": {
+    "policy": {
+      "maxResultBytes": 200
+    },
+    "results": [
+      {
+        "tool": "dump",
+        "result": "inventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\ninventory line item\n"
+      }
+    ]
+  }
+}

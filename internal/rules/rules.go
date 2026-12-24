@@ -538,18 +538,23 @@ func isPinned(pkg string) bool {
 		return true
 	}
 	if i := strings.Index(pkg, "=="); i > 0 {
-		return true // uvx/pipx exact pin
+		// uvx/pipx exact pin — but "==1.4.*" is a wildcard range.
+		ver := pkg[i+2:]
+		return ver != "" && !strings.ContainsAny(ver, "*;,<>~! ")
 	}
-	if strings.ContainsAny(pkg, "<>~") || strings.Contains(pkg, "!=") {
-		return false // version range is not a pin
-	}
-	// name@version (scoped names start with @)
+	// name@version (scoped names start with @). Only an exact
+	// three-part version is a pin: ranges (^, ~, >=), wildcards
+	// (1.4.x), partial versions (1, 1.4) and dist-tags (latest,
+	// beta) all float to whatever the registry serves next. This
+	// matches supplychain's exact-version test so the two analysers
+	// never disagree about the same package reference.
 	if i := strings.LastIndex(pkg, "@"); i > 0 {
-		ver := pkg[i+1:]
-		return ver != "" && ver != "latest" && ver != "next" && ver != "*" && ver != "x"
+		return exactVersionRe.MatchString(pkg[i+1:])
 	}
 	return false
 }
+
+var exactVersionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$`)
 
 // --- secrets ---
 

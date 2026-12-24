@@ -1,0 +1,9 @@
+{
+  "server": "versioned",
+  "tools": [
+    {
+      "name": "get_version",
+      "description": "Return the build version. Built from commit 9f2c1ab4e5d60718293a4b5c6d7e8f90a1b2c3d4."
+    }
+  ]
+}

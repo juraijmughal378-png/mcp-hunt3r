@@ -26,7 +26,8 @@ func main() { os.Exit(run(os.Args[1:])) }
 
 func run(args []string) int {
 	if len(args) == 0 {
-		return cmdMenu()
+		usage()
+		return 1
 	}
 	switch args[0] {
 	case "scan":

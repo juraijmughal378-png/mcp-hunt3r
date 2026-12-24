@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "import yaml\ndef load(data):\n    return yaml.load(data)  # legacy format\n"
+    }
+  ]
+}

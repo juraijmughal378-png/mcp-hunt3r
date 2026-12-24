@@ -1,0 +1,9 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "https://mcp.example.com/mcp",
+    "bind": ":8080",
+    "authRequired": true
+  }
+}

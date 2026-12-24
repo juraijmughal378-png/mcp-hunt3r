@@ -1,0 +1,9 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "http://localhost:3000/mcp",
+    "originValidated": false,
+    "hostValidated": true
+  }
+}

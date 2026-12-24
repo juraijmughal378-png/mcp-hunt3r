@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "execFile('git', ['status'], { shell: false });\nspawn('ls', ['-la'], { shell: false });\nconst r = await fetch('https://api.example.com/v1/items');\nconst data = fs.readFileSync(path.join(base, path.basename(args.name)));\ndb.query('SELECT * FROM users WHERE id = ?', [args.id]);\nconst apiKey = process.env.API_KEY;\n"
+    }
+  ]
+}

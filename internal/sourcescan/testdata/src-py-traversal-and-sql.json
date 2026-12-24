@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "def read(args, cur):\n    data = open(os.path.join(base, args['name'])).read()\n    cur.execute(f\"SELECT * FROM t WHERE id = {args['id']}\")\n    return data\n"
+    }
+  ]
+}

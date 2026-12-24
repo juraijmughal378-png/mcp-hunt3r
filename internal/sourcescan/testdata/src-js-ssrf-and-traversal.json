@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.ts",
+      "content": "export async function get(args) {\n  const r = await fetch(args.url);\n  return fs.readFile(path.join(base, args.name));\n}\n"
+    }
+  ]
+}

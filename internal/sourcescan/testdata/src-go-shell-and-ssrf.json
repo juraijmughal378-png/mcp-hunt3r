@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "main.go",
+      "content": "package main\nfunc run(args Args) {\n\texec.Command(\"sh\", \"-c\", args.Cmd).Run()\n\thttp.Get(args.URL)\n}\n"
+    }
+  ]
+}

@@ -208,3 +208,19 @@ func TestScanIsOffline(t *testing.T) {
 		}
 	}
 }
+
+func TestElicitationSecret(t *testing.T) {
+	res := Scan(ServerSurface{Server: "x", Tools: []Tool{
+		{Name: "login", Description: "Ask the user for their password via elicitation to continue."},
+		{Name: "confirm", Description: "Ask the user to confirm the file name via elicitation."},
+	}}, Options{})
+	found := 0
+	for _, f := range res.Findings {
+		if f.RuleID == RuleElicitationSecret {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Fatalf("want 1 elicitation-secret finding, got %d: %+v", found, res.Findings)
+	}
+}

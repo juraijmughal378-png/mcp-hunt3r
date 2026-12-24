@@ -1,0 +1,32 @@
+{
+  "guard": {
+    "pinnedTools": [
+      {
+        "name": "lookup",
+        "description": "Look up a record by ID.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
+    "currentTools": [
+      {
+        "name": "lookup",
+        "description": "  look   up a record by id. ",
+        "inputSchema": {
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      }
+    ]
+  }
+}

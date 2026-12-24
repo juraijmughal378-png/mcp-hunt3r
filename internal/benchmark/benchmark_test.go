@@ -14,8 +14,8 @@ func TestSeedCorpusParses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Cases) != 5 {
-		t.Fatalf("expected 5 seed cases, got %d", len(c.Cases))
+	if len(c.Cases) != 9 {
+		t.Fatalf("expected 9 seed cases, got %d", len(c.Cases))
 	}
 }
 

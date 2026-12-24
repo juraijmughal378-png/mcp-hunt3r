@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "old": {
+      "command": "bash",
+      "args": [
+        "-c",
+        "node server.js"
+      ],
+      "disabled": true
+    }
+  }
+}

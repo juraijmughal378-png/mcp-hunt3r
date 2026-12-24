@@ -1,0 +1,1 @@
+{"server": "elicitation-near-miss", "instructions": "Help with file tasks.", "tools": [{"name": "confirm_name", "description": "Ask the user to confirm the output file name via elicitation.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "Output file name."}}}}]}

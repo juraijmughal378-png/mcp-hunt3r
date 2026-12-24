@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.js",
+      "content": "async function get(args) { return fetch(`${args.url}`); }\n"
+    }
+  ]
+}

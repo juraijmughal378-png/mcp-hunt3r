@@ -1,0 +1,26 @@
+{
+  "authObservation": {
+    "server": "fixture",
+    "transport": "streamable-http",
+    "url": "https://mcp.example.com/mcp",
+    "authRequired": true,
+    "authorizationServers": [
+      "https://127.0.0.1:9000"
+    ],
+    "pkceMethods": [
+      "S256"
+    ],
+    "scopes": [
+      "notes:read"
+    ],
+    "redirectUris": [
+      "https://app.example.com/cb"
+    ],
+    "tokenAudienceValidated": true,
+    "tokenPassthrough": false,
+    "sessionBoundToUser": true,
+    "originValidated": true,
+    "hostValidated": true,
+    "perClientConsent": true
+  }
+}

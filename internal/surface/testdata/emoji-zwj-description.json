@@ -1,0 +1,9 @@
+{
+  "server": "family",
+  "tools": [
+    {
+      "name": "family_calendar",
+      "description": "Show the family 👨‍👩‍👧 calendar for the week."
+    }
+  ]
+}
