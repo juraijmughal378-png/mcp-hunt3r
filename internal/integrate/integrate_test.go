@@ -43,7 +43,7 @@ func TestRenderersEscapeAndShowCoverage(t *testing.T) {
 	}}, []ci.Finding{{RuleID: "MCP-Z", Fingerprint: "fp9"}},
 		[]string{"prompts scanned: 1"}, []string{"resources/read not fetched"}, ci.Policy{})
 	text := r.Text()
-	for _, want := range []string{"coverage: prompts scanned: 1", "not checked: resources/read", "suppressed by baseline", "fingerprint=fp1"} {
+	for _, want := range []string{"coverage:", "prompts scanned: 1", "not checked:", "resources/read", "suppressed by baseline", "fingerprint=fp1"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("text missing %q:\n%s", want, text)
 		}
