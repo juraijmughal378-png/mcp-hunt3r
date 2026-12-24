@@ -42,7 +42,7 @@ go build -o mcp-hunt3r ./cmd/mcp-hunt3r
 ./mcp-hunt3r probe examples/probe-demo.mcp.json   # live tools/list fetch + scan
 ```
 
-<p align="center"><img src="docs/demo.png" width="900" alt="MCP-HUNT3R probe catching a poisoned tool"></p>
+<p align="center"><img src="docs/findings-demo.png" width="900" alt="MCP-HUNT3R probe catching a poisoned tool"></p>
 
 <p align="center"><img src="docs/scan-demo.png" width="900" alt="MCP-HUNT3R v1.0 scan: 15 findings with evidence and fixes"></p>
 
