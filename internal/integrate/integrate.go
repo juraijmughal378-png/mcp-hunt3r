@@ -193,17 +193,26 @@ func (r *Report) JSON() ([]byte, error) { return json.MarshalIndent(r, "", "  ")
 // Text renders the human report, coverage gaps included.
 func (r *Report) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "MCP-HUNT3R scan: %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]\n",
+	fmt.Fprintf(&b, "\033[36m\033[1m🐉 MCP-HUNT3R scan:\033[0m %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]\n",
 		len(r.Files), len(r.Findings), r.Summary["critical"], r.Summary["high"], r.Summary["medium"], r.Summary["low"])
 	for _, c := range r.Coverage {
-		fmt.Fprintf(&b, "coverage: %s\n", c)
+		fmt.Fprintf(&b, "\033[36mcoverage:\033[0m %s\n", c)
 	}
 	for _, n := range r.NotChecked {
-		fmt.Fprintf(&b, "not checked: %s\n", n)
+		fmt.Fprintf(&b, "\033[33mnot checked:\033[0m %s\n", n)
 	}
 	for _, f := range r.Findings {
-		fmt.Fprintf(&b, "\n[%s] %s (%s) server=%s path=%s confidence=%.2f fingerprint=%s\n  evidence: %s\n  fix: %s\n",
-			strings.ToUpper(f.Severity), f.Message, f.RuleID, f.Server, f.Path, f.Confidence, f.Fingerprint, f.Evidence, f.Fix)
+		col := "\033[34m"
+		switch strings.ToLower(f.Severity) {
+		case "critical":
+			col = "\033[31m\033[1m"
+		case "high":
+			col = "\033[91m"
+		case "medium":
+			col = "\033[33m"
+		}
+		fmt.Fprintf(&b, "\n%s[%s]\033[0m \033[1m%s\033[0m (\033[36m%s\033[0m) server=%s path=%s confidence=%.2f fingerprint=%s\n  \033[35mevidence:\033[0m %s\n  \033[32mfix:\033[0m %s\n",
+			col, strings.ToUpper(f.Severity), f.Message, f.RuleID, f.Server, f.Path, f.Confidence, f.Fingerprint, f.Evidence, f.Fix)
 	}
 	if len(r.Suppressed) > 0 {
 		fmt.Fprintf(&b, "\n%d finding(s) suppressed by baseline.\n", len(r.Suppressed))
