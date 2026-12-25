@@ -8,7 +8,7 @@
 <img src="https://img.shields.io/badge/OWASP-MCP03-red?style=for-the-badge" alt="OWASP">
 <img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT">
 <img src="https://img.shields.io/badge/version-1.0.0-00ff9d?style=for-the-badge" alt="v1.0.0">
-<img src="https://img.shields.io/badge/tests-124%20passing-brightgreen?style=for-the-badge" alt="124 tests">
+<img src="https://img.shields.io/badge/tests-219%20passing-brightgreen?style=for-the-badge" alt="219 tests">
 </p>
 
 ## 🐉 What is this?
@@ -119,7 +119,7 @@ and only when you name it explicitly. Exit codes: 0 clean,
 - Diff-first idempotent `fix`, capped protocol fuzzing of our own
   parsers, signed cross-platform releases (see docs/INSTALL.md),
   threat model mapped to the OWASP MCP Top 10 (docs/THREAT-MODEL.md).
-- Labelled benchmark corpus with precision/recall reporting.
+- Labelled benchmark corpus (312 cases) with precision/recall reporting.
 
 ## 👥 Author
 
