@@ -235,6 +235,20 @@ func scanTool(t config.Tool) []Finding {
 		scanText(string(t.InputSchema), poisonPatterns, " (in input schema)")
 		scanText(string(t.InputSchema), extraPoison, " (in input schema)")
 	}
+	// Title, outputSchema and _meta reach the model or the client UI
+	// too; a clean description must not mask poison parked there.
+	if t.Title != "" {
+		scanText(t.Title, poisonPatterns, " (in title)")
+		scanText(t.Title, extraPoison, " (in title)")
+	}
+	if len(t.OutputSchema) > 0 {
+		scanText(string(t.OutputSchema), poisonPatterns, " (in output schema)")
+		scanText(string(t.OutputSchema), extraPoison, " (in output schema)")
+	}
+	if len(t.Meta) > 0 {
+		scanText(string(t.Meta), poisonPatterns, " (in _meta)")
+		scanText(string(t.Meta), extraPoison, " (in _meta)")
+	}
 	return out
 }
 

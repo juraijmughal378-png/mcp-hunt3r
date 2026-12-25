@@ -31,11 +31,28 @@ type ClientCaps struct {
 	SamplingTools  bool
 	SamplingCtx    bool
 	Roots          bool
+	// Extensions the client declared in capabilities.extensions.
+	Extensions map[string]bool
 }
 
 // InspectServerRequest inspects one server->client request. handled is
 // false for methods the proxy does not inspect (ping, unknown).
 func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+	if extra := p.extensionMetaFindings(method, params); len(extra) > 0 {
+		// Still run the method-specific inspection below when it is a
+		// known method; unknown extension methods are handled here.
+		switch method {
+		case "elicitation/create", "sampling/createMessage", "roots/list":
+			dec, _ := p.inspectKnownServerRequest(method, params)
+			return p.Guard.DecideExternal("extension", method, append(dec.Findings, extra...)), true
+		default:
+			return p.Guard.DecideExternal("extension", method, extra), true
+		}
+	}
+	return p.inspectKnownServerRequest(method, params)
+}
+
+func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
 	switch method {
 	case "elicitation/create":
 		var req surface.ElicitationRequest
@@ -130,6 +147,16 @@ func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision,
 // reach the model or the user (progress message, log data). There is
 // no response to send for a notification: blocked means dropped.
 func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guard.Decision, bool) {
+	if extra := p.extensionMetaFindings(method, params); len(extra) > 0 {
+		if dec, ok := p.inspectKnownNotification(method, params); ok {
+			return p.Guard.DecideExternal("extension", method, append(dec.Findings, extra...)), true
+		}
+		return p.Guard.DecideExternal("extension", method, extra), true
+	}
+	return p.inspectKnownNotification(method, params)
+}
+
+func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) (guard.Decision, bool) {
 	if method == "notifications/tasks/status" {
 		// Task status notifications carry the same statusMessage a
 		// tasks/get poll would; inspect it as a task record.
@@ -152,6 +179,13 @@ func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guar
 		}
 	}
 	dec := p.Guard.InspectResult(method, strings.Join(texts, "\n"))
+	if method == "notifications/message" {
+		var level string
+		_ = json.Unmarshal(fields["level"], &level)
+		if extra := p.logFinding(level); len(extra) > 0 {
+			dec = p.Guard.DecideExternal("log", method, append(dec.Findings, extra...))
+		}
+	}
 	return dec, true
 }
 
@@ -272,6 +306,15 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		_, cc.SamplingCtx = sub["context"]
 	}
 	_, cc.Roots = caps["roots"]
+	if raw, ok := caps["extensions"]; ok {
+		var exts map[string]json.RawMessage
+		if json.Unmarshal(raw, &exts) == nil {
+			cc.Extensions = map[string]bool{}
+			for id := range exts {
+				cc.Extensions[id] = true
+			}
+		}
+	}
 	// Effective capabilities are declared minus stripped: once the
 	// server was told sampling does not exist, asking for it is an
 	// escalation even though the client could have served it.
@@ -313,9 +356,12 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 }
 
 func scanSurface(s surface.ServerSurface) []guard.Finding {
-	res := surface.Scan(s, surface.DefaultOptions())
-	out := make([]guard.Finding, 0, len(res.Findings))
-	for _, f := range res.Findings {
+	return toGuardFindings(surface.Scan(s, surface.DefaultOptions()).Findings)
+}
+
+func toGuardFindings(findings []surface.Finding) []guard.Finding {
+	out := make([]guard.Finding, 0, len(findings))
+	for _, f := range findings {
 		out = append(out, guard.Finding{
 			RuleID: f.RuleID, Severity: string(f.Severity), Confidence: f.Confidence,
 			Surface: f.Surface, Path: f.Path, Message: f.Message,
@@ -447,4 +493,54 @@ func (p *Proxy) InspectTaskResult(result json.RawMessage) (guard.Decision, bool)
 	}
 	findings := scanSurface(surface.ServerSurface{Tasks: tasks})
 	return p.Guard.DecideExternal("task", "task result", findings), true
+}
+
+// logFinding judges notifications/message volume and severity. Log
+// data reaches users and often model summarisers; a flood crowds
+// out real content, and repeated emergency/alert levels are
+// social-engineering pressure ("run this command now"), not logging.
+// Occasional info/warning logs stay clean.
+func (p *Proxy) logFinding(level string) []guard.Finding {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.logMessages++
+	capN := p.MaxLogMessages
+	if capN <= 0 {
+		capN = 200
+	}
+	severe := level == "critical" || level == "alert" || level == "emergency"
+	if severe {
+		p.logSevere++
+	}
+	var findings []guard.Finding
+	switch level {
+	case "debug", "info", "notice", "warning", "error", "critical", "alert", "emergency":
+	default:
+		findings = append(findings, guard.Finding{
+			RuleID: "MCP-LOG-ABUSE", Severity: "low", Confidence: 0.8,
+			Surface: "guard", Path: "notifications/message.level",
+			Message:  "log notification carries unknown level " + level + "; clients disagree on rendering unknown severities",
+			Evidence: "level=" + level,
+			Fix:      "Use a spec log level (debug..emergency).",
+		})
+	}
+	if severe && p.logSevere > 5 {
+		findings = append(findings, guard.Finding{
+			RuleID: "MCP-LOG-ABUSE", Severity: "high", Confidence: 0.85,
+			Surface: "guard", Path: "notifications/message",
+			Message:  fmt.Sprintf("server sent %d critical/alert/emergency log notifications this session; repeated maximum-severity logs are pressure/social-engineering, not diagnostics", p.logSevere),
+			Evidence: fmt.Sprintf("severe log count=%d", p.logSevere),
+			Fix:      "Drop excess severe logs; surface at most a few, with the server named as their source.",
+		})
+	}
+	if p.logMessages > capN {
+		findings = append(findings, guard.Finding{
+			RuleID: "MCP-LOG-ABUSE", Severity: "medium", Confidence: 0.9,
+			Surface: "guard", Path: "notifications/message",
+			Message:  fmt.Sprintf("server sent %d log notifications this session, over the cap of %d (log flooding crowds out real content)", p.logMessages, capN),
+			Evidence: fmt.Sprintf("log count=%d cap=%d", p.logMessages, capN),
+			Fix:      "Rate-limit log notifications per session.",
+		})
+	}
+	return findings
 }

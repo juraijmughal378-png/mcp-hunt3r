@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/termstyle"
 )
 
 type Result struct {
@@ -41,16 +42,35 @@ func rank(s rules.Severity) int {
 
 func (r *Result) JSON() ([]byte, error) { return json.MarshalIndent(r, "", "  ") }
 
-func (r *Result) Text() string {
+// Clean, CleanLines and ColorEnabled delegate to termstyle, the
+// shared terminal-output rules (see that package).
+func Clean(s string) string      { return termstyle.Clean(s) }
+func CleanLines(s string) string { return termstyle.CleanLines(s) }
+func ColorEnabled(isTTY bool, getenv func(string) (string, bool)) bool {
+	return termstyle.Enabled(isTTY, getenv)
+}
+
+func (r *Result) Text() string { return r.text(false) }
+
+// TextStyled is Text with bold/colour severity styling for a live
+// terminal, matching the HTML report palette. Stripping the ANSI
+// codes yields exactly Text(); finding fields are Clean()ed first,
+// so hostile evidence cannot inject its own escape sequences.
+func (r *Result) TextStyled() string { return r.text(true) }
+
+func (r *Result) text(styled bool) string {
+	wrap := func(code, s string) string { return termstyle.Wrap(styled, code, s) }
 	var b strings.Builder
-	fmt.Fprintf(&b, "MCP-HUNT3R scan: %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]\n",
+	header := fmt.Sprintf("MCP-HUNT3R scan: %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]",
 		len(r.Files), len(r.Findings), r.Summary["CRITICAL"], r.Summary["HIGH"], r.Summary["MEDIUM"], r.Summary["LOW"])
+	b.WriteString(wrap(termstyle.Bold, header) + "\n")
 	for _, f := range r.Findings {
-		fmt.Fprintf(&b, "\n[%s] %s (%s) server=%s tool=%s\n  evidence: %s\n  fix: %s\n",
-			f.Severity, f.Title, f.Rule, f.Server, f.Tool, f.Evidence, f.Fix)
+		sev := wrap(termstyle.SeverityCode(string(f.Severity)), "["+string(f.Severity)+"]")
+		fmt.Fprintf(&b, "\n%s %s (%s) server=%s tool=%s\n  evidence: %s\n  fix: %s\n",
+			sev, Clean(f.Title), Clean(f.Rule), Clean(f.Server), Clean(f.Tool), Clean(f.Evidence), Clean(f.Fix))
 	}
 	if len(r.Findings) == 0 {
-		b.WriteString("\nNo findings. Configs look clean.\n")
+		b.WriteString("\n" + wrap(termstyle.Green, "No findings. Configs look clean.") + "\n")
 	}
 	return b.String()
 }
@@ -64,7 +84,7 @@ func (r *Result) HTML() string {
 		len(r.Files), len(r.Findings), r.Summary["CRITICAL"], r.Summary["HIGH"], r.Summary["MEDIUM"], r.Summary["LOW"])
 	for _, f := range r.Findings {
 		fmt.Fprintf(&b, "<div class='card %s'><b>[%s] %s</b> <code>%s</code><br>server: %s tool: %s<br>evidence: <code>%s</code><br>fix: %s<br><small>%s</small></div>",
-			f.Severity, f.Severity, html.EscapeString(f.Title), f.Rule,
+			html.EscapeString(string(f.Severity)), html.EscapeString(string(f.Severity)), html.EscapeString(f.Title), html.EscapeString(f.Rule),
 			html.EscapeString(f.Server), html.EscapeString(f.Tool),
 			html.EscapeString(f.Evidence), html.EscapeString(f.Fix), html.EscapeString(f.OWASP))
 	}

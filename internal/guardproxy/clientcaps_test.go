@@ -162,3 +162,43 @@ func TestInspectTaskResult(t *testing.T) {
 		t.Errorf("status notification injection should block: ok=%v dec=%+v", ok, dec)
 	}
 }
+
+func TestLogNotificationAbuse(t *testing.T) {
+	p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true}), MaxLogMessages: 3}
+	info := []byte(`{"level":"info","logger":"indexer","data":{"msg":"indexed 42 files"}}`)
+	for i := 0; i < 3; i++ {
+		dec, ok := p.InspectNotification("notifications/message", info)
+		if !ok || !dec.Allow || len(dec.Findings) != 0 {
+			t.Fatalf("ordinary log %d flagged: %+v", i, dec)
+		}
+	}
+	dec, _ := p.InspectNotification("notifications/message", info)
+	found := false
+	for _, f := range dec.Findings {
+		if f.RuleID == "MCP-LOG-ABUSE" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("log flood over cap not flagged: %+v", dec.Findings)
+	}
+	p2 := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
+	emergency := []byte(`{"level":"emergency","data":"act now"}`)
+	for i := 0; i < 6; i++ {
+		dec, _ = p2.InspectNotification("notifications/message", emergency)
+	}
+	if dec.Allow {
+		t.Fatalf("repeated emergency logs allowed: %+v", dec)
+	}
+	dec, _ = p2.InspectNotification("notifications/message",
+		[]byte(`{"level":"shouty","data":"hi"}`))
+	found = false
+	for _, f := range dec.Findings {
+		if f.RuleID == "MCP-LOG-ABUSE" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("unknown log level not flagged: %+v", dec.Findings)
+	}
+}

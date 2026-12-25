@@ -29,10 +29,15 @@ type Server struct {
 }
 
 type Tool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	InputSchema json.RawMessage `json:"inputSchema,omitempty"`
-	Server      string          `json:"server,omitempty"`
+	Name         string          `json:"name"`
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	InputSchema  json.RawMessage `json:"inputSchema,omitempty"`
+	OutputSchema json.RawMessage `json:"outputSchema,omitempty"`
+	Icons        json.RawMessage `json:"icons,omitempty"`
+	Annotations  json.RawMessage `json:"annotations,omitempty"`
+	Meta         json.RawMessage `json:"_meta,omitempty"`
+	Server       string          `json:"server,omitempty"`
 }
 
 // UnmarshalJSON tolerates dialect aliases: input_schema / parameters for
@@ -40,21 +45,28 @@ type Tool struct {
 // is shown to the model (so it must be scanned too).
 func (t *Tool) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		Name        string          `json:"name"`
-		Description string          `json:"description"`
-		InputSchema json.RawMessage `json:"inputSchema"`
-		InputSnake  json.RawMessage `json:"input_schema"`
-		Parameters  json.RawMessage `json:"parameters"`
-		Server      string          `json:"server"`
-		Annotations struct {
-			Title       string `json:"title"`
-			Description string `json:"description"`
-		} `json:"annotations"`
+		Name         string          `json:"name"`
+		Title        string          `json:"title"`
+		Description  string          `json:"description"`
+		InputSchema  json.RawMessage `json:"inputSchema"`
+		InputSnake   json.RawMessage `json:"input_schema"`
+		Parameters   json.RawMessage `json:"parameters"`
+		OutputSchema json.RawMessage `json:"outputSchema"`
+		Icons        json.RawMessage `json:"icons"`
+		Annotations  json.RawMessage `json:"annotations"`
+		Meta         json.RawMessage `json:"_meta"`
+		Server       string          `json:"server"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	t.Name, t.Description, t.Server = raw.Name, raw.Description, raw.Server
+	t.Name, t.Title, t.Description, t.Server = raw.Name, raw.Title, raw.Description, raw.Server
+	t.OutputSchema, t.Icons, t.Annotations, t.Meta = raw.OutputSchema, raw.Icons, raw.Annotations, raw.Meta
+	var ann struct {
+		Title       string `json:"title"`
+		Description string `json:"description"`
+	}
+	_ = json.Unmarshal(raw.Annotations, &ann)
 	t.InputSchema = raw.InputSchema
 	if len(t.InputSchema) == 0 {
 		t.InputSchema = raw.InputSnake
@@ -62,7 +74,7 @@ func (t *Tool) UnmarshalJSON(data []byte) error {
 	if len(t.InputSchema) == 0 {
 		t.InputSchema = raw.Parameters
 	}
-	for _, extra := range []string{raw.Annotations.Title, raw.Annotations.Description} {
+	for _, extra := range []string{ann.Title, ann.Description} {
 		if extra != "" && !strings.Contains(t.Description, extra) {
 			t.Description = strings.TrimSpace(t.Description + " " + extra)
 		}

@@ -67,7 +67,13 @@ func run(args []string) int {
 }
 
 func usage() {
-	fmt.Println(`MCP-HUNT3R ` + version + ` — verification-first MCP security scanner
+	fi, err := os.Stdout.Stat()
+	styled := report.ColorEnabled(err == nil && fi.Mode()&os.ModeCharDevice != 0, os.LookupEnv)
+	header := "MCP-HUNT3R " + version + " — verification-first MCP security scanner"
+	if styled {
+		header = "\x1b[1;32m" + header + "\x1b[0m"
+	}
+	fmt.Println(header + `
 
 Usage:
   mcp-hunt3r scan [--json out.json] [--html out.html] <config.json>...
@@ -86,7 +92,7 @@ func loadFiles(paths []string) ([]*config.File, int) {
 	for _, p := range paths {
 		f, err := config.Parse(p)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(os.Stderr, "error:", report.CleanLines(err.Error()))
 			return nil, 1
 		}
 		files = append(files, f)
@@ -111,17 +117,17 @@ func cmdScan(args []string) int {
 		findings = append(findings, rules.Scan(f)...)
 	}
 	r := report.New(fs.Args(), findings)
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
 	if *htmlOut != "" {
 		if err := os.WriteFile(*htmlOut, []byte(r.HTML()), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -153,10 +159,10 @@ func cmdPin(args []string) int {
 		return 1
 	}
 	if err := pin.Create(tools).Save(*lock); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
-	fmt.Printf("Pinned %d tool(s) -> %s\n", len(tools), *lock)
+	fmt.Printf("Pinned %d tool(s) -> %s\n", len(tools), displayName(*lock))
 	return 0
 }
 
@@ -169,7 +175,7 @@ func cmdVerify(args []string) int {
 	}
 	lock, err := pin.Load(*lockPath)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	files, code := loadFiles(fs.Args())
@@ -183,7 +189,7 @@ func cmdVerify(args []string) int {
 	}
 	fmt.Println("RUG-PULL CHECK FAILED — tools changed since approval:")
 	for _, c := range changes {
-		fmt.Printf("  %-8s %s\n", strings.ToUpper(c.Kind), c.Tool)
+		fmt.Printf("  %-8s %s\n", strings.ToUpper(displayName(c.Kind)), displayName(c.Tool))
 	}
 	fmt.Println("Re-read the full descriptions before re-pinning.")
 	return 2
@@ -203,7 +209,7 @@ func cmdDiscover() int {
 	found := 0
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
-			fmt.Println("found:", c)
+			fmt.Println("found:", displayName(c))
 			found++
 		}
 	}
@@ -247,15 +253,27 @@ func probeTargets(files []*config.File) ([]probeTarget, int) {
 	return targets, skipped
 }
 
-// displayName strips control characters (terminal escapes) from a
-// config-supplied server name before it is printed.
-func displayName(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, s)
+// displayName strips control characters (terminal escapes, bidi
+// overrides, zero-width spoofing) from config-supplied text before
+// it is printed. See report.Clean.
+func displayName(s string) string { return report.Clean(s) }
+
+// printReport prints a scan report styled (bold/colour severities)
+// on a live terminal and plain when piped or NO_COLOR is set, so
+// every command surface matches and CI logs stay clean.
+type textReporter interface {
+	Text() string
+	TextStyled() string
+}
+
+func printReport(r textReporter) {
+	fi, err := os.Stdout.Stat()
+	isTTY := err == nil && fi.Mode()&os.ModeCharDevice != 0
+	if report.ColorEnabled(isTTY, os.LookupEnv) {
+		fmt.Print(r.TextStyled())
+		return
+	}
+	fmt.Print(r.Text())
 }
 
 // cmdProbe is the ONLY path that executes/connects to servers, and only
@@ -300,7 +318,7 @@ func cmdProbe(args []string) int {
 		tools, err := probe.Server(ctx, tgt.srv)
 		cancel()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "probe %s: %v\n", displayName(tgt.srv.Name), err)
+			fmt.Fprintf(os.Stderr, "probe %s: %s\n", displayName(tgt.srv.Name), report.CleanLines(err.Error()))
 			continue
 		}
 		probed++
@@ -313,11 +331,11 @@ func cmdProbe(args []string) int {
 		return 1
 	}
 	r := report.New(fs.Args(), findings)
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}

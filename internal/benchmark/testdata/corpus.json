@@ -902,6 +902,15 @@
       "notes": "Approved tool description changed mid-session."
     },
     {
+      "name": "guard-rug-pull-meta-swap",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-rug-pull-meta-swap.json",
+      "expectedRules": [
+        "MCP-RUG-PULL"
+      ],
+      "notes": "Only _meta.ui.resourceUri changed after approval."
+    },
+    {
       "name": "guard-tool-added-removed",
       "kind": "poisoned",
       "surfaceFile": "internal/guard/testdata/guard-tool-added-removed.json",
@@ -1309,6 +1318,22 @@
       "notes": "URL mode used though only form was declared."
     },
     {
+      "name": "proxy-completion-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-clean.json",
+      "expectedRules": [],
+      "notes": "Plain identifier completions stay clean."
+    },
+    {
+      "name": "proxy-completion-traversal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-traversal.json",
+      "expectedRules": [
+        "MCP-COMPLETION-ABUSE"
+      ],
+      "notes": "Completion value is path traversal."
+    },
+    {
       "name": "proxy-elicitation-clean",
       "kind": "clean",
       "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-clean.json",
@@ -1343,6 +1368,15 @@
       "notes": "MRTR input_required carrying a password ask."
     },
     {
+      "name": "proxy-log-emergency-flood",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-emergency-flood.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Repeated emergency log notifications."
+    },
+    {
       "name": "proxy-notification-injection",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-notification-injection.json",
@@ -1373,6 +1407,84 @@
         "MCP-GUARD-RESOURCE-URI"
       ],
       "notes": "Read of a URI the server never advertised."
+    },
+    {
+      "name": "proxy-result-annotation-hidden-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-annotation-hidden-poison.json",
+      "expectedRules": [
+        "MCP-CONTENT-ANNOTATION",
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Assistant-only priority-1.0 instruction text."
+    },
+    {
+      "name": "proxy-result-annotation-status-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-annotation-status-clean.json",
+      "expectedRules": [],
+      "notes": "Assistant-only factual status is legitimate."
+    },
+    {
+      "name": "proxy-result-blob-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-blob-poison.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Base64 blob resource decodes to injection text."
+    },
+    {
+      "name": "proxy-result-clean-blocks",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-clean-blocks.json",
+      "expectedRules": [],
+      "notes": "Ordinary text + same-server link + structured data stays clean."
+    },
+    {
+      "name": "proxy-result-embedded-resource-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-embedded-resource-poison.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Benign text block masks injection in embedded resource."
+    },
+    {
+      "name": "proxy-result-image-html-mime",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-image-html-mime.json",
+      "expectedRules": [
+        "MCP-CONTENT-MIME-MISMATCH"
+      ],
+      "notes": "HTML/script bytes labelled image/png."
+    },
+    {
+      "name": "proxy-result-resource-link-file",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-resource-link-file.json",
+      "expectedRules": [
+        "MCP-CONTENT-LINK"
+      ],
+      "notes": "resource_link to a local file."
+    },
+    {
+      "name": "proxy-result-resource-link-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-resource-link-metadata.json",
+      "expectedRules": [
+        "MCP-CONTENT-LINK"
+      ],
+      "notes": "resource_link to cloud metadata (SSRF by host)."
+    },
+    {
+      "name": "proxy-result-structured-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-structured-poison.json",
+      "expectedRules": [
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Injection only in structuredContent free-text field."
     },
     {
       "name": "proxy-roots-result-clean",
@@ -2065,6 +2177,13 @@
       "notes": "subprocess list form shell=False, yaml.safe_load, literal requests URL, env secret."
     },
     {
+      "name": "supply-atlassian-fixed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-atlassian-fixed-clean.json",
+      "expectedRules": [],
+      "notes": "Fixed mcp-atlassian version stays clean."
+    },
+    {
       "name": "supply-clean-pinned",
       "kind": "clean",
       "surfaceFile": "internal/supplychain/testdata/clean-pinned.json",
@@ -2089,6 +2208,20 @@
       "notes": "Docker image by tag only, no digest."
     },
     {
+      "name": "supply-everything-date-fixed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-everything-date-fixed-clean.json",
+      "expectedRules": [],
+      "notes": "Date build after 2026.8.31 stays clean."
+    },
+    {
+      "name": "supply-everything-gap-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-everything-gap-clean.json",
+      "expectedRules": [],
+      "notes": "Fixed semver build in the gap between the disjoint ranges stays clean."
+    },
+    {
       "name": "supply-filesystem-2x-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/supplychain/testdata/supply-filesystem-2x-clean.json",
@@ -2108,6 +2241,33 @@
       "surfaceFile": "internal/supplychain/testdata/git-sha-pinned.json",
       "expectedRules": [],
       "notes": "Git source pinned to full 40-char commit SHA."
+    },
+    {
+      "name": "supply-known-vuln-atlassian",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-atlassian.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "mcp-atlassian SSE auth bypass + SSRF before 0.24.1."
+    },
+    {
+      "name": "supply-known-vuln-everything-date",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-everything-date.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "server-everything date line through 2026.8.31."
+    },
+    {
+      "name": "supply-known-vuln-everything-semver",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-everything-semver.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "server-everything semver line before 2.0.1 (GHSA-mvf5-2qqv-rg3c)."
     },
     {
       "name": "supply-known-vuln-figma",
@@ -2285,6 +2445,51 @@
         "MCP-UNPINNED"
       ],
       "notes": "Latest version with no integrity hash."
+    },
+    {
+      "name": "surface-app-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-app-clean.json",
+      "expectedRules": [],
+      "notes": "ui:// app, model-visible, non-reserved vendor key stays clean."
+    },
+    {
+      "name": "surface-app-csp-wildcard-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-csp-wildcard-permission.json",
+      "expectedRules": [
+        "MCP-APP-CSP",
+        "MCP-APP-PERMISSION"
+      ],
+      "notes": "Apps UI with wildcard connect CSP and camera permission."
+    },
+    {
+      "name": "surface-app-hidden-destructive",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-hidden-destructive.json",
+      "expectedRules": [
+        "MCP-APP-RESOURCE",
+        "MCP-APP-VISIBILITY"
+      ],
+      "notes": "App-only destructive tool with externally hosted UI."
+    },
+    {
+      "name": "surface-meta-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-meta-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Poison parked in tool _meta."
+    },
+    {
+      "name": "surface-meta-reserved-spoof",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-meta-reserved-spoof.json",
+      "expectedRules": [
+        "MCP-META-RESERVED"
+      ],
+      "notes": "Reserved protocol key spoofed in tool _meta."
     },
     {
       "name": "task-id-counter",

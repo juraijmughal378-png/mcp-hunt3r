@@ -1,9 +1,15 @@
 // Package pin implements rug-pull protection: hash every tool's
-// description + input schema at approval time, verify later, and
-// refuse silently-changed tools until a human re-approves.
+// full model/client-visible identity (title, description, input and
+// output schemas, annotations, icons, _meta) at approval time,
+// verify later, and refuse silently-changed tools until a human
+// re-approves. Lock version 2 hashes canonically (key order and
+// whitespace do not count as changes); version 1 locks still verify
+// against the legacy name+description+raw-schema hash, but only a
+// re-pin to v2 covers the extra fields.
 package pin
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -21,12 +27,44 @@ type Lock struct {
 
 func HashTool(t config.Tool) string {
 	h := sha256.New()
+	for _, part := range []string{t.Name, t.Title, t.Description,
+		canonical(t.InputSchema), canonical(t.OutputSchema),
+		canonical(t.Annotations), canonical(t.Icons), canonical(t.Meta)} {
+		h.Write([]byte(part))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// hashToolV1 is the legacy lock format, kept so old locks verify
+// instead of flagging every tool as changed on upgrade.
+func hashToolV1(t config.Tool) string {
+	h := sha256.New()
 	h.Write([]byte(t.Name))
 	h.Write([]byte{0})
 	h.Write([]byte(t.Description))
 	h.Write([]byte{0})
 	h.Write(t.InputSchema)
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// canonical re-encodes JSON with sorted keys so reformatting a
+// schema is not a rug pull; unparseable JSON hashes as-is.
+func canonical(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var v any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&v); err != nil {
+		return string(raw)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		return string(raw)
+	}
+	return string(out)
 }
 
 func Key(t config.Tool) string {
@@ -37,7 +75,7 @@ func Key(t config.Tool) string {
 }
 
 func Create(tools []config.Tool) *Lock {
-	l := &Lock{Version: 1, Tools: map[string]string{}}
+	l := &Lock{Version: 2, Tools: map[string]string{}}
 	for _, t := range tools {
 		l.Tools[Key(t)] = HashTool(t)
 	}
@@ -80,7 +118,7 @@ func (l *Lock) Verify(tools []config.Tool) []Change {
 		old, ok := l.Tools[k]
 		if !ok {
 			out = append(out, Change{k, "added"})
-		} else if old != HashTool(t) {
+		} else if old != HashTool(t) && !(l.Version < 2 && old == hashToolV1(t)) {
 			out = append(out, Change{k, "changed"})
 		}
 	}

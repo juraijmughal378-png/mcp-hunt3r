@@ -26,11 +26,19 @@ import (
 	"time"
 )
 
-// Tool is the pinned identity of one tool.
+// Tool is the pinned identity of one tool. Every field a client or
+// model can see is part of the identity: a rug pull that only changes
+// the title, outputSchema, annotations, icons or _meta (e.g. swapping
+// an MCP Apps ui resource) is still a changed tool.
 type Tool struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	InputSchema json.RawMessage `json:"inputSchema,omitempty"`
+	Name         string          `json:"name"`
+	Title        string          `json:"title,omitempty"`
+	Description  string          `json:"description,omitempty"`
+	InputSchema  json.RawMessage `json:"inputSchema,omitempty"`
+	OutputSchema json.RawMessage `json:"outputSchema,omitempty"`
+	Annotations  json.RawMessage `json:"annotations,omitempty"`
+	Icons        json.RawMessage `json:"icons,omitempty"`
+	Meta         json.RawMessage `json:"_meta,omitempty"`
 }
 
 // Finding mirrors the MCP-HUNT3R finding shape.
@@ -64,7 +72,9 @@ const (
 func HashTool(t Tool) string {
 	canonicalSchema := canonicalJSON(t.InputSchema)
 	sum := sha256.Sum256([]byte(strings.Join(
-		[]string{t.Name, normalizeText(t.Description), canonicalSchema}, "\x00")))
+		[]string{t.Name, normalizeText(t.Title), normalizeText(t.Description), canonicalSchema,
+			canonicalJSON(t.OutputSchema), canonicalJSON(t.Annotations),
+			canonicalJSON(t.Icons), canonicalJSON(t.Meta)}, "\x00")))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -123,7 +133,7 @@ func CheckDrift(pins PinSet, current []Tool) []Finding {
 			findings = append(findings, makeFinding(Finding{
 				RuleID: RuleRugPull, Severity: "critical", Confidence: 0.95,
 				Surface: "guard", Path: "tools/" + t.Name,
-				Message:  "tool definition changed after approval (rug pull): description or schema no longer matches the pin",
+				Message:  "tool definition changed after approval (rug pull): title, description, schema, annotations, icons or _meta no longer matches the pin",
 				Evidence: t.Name,
 				Fix:      "Block the changed tool and re-review its full definition before re-pinning.",
 			}))

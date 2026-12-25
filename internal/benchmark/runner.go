@@ -247,8 +247,17 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, r := range fx.Proxy.ServerResults {
 				proxy.NoteServerResult(r)
+				collect(proxy.InspectInitializeResult(r))
 				collect(proxy.InspectInputRequired(r))
 				collect(proxy.InspectTaskResult(r))
+				// The live proxy also runs every server result through
+				// InspectResult over the extracted model-visible text;
+				// corpus cases must exercise that path too, or a
+				// content-block bypass scores as clean ground truth.
+				collect(proxy.Guard.InspectResult("", guardproxy.ResultText(r)), true)
+				for _, f := range surface.ScanResultContent("", r) {
+					rulesFound[f.RuleID] = true
+				}
 			}
 			for _, uri := range fx.Proxy.ClientResourceReads {
 				collect(proxy.Guard.InspectResourceRead(uri), true)
@@ -348,7 +357,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 			var surf surface.ServerSurface
 			if json.Unmarshal(data, &surf) == nil && (len(surf.Tools) > 0 || surf.Instructions != "" ||
 				len(surf.Elicitations) > 0 || len(surf.SamplingRequests) > 0 || len(surf.Roots) > 0 ||
-				len(surf.Icons) > 0 || len(surf.Tasks) > 0 || surf.TaskCapability != nil) {
+				len(surf.Icons) > 0 || len(surf.Tasks) > 0 || surf.TaskCapability != nil ||
+				len(surf.Prompts) > 0 || len(surf.Resources) > 0 || len(surf.ResourceTemplates) > 0) {
 				for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
 					rulesFound[f.RuleID] = true
 				}
