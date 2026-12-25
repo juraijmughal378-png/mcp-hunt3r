@@ -61,7 +61,7 @@ func TestPinningAndMutableSources(t *testing.T) {
 	pinned := []Package{
 		{Server: "s", Ecosystem: "npm", Name: "x", Version: "1.2.3", Integrity: "sha256:abc"},
 		{Server: "s", Ecosystem: "git", Name: "x", Source: "https://github.com/a/b", Version: "49cd61d1ca050276afe319a0a9f2c349b488e5e8"},
-		{Server: "s", Ecosystem: "docker", Name: "img@sha256:abc123", Version: "1.0"},
+		{Server: "s", Ecosystem: "docker", Name: "img@sha256:a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", Version: "1.0"},
 	}
 	if findings := Check(pinned, nil, Options{}); len(findings) != 0 {
 		t.Errorf("pinned packages should be clean, got %+v", findings)

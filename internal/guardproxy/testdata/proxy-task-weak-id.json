@@ -1,0 +1,12 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "task": {
+          "taskId": "42",
+          "status": "working"
+        }
+      }
+    ]
+  }
+}

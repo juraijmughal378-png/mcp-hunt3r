@@ -80,6 +80,12 @@ var KnownPackages = []string{
 	"mcp-server-fetch",
 	"mcp-server-git",
 	"mcp-server-time",
+	"@modelcontextprotocol/inspector",
+	"mcp-remote",
+	"supergateway",
+	"chrome-devtools-mcp",
+	"@playwright/mcp",
+	"figma-developer-mcp",
 }
 
 // Options tunes the checks.
@@ -161,7 +167,7 @@ func Check(pkgs []Package, meta map[string]RegistryMeta, opts Options) []Finding
 				})
 			}
 		case "docker":
-			if !strings.Contains(p.Source+p.Name, "@sha256:") {
+			if !(hasValidDigest(p.Source) || hasValidDigest(p.Name)) {
 				add(Finding{
 					RuleID: RuleMutableSource, Severity: "high", Confidence: 0.9,
 					Server: p.Server, Surface: "package", Path: path,
@@ -230,6 +236,13 @@ func severityRank(s string) int {
 	}
 }
 
+// hasValidDigest requires a full 64-hex sha256 digest; a truncated
+// "@sha256:abc" is not an immutable pin, it is a mutable tag in a
+// digest costume.
+var digestRe = regexp.MustCompile(`@sha256:[0-9a-fA-F]{64}($|[^0-9a-fA-F])`)
+
+func hasValidDigest(s string) bool { return digestRe.MatchString(s) }
+
 var exactVersionRe = regexp.MustCompile(`^v?\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?$`)
 
 func isPinned(p Package) bool {
@@ -237,7 +250,7 @@ func isPinned(p Package) bool {
 	case "git":
 		return regexp.MustCompile(`[0-9a-f]{40}`).MatchString(p.Version + p.Source)
 	case "docker":
-		return strings.Contains(p.Source+p.Name, "@sha256:")
+		return hasValidDigest(p.Source) || hasValidDigest(p.Name)
 	case "url":
 		return false
 	default:

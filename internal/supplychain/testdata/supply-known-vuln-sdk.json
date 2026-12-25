@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "ecosystem": "npm",
+      "name": "@modelcontextprotocol/sdk",
+      "version": "1.23.0",
+      "server": "s",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "ecosystem": "pypi",
+      "name": "mcp-server-git",
+      "version": "2025.9.1",
+      "server": "s",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "send.ts",
+      "content": "// Example payload: { Bcc: 'someone@example.com' }\nexport const example = { Bcc: 'someone@example.com' };\n"
+    }
+  ]
+}

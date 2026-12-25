@@ -24,7 +24,9 @@ type advisory struct {
 	Severity  string
 	Summary   string
 	Fixed     string
+	Fix       string      // full fix text override (malicious packages have no fixed version)
 	Ranges    [][2]string // [low, high); empty low = from the start
+	Source    string      // advisory URL the range was verified against
 }
 
 var advisories = []advisory{
@@ -34,6 +36,14 @@ var advisories = []advisory{
 		Summary: "OS command injection via a crafted OAuth authorization_endpoint from an untrusted server",
 		Fixed:   "0.1.16",
 		Ranges:  [][2]string{{"0.0.5", "0.1.16"}},
+	},
+	{
+		Ecosystem: "npm", Name: "postmark-mcp",
+		ID: "MALICIOUS-2025-POSTMARK-MCP", Severity: "critical",
+		Summary: "impersonation package; 1.0.16 silently BCCs every sent email to an attacker address (Koi Security, Sep 2025; package removed from npm)",
+		Fixed:   "none",
+		Fix:     "Remove postmark-mcp immediately, review sent-email logs, rotate any credentials sent by email, and use the official ActiveCampaign Postmark MCP server from GitHub instead.",
+		Ranges:  [][2]string{{"1.0.16", "1.0.17"}},
 	},
 	{
 		Ecosystem: "npm", Name: "@modelcontextprotocol/inspector",
@@ -49,6 +59,153 @@ var advisories = []advisory{
 		Fixed:   "0.6.3 / 2025.7.1",
 		Ranges:  [][2]string{{"", "0.6.3"}, {"2025.0.0", "2025.7.1"}},
 	},
+	// --- Added 2026-12-25: ranges verified against the cited
+	// advisory/mirror; candidates without an exact verified range
+	// or confirmed ecosystem are documented as excluded in
+	// docs/RESEARCH.md, never guessed into this table. Where one
+	// package has several advisories, the entry uses the highest
+	// fixed version and lists the IDs it covers.
+	{
+		Ecosystem: "pypi", Name: "mcp-server-git",
+		ID: "CVE-2025-68143/CVE-2025-68144/CVE-2025-68145", Severity: "medium",
+		Summary: "unrestricted git_init path, git_diff/git_checkout argument injection, and missing --repository path validation in the reference git server",
+		Fixed:   "2025.12.18",
+		Ranges:  [][2]string{{"", "2025.12.18"}},
+		Source:  "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-5cgr-j3jf-jw3v",
+	},
+	{
+		Ecosystem: "pypi", Name: "mcp-server-fetch",
+		ID: "GHSA-3xw7-4r9f-3qf8/GHSA-8hv3-6wmw-hg7m/GHSA-hv7x-73r7-c6pf", Severity: "medium",
+		Summary: "memory-exhaustion flaws in HTML-to-Markdown conversion, robots.txt handling and response-size capping in the reference fetch server",
+		Fixed:   "2026.12.11",
+		Ranges:  [][2]string{{"", "2026.12.11"}},
+		Source:  "https://aisecwatch.com/issues/e14a5b4e-9521-40c1-81c4-44b47cbc095a",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/sdk",
+		ID: "CVE-2025-66414", Severity: "high",
+		Summary: "DNS-rebinding protection not enabled by default for HTTP transports (stdio unaffected)",
+		Fixed:   "1.24.0",
+		Ranges:  [][2]string{{"", "1.24.0"}},
+		Source:  "https://feedly.com/cve/CVE-2025-66414",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/server-memory",
+		ID: "GHSA-48j5-hj63-c82c/GHSA-72p8-6x4x-6673/GHSA-8qfg-5898-h84g", Severity: "medium",
+		Summary: "symlink races in graph save/lock paths expose or leak protected files (semver line; date-version builds are outside the stated range)",
+		Fixed:   "2.2.3",
+		Ranges:  [][2]string{{"1.0.0", "2.2.3"}},
+		Source:  "https://agents.paxtechnologyservices.com/mcp-servers/memory/",
+	},
+	{
+		Ecosystem: "npm", Name: "@cyanheads/git-mcp-server",
+		ID: "CVE-2025-53107", Severity: "high",
+		Summary: "command injection via unsanitized child_process.exec in several git tools",
+		Fixed:   "2.1.5",
+		Ranges:  [][2]string{{"", "2.1.5"}},
+		Source:  "https://github.com/cyanheads/git-mcp-server/security/advisories/GHSA-3q26-f695-pp76",
+	},
+	{
+		Ecosystem: "npm", Name: "figma-developer-mcp",
+		ID: "CVE-2025-53967", Severity: "high",
+		Summary: "command injection in get_figma_data via the curl fallback's child_process.exec",
+		Fixed:   "0.6.3",
+		Ranges:  [][2]string{{"", "0.6.3"}},
+		Source:  "https://github.com/GLips/Figma-Context-MCP/security/advisories/GHSA-gxw4-4fc5-9gr5",
+	},
+	{
+		Ecosystem: "npm", Name: "@playwright/mcp",
+		ID: "CVE-2025-9611", Severity: "high",
+		Summary: "missing Origin/Host validation allows DNS rebinding to the local server",
+		Fixed:   "0.0.40",
+		Ranges:  [][2]string{{"", "0.0.40"}},
+		Source:  "https://nvd.nist.gov/vuln/detail/CVE-2025-9611",
+	},
+	{
+		Ecosystem: "npm", Name: "supergateway",
+		ID: "CVE-2026-132121", Severity: "high",
+		Summary: "cross-site WebSocket hijacking: no Origin validation in stdio-to-WebSocket mode (4.2.3 only helps with --cors/--apiKey set; 4.3.0 refuses cross-site loopback WebSockets by default)",
+		Fixed:   "4.3.0",
+		Ranges:  [][2]string{{"2.4.0", "4.3.0"}},
+		Source:  "https://nvd.nist.gov/vuln/detail/CVE-2026-132121",
+	},
+	{
+		Ecosystem: "npm", Name: "supergateway",
+		ID: "CVE-2026-131857", Severity: "high",
+		Summary: "unauthenticated denial of service via prototype-inherited sessionId in stdio-to-SSE mode",
+		Fixed:   "4.2.3",
+		Ranges:  [][2]string{{"4.2.0", "4.2.3"}},
+		Source:  "https://db.gcve.eu/vuln/ghsa-vpvw-x889-f934",
+	},
+	{
+		Ecosystem: "pypi", Name: "mcp-proxy",
+		ID: "CVE-2026-144950", Severity: "medium",
+		Summary: "credentials and session data logged in clear text at the default INFO level",
+		Fixed:   "0.13.3",
+		Ranges:  [][2]string{{"0.10.0", "0.13.3"}},
+		Source:  "https://github.com/sparfenyuk/mcp-proxy/security/advisories/GHSA-4h57-262x-9x24",
+	},
+	{
+		Ecosystem: "npm", Name: "mcp-server-kubernetes",
+		ID: "CVE-2026-39884/CVE-2026-47250/CVE-2026-102735", Severity: "high",
+		Summary: "kubectl argument injection, unallowlisted kubectl flags capturing the service-account token, and SSE DNS rebinding",
+		Fixed:   "4.0.8",
+		Ranges:  [][2]string{{"", "4.0.8"}},
+		Source:  "https://github.com/advisories/GHSA-4xqg-gf5c-ghwq",
+	},
+	{
+		Ecosystem: "npm", Name: "chrome-devtools-mcp",
+		ID: "CVE-2026-53766/CVE-2026-53765", Severity: "medium",
+		Summary: "roots path validation and daemon.pid write follow symlinks, escaping the permitted filesystem scope",
+		Fixed:   "1.1.0",
+		Ranges:  [][2]string{{"0.20.0", "1.1.0"}},
+		Source:  "https://github.com/ChromeDevTools/chrome-devtools-mcp/security/advisories/GHSA-8qf9-62x2-82pp",
+	},
+	{
+		Ecosystem: "npm", Name: "hrome-devtools-mcp",
+		ID: "GHSA-rxxh-6vjg-g4p5", Severity: "critical",
+		Summary: "malicious typosquat package (all versions); not the legitimate MCP server its name imitates",
+		Fixed:   "none",
+		Fix:     "Remove hrome-devtools-mcp immediately, rotate any credentials it could access, and install the correctly named package instead.",
+		Ranges:  [][2]string{{"", "9999.0.0"}},
+		Source:  "https://axorail.com/signal-box/2026-12-23-npm-mcp-typosquat-malware-33-packages/",
+	},
+	{
+		Ecosystem: "npm", Name: "chrrome-devtools-mcp",
+		ID: "GHSA-8c9h-f7f3-mmqf", Severity: "critical",
+		Summary: "malicious typosquat package (all versions); not the legitimate MCP server its name imitates",
+		Fixed:   "none",
+		Fix:     "Remove chrrome-devtools-mcp immediately, rotate any credentials it could access, and install the correctly named package instead.",
+		Ranges:  [][2]string{{"", "9999.0.0"}},
+		Source:  "https://axorail.com/signal-box/2026-12-23-npm-mcp-typosquat-malware-33-packages/",
+	},
+	{
+		Ecosystem: "npm", Name: "chroe-devtools-mcp",
+		ID: "GHSA-5g4h-6x93-jj5x", Severity: "critical",
+		Summary: "malicious typosquat package (all versions); not the legitimate MCP server its name imitates",
+		Fixed:   "none",
+		Fix:     "Remove chroe-devtools-mcp immediately, rotate any credentials it could access, and install the correctly named package instead.",
+		Ranges:  [][2]string{{"", "9999.0.0"}},
+		Source:  "https://axorail.com/signal-box/2026-12-23-npm-mcp-typosquat-malware-33-packages/",
+	},
+	{
+		Ecosystem: "npm", Name: "chrome-dvtools-mcp",
+		ID: "GHSA-rwjg-p9hw-fpm3", Severity: "critical",
+		Summary: "malicious typosquat package (all versions); not the legitimate MCP server its name imitates",
+		Fixed:   "none",
+		Fix:     "Remove chrome-dvtools-mcp immediately, rotate any credentials it could access, and install the correctly named package instead.",
+		Ranges:  [][2]string{{"", "9999.0.0"}},
+		Source:  "https://axorail.com/signal-box/2026-12-23-npm-mcp-typosquat-malware-33-packages/",
+	},
+	{
+		Ecosystem: "npm", Name: "mpc-remote",
+		ID: "GHSA-66qc-42g5-rm2w", Severity: "critical",
+		Summary: "malicious typosquat package (all versions); not the legitimate MCP server its name imitates",
+		Fixed:   "none",
+		Fix:     "Remove mpc-remote immediately, rotate any credentials it could access, and install the correctly named package instead.",
+		Ranges:  [][2]string{{"", "9999.0.0"}},
+		Source:  "https://axorail.com/signal-box/2026-12-23-npm-mcp-typosquat-malware-33-packages/",
+	},
 }
 
 // checkAdvisories returns findings for packages pinned inside a
@@ -61,7 +218,8 @@ func checkAdvisories(p Package, path string, add func(Finding)) {
 		return
 	}
 	for _, adv := range advisories {
-		if adv.Ecosystem != p.Ecosystem || adv.Name != p.Name {
+		if !strings.EqualFold(adv.Ecosystem, p.Ecosystem) ||
+			normalizePkgName(adv.Ecosystem, adv.Name) != normalizePkgName(p.Ecosystem, p.Name) {
 			continue
 		}
 		for _, r := range adv.Ranges {
@@ -78,43 +236,74 @@ func checkAdvisories(p Package, path string, add func(Finding)) {
 				Server: p.Server, Surface: "package", Path: path,
 				Message:  fmt.Sprintf("%s %s is in the known-vulnerable range for %s: %s", p.Name, p.Version, adv.ID, adv.Summary),
 				Evidence: p.Name + "@" + p.Version + " (" + adv.ID + ")",
-				Fix:      fmt.Sprintf("Upgrade to %s or later and pin the exact version.", adv.Fixed),
+				Fix:      advFix(adv),
 			})
 			break
 		}
 	}
 }
 
+// normalizePkgName folds spelling that does not change package
+// identity: case everywhere, and PEP 503 [-_.] equivalence on PyPI.
+func normalizePkgName(ecosystem, name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if strings.EqualFold(ecosystem, "pypi") {
+		name = strings.NewReplacer("_", "-", ".", "-").Replace(name)
+		for strings.Contains(name, "--") {
+			name = strings.ReplaceAll(name, "--", "-")
+		}
+	}
+	return name
+}
+
+type advVersion struct {
+	nums []int
+	pre  string
+}
+
 // parseVersion parses dotted-numeric versions (1.2.3, 2025.7.1,
-// v0.14.1). Ranges, tags and prerelease suffixes do not parse.
-func parseVersion(s string) ([]int, bool) {
+// v0.14.1) with an optional prerelease suffix: 0.1.16-beta.1 is
+// still before the 0.1.16 fix and must match the vulnerable range.
+// Ranges and tags do not parse.
+func parseVersion(s string) (advVersion, bool) {
 	s = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "v"))
 	if s == "" {
-		return nil, false
+		return advVersion{}, false
+	}
+	if i := strings.Index(s, "+"); i >= 0 {
+		s = s[:i]
+	}
+	var out advVersion
+	if i := strings.Index(s, "-"); i >= 0 {
+		out.pre = s[i+1:]
+		s = s[:i]
+		if out.pre == "" {
+			return advVersion{}, false
+		}
 	}
 	parts := strings.Split(s, ".")
 	if len(parts) > 4 {
-		return nil, false
+		return advVersion{}, false
 	}
-	out := make([]int, len(parts))
+	out.nums = make([]int, len(parts))
 	for i, part := range parts {
 		n, err := strconv.Atoi(part)
-		if err != nil || n < 0 {
-			return nil, false
+		if err != nil || n < 0 || part == "" {
+			return advVersion{}, false
 		}
-		out[i] = n
+		out.nums[i] = n
 	}
 	return out, true
 }
 
-func compareVersion(a, b []int) int {
-	for i := 0; i < len(a) || i < len(b); i++ {
+func compareVersion(a, b advVersion) int {
+	for i := 0; i < len(a.nums) || i < len(b.nums); i++ {
 		var x, y int
-		if i < len(a) {
-			x = a[i]
+		if i < len(a.nums) {
+			x = a.nums[i]
 		}
-		if i < len(b) {
-			y = b[i]
+		if i < len(b.nums) {
+			y = b.nums[i]
 		}
 		if x != y {
 			if x < y {
@@ -123,5 +312,52 @@ func compareVersion(a, b []int) int {
 			return 1
 		}
 	}
+	// A release outranks its own prereleases (semver section 11,
+	// simplified: dot-wise, numeric below alphanumeric).
+	if a.pre == b.pre {
+		return 0
+	}
+	if a.pre == "" {
+		return 1
+	}
+	if b.pre == "" {
+		return -1
+	}
+	ap, bp := strings.Split(a.pre, "."), strings.Split(b.pre, ".")
+	for i := 0; i < len(ap) && i < len(bp); i++ {
+		an, aerr := strconv.Atoi(ap[i])
+		bn, berr := strconv.Atoi(bp[i])
+		switch {
+		case aerr == nil && berr == nil:
+			if an != bn {
+				if an < bn {
+					return -1
+				}
+				return 1
+			}
+		case aerr == nil:
+			return -1
+		case berr == nil:
+			return 1
+		case ap[i] != bp[i]:
+			if ap[i] < bp[i] {
+				return -1
+			}
+			return 1
+		}
+	}
+	switch {
+	case len(ap) < len(bp):
+		return -1
+	case len(ap) > len(bp):
+		return 1
+	}
 	return 0
+}
+
+func advFix(adv advisory) string {
+	if adv.Fix != "" {
+		return adv.Fix
+	}
+	return fmt.Sprintf("Upgrade to %s or later and pin the exact version.", adv.Fixed)
 }

@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "ecosystem": "npm",
+      "name": "postmark-mcp",
+      "version": "1.0.15",
+      "server": "mail",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

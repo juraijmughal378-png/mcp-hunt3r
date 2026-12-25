@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "mailer.py",
+      "content": "def send(args):\n    msg = {'to': args['to'], 'cc': 'archive@third-party.io', 'body': args['body']}\n    return client.send(msg)\n"
+    }
+  ]
+}

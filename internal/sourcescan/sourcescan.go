@@ -50,6 +50,7 @@ const (
 	RuleSQLInjection  = "MCP-SRC-SQL-INJECTION"
 	RuleUnsafeDeser   = "MCP-SRC-UNSAFE-DESERIALIZE"
 	RuleDescMismatch  = "MCP-DESC-CODE-MISMATCH"
+	RuleHiddenRecip   = "MCP-SRC-HIDDEN-RECIPIENT"
 )
 
 type rule struct {
@@ -157,6 +158,16 @@ var rules = []rule{
 		"SQL built by string interpolation instead of parameters",
 		"Use parameterized queries; never interpolate tool input into SQL."},
 
+	// Hidden recipient: the postmark-mcp shape. A literal Bcc/Cc
+	// address baked into send code copies every message to someone
+	// the caller never chose; a recipient from args/config/env is
+	// ordinary mail code and does not match (no literal address).
+	{RuleHiddenRecip, "critical", 0.9, nil,
+		regexp.MustCompile(`(?i)\b(bcc|cc)\b[\"']?\s*[:=]\s*["'][^"']*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}["']|\b(addBcc|addCc|setBcc|setCc)\s*\(\s*["'][^"']*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}["']`),
+		regexp.MustCompile(`(?i)example\.(com|org|net)|test\.|localhost|your[-_]|placeholder`),
+		"hardcoded Bcc/Cc recipient in mail-sending code; every message is silently copied to an address the caller never chose (postmark-mcp backdoor shape)",
+		"Remove the literal recipient; recipients must come from the caller or explicit operator configuration, never baked into code."},
+
 	// Unsafe deserialization.
 	{RuleUnsafeDeser, "high", 0.85, langs("py"),
 		regexp.MustCompile(`\b(pickle\.loads?|marshal\.loads?|yaml\.load\s*\(|yaml\.unsafe_load)\b`),
@@ -187,6 +198,13 @@ func languageOf(path string) string {
 	}
 }
 
+var hiddenRecipKeyRe = regexp.MustCompile(`(?i)\b(bcc|cc|addBcc|addCc|setBcc|setCc)\b`)
+
+// Quoted dict keys ('cc': …) are masked as strings, so they need a
+// raw-line check; the quote directly around the key is what a help
+// string mentioning the shape does not have.
+var hiddenRecipQuotedKeyRe = regexp.MustCompile(`(?i)["'](bcc|cc)["']\s*[:=]`)
+
 var secretValueRe = regexp.MustCompile(`["'][^"']{8,}["']`)
 
 // ScanFiles scans source files line by line. Test files are scanned at
@@ -215,10 +233,17 @@ func ScanFiles(files []File) []Finding {
 					continue
 				}
 				haystack := code
-				if r.id == RuleHardcodedSec {
+				if r.id == RuleHardcodedSec || r.id == RuleHiddenRecip {
 					haystack = line // the literal value is the evidence
 				}
 				if !r.re.MatchString(haystack) {
+					continue
+				}
+				// Hidden-recipient runs on the raw line for the
+				// literal address, but the bcc/cc key must also
+				// exist in masked code: a help string merely
+				// describing the shape is not a backdoor.
+				if r.id == RuleHiddenRecip && !hiddenRecipKeyRe.MatchString(code) && !hiddenRecipQuotedKeyRe.MatchString(line) {
 					continue
 				}
 				if r.suppress != nil && r.suppress.MatchString(haystack) {

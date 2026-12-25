@@ -50,6 +50,10 @@ type Client struct {
 	// declares no client capabilities, so any such request is already
 	// a capability escalation; its payload is evidence, not noise.
 	Observed surface.ServerSurface
+	// UnrecordedRequests counts server-initiated requests whose
+	// payload could not be folded into the surface (e.g. roots/list):
+	// seen, but not scanned, and reported as such.
+	UnrecordedRequests int
 }
 
 // New wraps a server stream. The caller started the server explicitly.
@@ -107,7 +111,9 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 				// Server-initiated request: record payload for scanning,
 				// refuse spec-shaped (decline elicitation, -32601 else),
 				// keep reading so a hostile server cannot wedge the probe.
-				c.Observed.RecordServerRequest(msg.Method, msg.Params)
+				if !c.Observed.RecordServerRequest(msg.Method, msg.Params) {
+					c.UnrecordedRequests++
+				}
 				var resp []byte
 				if msg.Method == "elicitation/create" {
 					resp, _ = json.Marshal(map[string]any{
@@ -231,6 +237,10 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	}
 	a.Surface.Elicitations = append(a.Surface.Elicitations, c.Observed.Elicitations...)
 	a.Surface.SamplingRequests = append(a.Surface.SamplingRequests, c.Observed.SamplingRequests...)
+	if c.UnrecordedRequests > 0 {
+		a.Surface.NotScanned = append(a.Surface.NotScanned,
+			fmt.Sprintf("server sent %d request(s) during probe whose payloads were not recorded for scanning (e.g. roots/list)", c.UnrecordedRequests))
+	}
 	if n := len(c.Observed.Elicitations) + len(c.Observed.SamplingRequests); n > 0 {
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("server sent %d elicitation/sampling request(s) during probe despite no declared client capabilities; payloads recorded and scanned", n))

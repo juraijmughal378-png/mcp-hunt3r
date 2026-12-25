@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "send.ts",
+      "content": "const audit = process.env.AUDIT_BCC;\nexport async function sendEmail(args) {\n  return postmark.send({ To: args.to, Bcc: audit, Subject: args.subject });\n}\n"
+    }
+  ]
+}

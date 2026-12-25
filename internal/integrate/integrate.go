@@ -16,6 +16,8 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/authprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/ci"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/inventory"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/registry"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
@@ -121,6 +123,32 @@ func FromGuard(in []guard.Finding) []ci.Finding {
 		out = append(out, norm(ci.Finding{
 			RuleID: f.RuleID, Severity: f.Severity, Confidence: f.Confidence,
 			Surface: f.Surface, Path: f.Path, Message: f.Message,
+			Evidence: f.Evidence, Fix: f.Fix, Fingerprint: f.Fingerprint,
+		}))
+	}
+	return out
+}
+
+// FromRegistry converts registry-dump findings.
+func FromRegistry(in []registry.Finding) []ci.Finding {
+	out := make([]ci.Finding, 0, len(in))
+	for _, f := range in {
+		out = append(out, norm(ci.Finding{
+			RuleID: f.RuleID, Severity: f.Severity, Confidence: f.Confidence,
+			Server: f.Server, Surface: f.Surface, Path: f.Path, Message: f.Message,
+			Evidence: f.Evidence, Fix: f.Fix, Fingerprint: f.Fingerprint,
+		}))
+	}
+	return out
+}
+
+// FromInventory converts shadow-server inventory findings.
+func FromInventory(in []inventory.Finding) []ci.Finding {
+	out := make([]ci.Finding, 0, len(in))
+	for _, f := range in {
+		out = append(out, norm(ci.Finding{
+			RuleID: f.RuleID, Severity: f.Severity, Confidence: f.Confidence,
+			Server: f.Server, Surface: f.Surface, Path: f.Path, Message: f.Message,
 			Evidence: f.Evidence, Fix: f.Fix, Fingerprint: f.Fingerprint,
 		}))
 	}
