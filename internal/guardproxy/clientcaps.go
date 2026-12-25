@@ -130,6 +130,16 @@ func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision,
 // reach the model or the user (progress message, log data). There is
 // no response to send for a notification: blocked means dropped.
 func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guard.Decision, bool) {
+	if method == "notifications/tasks/status" {
+		// Task status notifications carry the same statusMessage a
+		// tasks/get poll would; inspect it as a task record.
+		var t surface.TaskRecord
+		if json.Unmarshal(params, &t) != nil {
+			return guard.Decision{}, false
+		}
+		findings := scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})
+		return p.Guard.DecideExternal("task", method, findings), true
+	}
 	if method != "notifications/progress" && method != "notifications/message" {
 		return guard.Decision{}, false
 	}
@@ -407,4 +417,34 @@ func templateMatches(tmpl, uri string) bool {
 		}
 		tmpl = tmpl[open+close+1:]
 	}
+}
+
+// InspectTaskResult inspects server results carrying task objects:
+// CreateTaskResult ({"task":{…}}), tasks/get (the task object itself)
+// and tasks/list ({"tasks":[…]}). Weak/enumerable IDs, abusive
+// retention/poll hints and instruction-like statusMessages are judged
+// by the same surface task rules as the offline scanner. A result
+// with no task shape is not handled.
+func (p *Proxy) InspectTaskResult(result json.RawMessage) (guard.Decision, bool) {
+	var wrapped struct {
+		Task  *surface.TaskRecord  `json:"task"`
+		Tasks []surface.TaskRecord `json:"tasks"`
+	}
+	if json.Unmarshal(result, &wrapped) != nil {
+		return guard.Decision{}, false
+	}
+	var tasks []surface.TaskRecord
+	if wrapped.Task != nil {
+		tasks = append(tasks, *wrapped.Task)
+	}
+	tasks = append(tasks, wrapped.Tasks...)
+	if len(tasks) == 0 {
+		var single surface.TaskRecord
+		if json.Unmarshal(result, &single) != nil || single.TaskID == "" || single.Status == "" {
+			return guard.Decision{}, false
+		}
+		tasks = []surface.TaskRecord{single}
+	}
+	findings := scanSurface(surface.ServerSurface{Tasks: tasks})
+	return p.Guard.DecideExternal("task", "task result", findings), true
 }

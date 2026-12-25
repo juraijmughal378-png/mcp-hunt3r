@@ -187,6 +187,11 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				p.reportClientCap("input_required", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
+			if dec, ok := p.InspectTaskResult(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("task result", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
 			if p.Pins != nil {
 				var list struct {
 					Tools []guard.Tool `json:"tools"`

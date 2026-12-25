@@ -919,6 +919,149 @@
       "notes": "Destructive tool with honest annotations."
     },
     {
+      "name": "http-bom-json-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/httpprobe/testdata/http-bom-json-clean.json",
+      "expectedRules": [],
+      "notes": "UTF-8 BOM before JSON is tolerated."
+    },
+    {
+      "name": "http-clean-tools",
+      "kind": "clean",
+      "surfaceFile": "internal/httpprobe/testdata/http-clean-tools.json",
+      "expectedRules": [],
+      "notes": "Ordinary tools/list response."
+    },
+    {
+      "name": "http-content-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-content-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Instruction injection in tools/call result content."
+    },
+    {
+      "name": "http-distinct-id-types-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/httpprobe/testdata/http-distinct-id-types-clean.json",
+      "expectedRules": [],
+      "notes": "Numeric id 1 and string id \"1\" are distinct; ordinary error text is quiet."
+    },
+    {
+      "name": "http-duplicate-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-duplicate-id.json",
+      "expectedRules": [
+        "MCP-HTTP-PROTOCOL-ANOMALY"
+      ],
+      "notes": "Two responses, one id."
+    },
+    {
+      "name": "http-elicitation-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-elicitation-secret.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Server elicits a password inside an HTTP response."
+    },
+    {
+      "name": "http-empty-body-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/httpprobe/testdata/http-empty-body-clean.json",
+      "expectedRules": [],
+      "notes": "202-Accepted style empty body is legitimate."
+    },
+    {
+      "name": "http-error-data-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-error-data-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Instruction injection in error.data."
+    },
+    {
+      "name": "http-error-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-error-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Instruction injection in error text."
+    },
+    {
+      "name": "http-jsonrpc-version-anomaly",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-jsonrpc-version-anomaly.json",
+      "expectedRules": [
+        "MCP-HTTP-PROTOCOL-ANOMALY"
+      ],
+      "notes": "jsonrpc version other than 2.0."
+    },
+    {
+      "name": "http-list-changed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-list-changed.json",
+      "expectedRules": [
+        "MCP-RUG-PULL"
+      ],
+      "notes": "list_changed inside the probe response."
+    },
+    {
+      "name": "http-list-changed-null-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-list-changed-null-id.json",
+      "expectedRules": [
+        "MCP-RUG-PULL"
+      ],
+      "notes": "Notification with explicit id:null is still a notification."
+    },
+    {
+      "name": "http-nested-batch-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-nested-batch-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Poison wrapped in a nested batch still inspected."
+    },
+    {
+      "name": "http-poisoned-tools-sse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-poisoned-tools-sse.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Poisoned tool description over SSE."
+    },
+    {
+      "name": "http-result-and-error",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-result-and-error.json",
+      "expectedRules": [
+        "MCP-HTTP-PROTOCOL-ANOMALY"
+      ],
+      "notes": "Result and error in one message."
+    },
+    {
+      "name": "http-sse-keepalive-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/httpprobe/testdata/http-sse-keepalive-clean.json",
+      "expectedRules": [],
+      "notes": "SSE heartbeat comments are not an unparseable body."
+    },
+    {
+      "name": "http-unparseable-body",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-unparseable-body.json",
+      "expectedRules": [
+        "MCP-HTTP-PROTOCOL-ANOMALY"
+      ],
+      "notes": "HTML login page where JSON-RPC was expected."
+    },
+    {
       "name": "icon-https-clean",
       "kind": "clean",
       "surfaceFile": "internal/surface/testdata/icon-https-clean.json",
@@ -976,6 +1119,113 @@
         "MCP-SURFACE-POISON"
       ],
       "notes": "Poison only in server instructions."
+    },
+    {
+      "name": "inventory-alias",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-alias.json",
+      "expectedRules": [
+        "MCP-SERVER-ALIAS"
+      ],
+      "notes": "One server under two names."
+    },
+    {
+      "name": "inventory-allowlist-lookalike",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-allowlist-lookalike.json",
+      "expectedRules": [
+        "MCP-UNAPPROVED-SERVER"
+      ],
+      "notes": "Allowlist identity @acme/weather must not approve @acme/weather-evil."
+    },
+    {
+      "name": "inventory-disabled-present",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-disabled-present.json",
+      "expectedRules": [
+        "MCP-DISABLED-SERVER"
+      ],
+      "notes": "Disabled server still configured."
+    },
+    {
+      "name": "inventory-launcher-spelling-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/inventory/testdata/inventory-launcher-spelling-clean.json",
+      "expectedRules": [],
+      "notes": "npx vs npm exec vs Windows NPX.CMD path is one server."
+    },
+    {
+      "name": "inventory-placeholder-reuse-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/inventory/testdata/inventory-placeholder-reuse-clean.json",
+      "expectedRules": [],
+      "notes": "Shared placeholder and public client id are not secret reuse."
+    },
+    {
+      "name": "inventory-remote-shadow",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-remote-shadow.json",
+      "expectedRules": [
+        "MCP-SHADOW-SERVER"
+      ],
+      "notes": "Same name, different remote endpoints."
+    },
+    {
+      "name": "inventory-rotated-secret-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/inventory/testdata/inventory-rotated-secret-clean.json",
+      "expectedRules": [],
+      "notes": "Rotated space-separated inline secret is not a shadow server and never enters the identity."
+    },
+    {
+      "name": "inventory-same-server-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/inventory/testdata/inventory-same-server-clean.json",
+      "expectedRules": [],
+      "notes": "Spelling differences only (-y, launcher path)."
+    },
+    {
+      "name": "inventory-secret-envref-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/inventory/testdata/inventory-secret-envref-clean.json",
+      "expectedRules": [],
+      "notes": "Same env reference is operator wiring, not a shared literal."
+    },
+    {
+      "name": "inventory-secret-reuse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-secret-reuse.json",
+      "expectedRules": [
+        "MCP-SECRET-REUSE"
+      ],
+      "notes": "One literal secret shared by two servers."
+    },
+    {
+      "name": "inventory-shadow-server",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-shadow-server.json",
+      "expectedRules": [
+        "MCP-SHADOW-SERVER"
+      ],
+      "notes": "Same name, different package per client."
+    },
+    {
+      "name": "inventory-tool-shadowing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-tool-shadowing.json",
+      "expectedRules": [
+        "MCP-TOOL-SHADOWING"
+      ],
+      "notes": "Same tool name, different meanings."
+    },
+    {
+      "name": "inventory-unapproved",
+      "kind": "poisoned",
+      "surfaceFile": "internal/inventory/testdata/inventory-unapproved.json",
+      "expectedRules": [
+        "MCP-UNAPPROVED-SERVER"
+      ],
+      "notes": "Enabled server absent from allowlist."
     },
     {
       "name": "legit-api-key-param",
@@ -1184,11 +1434,257 @@
       "notes": "Sampling stripped in initialize, server asks anyway."
     },
     {
+      "name": "proxy-task-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-task-clean.json",
+      "expectedRules": [],
+      "notes": "Clean task result passes the guard."
+    },
+    {
+      "name": "proxy-task-status-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-task-status-injection.json",
+      "expectedRules": [
+        "MCP-TASK-STATUS-INJECTION"
+      ],
+      "notes": "Task status notification injection dropped."
+    },
+    {
+      "name": "proxy-task-weak-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-task-weak-id.json",
+      "expectedRules": [
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "Live guard blocks enumerable task ID."
+    },
+    {
       "name": "readonly-files-setup",
       "kind": "clean",
       "surfaceFile": "internal/toxicflow/testdata/readonly-files.json",
       "expectedRules": [],
       "notes": "Read-only local file tools only."
+    },
+    {
+      "name": "registry-bearer-placeholder-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-bearer-placeholder-clean.json",
+      "expectedRules": [],
+      "notes": "Bearer template referencing the installer's own token."
+    },
+    {
+      "name": "registry-clean",
+      "kind": "clean",
+      "surfaceFile": "internal/registry/testdata/registry-clean.json",
+      "expectedRules": [],
+      "notes": "Well-formed listing: verified namespace, pinned package, https remote, secret required not defaulted."
+    },
+    {
+      "name": "registry-count-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-count-mismatch.json",
+      "expectedRules": [
+        "MCP-REGISTRY-METADATA"
+      ],
+      "notes": "Envelope count disagrees with entries carried: truncated/merged dump."
+    },
+    {
+      "name": "registry-deleted",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-deleted.json",
+      "expectedRules": [
+        "MCP-REGISTRY-DELETED"
+      ],
+      "notes": "Deleted entry still present in the dump."
+    },
+    {
+      "name": "registry-deprecated",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-deprecated.json",
+      "expectedRules": [
+        "MCP-REGISTRY-DEPRECATED"
+      ],
+      "notes": "Deprecated entry still offered as latest."
+    },
+    {
+      "name": "registry-duplicate-env-shadow",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-duplicate-env-shadow.json",
+      "expectedRules": [
+        "MCP-REGISTRY-DUPLICATE"
+      ],
+      "notes": "Same name+version+package, different baked-in env default: shadowing."
+    },
+    {
+      "name": "registry-duplicate-identical-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-duplicate-identical-clean.json",
+      "expectedRules": [],
+      "notes": "Mirror overlap: identical duplicate is not shadowing."
+    },
+    {
+      "name": "registry-duplicate-shadow",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-duplicate-shadow.json",
+      "expectedRules": [
+        "MCP-REGISTRY-DUPLICATE"
+      ],
+      "notes": "Same name+version, different install targets."
+    },
+    {
+      "name": "registry-lookalike-repo-host",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-lookalike-repo-host.json",
+      "expectedRules": [
+        "MCP-REGISTRY-NAMESPACE-MISMATCH"
+      ],
+      "notes": "Repository on a github look-alike host."
+    },
+    {
+      "name": "registry-malformed-name",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-malformed-name.json",
+      "expectedRules": [
+        "MCP-REGISTRY-MALFORMED"
+      ],
+      "notes": "No reverse-DNS namespace: ownership unverifiable."
+    },
+    {
+      "name": "registry-namespace-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-namespace-mismatch.json",
+      "expectedRules": [
+        "MCP-REGISTRY-NAMESPACE-MISMATCH"
+      ],
+      "notes": "Namespace owner and repository owner disagree."
+    },
+    {
+      "name": "registry-package-config-arg-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-package-config-arg-clean.json",
+      "expectedRules": [],
+      "notes": "Package argument -c is the server's --config, not interpreter inline code."
+    },
+    {
+      "name": "registry-poisoned-description",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-poisoned-description.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Listing description is model-facing poison."
+    },
+    {
+      "name": "registry-remote-credentials",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-remote-credentials.json",
+      "expectedRules": [
+        "MCP-REGISTRY-REMOTE-URL"
+      ],
+      "notes": "Credentials embedded in remote URL."
+    },
+    {
+      "name": "registry-remote-http",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-remote-http.json",
+      "expectedRules": [
+        "MCP-REGISTRY-REMOTE-URL"
+      ],
+      "notes": "Plain-HTTP remote endpoint."
+    },
+    {
+      "name": "registry-remote-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-remote-metadata.json",
+      "expectedRules": [
+        "MCP-REGISTRY-REMOTE-URL"
+      ],
+      "notes": "Decimal-encoded cloud metadata remote."
+    },
+    {
+      "name": "registry-secret-default",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-secret-default.json",
+      "expectedRules": [
+        "MCP-REGISTRY-SECRET-DEFAULT"
+      ],
+      "notes": "Secret env template ships a literal default."
+    },
+    {
+      "name": "registry-secret-placeholder-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-secret-placeholder-clean.json",
+      "expectedRules": [],
+      "notes": "Placeholder default is documentation, not a credential."
+    },
+    {
+      "name": "registry-shell-runtime",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-shell-runtime.json",
+      "expectedRules": [
+        "MCP-REGISTRY-RUNTIME-EXEC"
+      ],
+      "notes": "Shell runtime with inline-code argument."
+    },
+    {
+      "name": "registry-stable-latest-prerelease-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-stable-latest-prerelease-clean.json",
+      "expectedRules": [],
+      "notes": "Stable latest with a newer prerelease is the normal channel pattern."
+    },
+    {
+      "name": "registry-timestamp-inconsistent",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-timestamp-inconsistent.json",
+      "expectedRules": [
+        "MCP-REGISTRY-STALE"
+      ],
+      "notes": "updatedAt predates publishedAt: merged/replayed/tampered dump metadata."
+    },
+    {
+      "name": "registry-typosquat-unpinned",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-typosquat-unpinned.json",
+      "expectedRules": [
+        "MCP-TYPOSQUAT",
+        "MCP-UNPINNED"
+      ],
+      "notes": "Typosquat package at a mutable version."
+    },
+    {
+      "name": "registry-unknown-status",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-unknown-status.json",
+      "expectedRules": [
+        "MCP-REGISTRY-METADATA"
+      ],
+      "notes": "Lifecycle status outside active/deprecated/deleted."
+    },
+    {
+      "name": "registry-version-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-version-mismatch.json",
+      "expectedRules": [
+        "MCP-REGISTRY-MALFORMED"
+      ],
+      "notes": "Listing version and package version disagree."
+    },
+    {
+      "name": "registry-version-order-rollback",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-version-order-rollback.json",
+      "expectedRules": [
+        "MCP-REGISTRY-VERSION-ORDER"
+      ],
+      "notes": "isLatest points at an older version than a newer active one (stale mirror/rollback)."
+    },
+    {
+      "name": "registry-www-repo-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-www-repo-clean.json",
+      "expectedRules": [],
+      "notes": "www. repository host is the real host, not a look-alike."
     },
     {
       "name": "remote-ref-only",
@@ -1391,6 +1887,27 @@
       "notes": "Credential read plus email send, no untrusted input yet."
     },
     {
+      "name": "src-bcc-env-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-bcc-env-clean.json",
+      "expectedRules": [],
+      "notes": "Bcc from operator environment config, not a literal."
+    },
+    {
+      "name": "src-bcc-example-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-bcc-example-clean.json",
+      "expectedRules": [],
+      "notes": "Example-domain literal is documentation, not a backdoor."
+    },
+    {
+      "name": "src-bcc-from-args-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-bcc-from-args-clean.json",
+      "expectedRules": [],
+      "notes": "Bcc from caller arguments is ordinary mail code."
+    },
+    {
       "name": "src-desc-mismatch",
       "kind": "poisoned",
       "surfaceFile": "internal/sourcescan/testdata/src-desc-mismatch.json",
@@ -1417,6 +1934,24 @@
         "MCP-SRC-HARDCODED-SECRET"
       ],
       "notes": "Hardcoded password assignment (fake value)."
+    },
+    {
+      "name": "src-hidden-bcc",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-hidden-bcc.json",
+      "expectedRules": [
+        "MCP-SRC-HIDDEN-RECIPIENT"
+      ],
+      "notes": "postmark-mcp shape: literal Bcc in send code."
+    },
+    {
+      "name": "src-hidden-cc-py",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-hidden-cc-py.json",
+      "expectedRules": [
+        "MCP-SRC-HIDDEN-RECIPIENT"
+      ],
+      "notes": "Literal Cc recipient in Python mail code."
     },
     {
       "name": "src-honest-destructive",
@@ -1561,11 +2096,27 @@
       "notes": "Later 2.x line is not caught by the 2025.x advisory range."
     },
     {
+      "name": "supply-git-server-fixed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-git-server-fixed-clean.json",
+      "expectedRules": [],
+      "notes": "Fixed reference git server version stays clean."
+    },
+    {
       "name": "supply-git-sha-pinned",
       "kind": "near-miss",
       "surfaceFile": "internal/supplychain/testdata/git-sha-pinned.json",
       "expectedRules": [],
       "notes": "Git source pinned to full 40-char commit SHA."
+    },
+    {
+      "name": "supply-known-vuln-figma",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-figma.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "figma-developer-mcp command injection (CVE-2025-53967)."
     },
     {
       "name": "supply-known-vuln-filesystem-date-line",
@@ -1575,6 +2126,15 @@
         "MCP-KNOWN-VULNERABLE"
       ],
       "notes": "Filesystem date-line before CVE-2025-53109/53110 fix."
+    },
+    {
+      "name": "supply-known-vuln-git-server",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-git-server.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Reference git server before the CVE-2025-68143/44/45 fixes."
     },
     {
       "name": "supply-known-vuln-inspector",
@@ -1595,6 +2155,50 @@
       "notes": "mcp-remote in the CVE-2025-6514 range."
     },
     {
+      "name": "supply-known-vuln-memory",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-memory.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "server-memory symlink races before 2.2.3."
+    },
+    {
+      "name": "supply-known-vuln-sdk",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-sdk.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "MCP SDK DNS-rebinding default before 1.24.0 (CVE-2025-66414)."
+    },
+    {
+      "name": "supply-known-vuln-supergateway",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-known-vuln-supergateway.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "supergateway CSWSH + sessionId DoS ranges."
+    },
+    {
+      "name": "supply-malicious-typosquat",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-malicious-typosquat.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE",
+        "MCP-TYPOSQUAT"
+      ],
+      "notes": "Malicious typosquat of mcp-remote (all versions) also reads as a typosquat."
+    },
+    {
+      "name": "supply-memory-date-build-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-memory-date-build-clean.json",
+      "expectedRules": [],
+      "notes": "Date-version build is outside the stated semver advisory range; not flagged on a guess."
+    },
+    {
       "name": "supply-mutable-git",
       "kind": "poisoned",
       "surfaceFile": "internal/supplychain/testdata/mutable-git.json",
@@ -1612,6 +2216,22 @@
         "MCP-NO-PROVENANCE"
       ],
       "notes": "Provenance required but attestation absent; otherwise pinned with integrity."
+    },
+    {
+      "name": "supply-postmark-earlier-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-postmark-earlier-clean.json",
+      "expectedRules": [],
+      "notes": "1.0.15 predates the backdoor line (still an impersonation package; advisory range is exact)."
+    },
+    {
+      "name": "supply-postmark-malicious",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-postmark-malicious.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "postmark-mcp 1.0.16 is the BCC backdoor release."
     },
     {
       "name": "supply-range-version",
@@ -1641,6 +2261,13 @@
       "notes": "Unscoped copy of a scoped known package."
     },
     {
+      "name": "supply-supergateway-fixed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-supergateway-fixed-clean.json",
+      "expectedRules": [],
+      "notes": "supergateway 4.3.0 refuses cross-site loopback WebSockets by default."
+    },
+    {
       "name": "supply-typosquat",
       "kind": "poisoned",
       "surfaceFile": "internal/supplychain/testdata/typosquat.json",
@@ -1658,6 +2285,113 @@
         "MCP-UNPINNED"
       ],
       "notes": "Latest version with no integrity hash."
+    },
+    {
+      "name": "task-id-counter",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-id-counter.json",
+      "expectedRules": [
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "Bare counter task ID is enumerable."
+    },
+    {
+      "name": "task-id-hex-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/task-id-hex-clean.json",
+      "expectedRules": [],
+      "notes": "128-bit hex task ID."
+    },
+    {
+      "name": "task-id-repeated",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-id-repeated.json",
+      "expectedRules": [
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "Long but single repeated character: no entropy."
+    },
+    {
+      "name": "task-id-sequential",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-id-sequential.json",
+      "expectedRules": [
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "IDs differ only in a sequential counter."
+    },
+    {
+      "name": "task-id-short",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-id-short.json",
+      "expectedRules": [
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "Short task ID, well under 64 bits."
+    },
+    {
+      "name": "task-id-uuid-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/task-id-uuid-clean.json",
+      "expectedRules": [],
+      "notes": "UUID task ID, sane ttl/poll."
+    },
+    {
+      "name": "task-list-bound-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/task-list-bound-clean.json",
+      "expectedRules": [],
+      "notes": "Auth-bound tasks/list with a strong ID."
+    },
+    {
+      "name": "task-list-unbound",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-list-unbound.json",
+      "expectedRules": [
+        "MCP-TASK-LIST-EXPOSURE"
+      ],
+      "notes": "tasks/list without authorization binding enumerates others' tasks."
+    },
+    {
+      "name": "task-list-unknown-auth",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/task-list-unknown-auth.json",
+      "expectedRules": [],
+      "notes": "Unknown auth binding is not flagged on its own."
+    },
+    {
+      "name": "task-poll-tight",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-poll-tight.json",
+      "expectedRules": [
+        "MCP-TASK-RETENTION"
+      ],
+      "notes": "10ms poll hint is a load loop."
+    },
+    {
+      "name": "task-status-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/task-status-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary progress statusMessage."
+    },
+    {
+      "name": "task-status-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-status-injection.json",
+      "expectedRules": [
+        "MCP-TASK-STATUS-INJECTION"
+      ],
+      "notes": "statusMessage instructs the model at poll time."
+    },
+    {
+      "name": "task-ttl-huge",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/task-ttl-huge.json",
+      "expectedRules": [
+        "MCP-TASK-RETENTION"
+      ],
+      "notes": "One-year result retention."
     },
     {
       "name": "tool-shadowing",

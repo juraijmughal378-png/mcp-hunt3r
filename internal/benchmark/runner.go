@@ -10,6 +10,9 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guardproxy"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/httpprobe"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/inventory"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/registry"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
@@ -113,6 +116,9 @@ type supplyFixture struct {
 //     (+ CheckMismatch when declaredTools are present)
 //   - guard envelope ({"guard":{…}}) -> guard drift/call/result checks
 //   - proxy envelope ({"proxy":{…}}) -> guardproxy live inspection
+//   - registry envelope ({"registryDump":…}) -> registry.ParseDump+Scan
+//   - inventory envelope ({"inventoryFiles":[…]}) -> inventory.Scan
+//   - recorded HTTP envelope ({"httpProbe":{…}}) -> httpprobe.Replay
 //   - auth envelope ({"authObservation":{…}} / {"discovery":{…}})
 //     -> authprobe.Check over the observation, or over the observation
 //     folded from SSRF-guarded discovery parsing
@@ -145,6 +151,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 		_, hasProxy := top["proxy"]
 		_, hasAuthObs := top["authObservation"]
 		_, hasDiscovery := top["discovery"]
+		_, hasRegistry := top["registryDump"]
+		_, hasInventory := top["inventoryFiles"]
+		_, hasHTTPProbe := top["httpProbe"]
 		_, hasMCPServers := top["mcpServers"]
 		_, hasInputs := top["inputs"]
 		// "servers" is ambiguous: toxicflow setups list servers with
@@ -160,6 +169,47 @@ func Run(c Corpus, root string) (Corpus, error) {
 		}
 
 		switch {
+		case hasRegistry:
+			dump, err := registry.ParseDumpFull(top["registryDump"])
+			if err != nil {
+				return out, fmt.Errorf("case %s: registry fixture: %w", tc.Name, err)
+			}
+			// No wall clock: fixtures must score identically forever.
+			for _, f := range registry.ScanDump(dump, registry.Options{}).Findings {
+				rulesFound[f.RuleID] = true
+			}
+		case hasInventory:
+			var fx struct {
+				InventoryFiles []struct {
+					Path   string          `json:"path"`
+					Config json.RawMessage `json:"config"`
+				} `json:"inventoryFiles"`
+				Allowlist []string `json:"allowlist,omitempty"`
+			}
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: inventory fixture: %w", tc.Name, err)
+			}
+			var files []*config.File
+			for _, in := range fx.InventoryFiles {
+				f, err := config.ParseBytes(in.Path, in.Config)
+				if err != nil {
+					return out, fmt.Errorf("case %s: inventory config %s: %w", tc.Name, in.Path, err)
+				}
+				files = append(files, f)
+			}
+			for _, f := range inventory.Scan(files, inventory.Options{Allowlist: fx.Allowlist}).Findings {
+				rulesFound[f.RuleID] = true
+			}
+		case hasHTTPProbe:
+			var fx struct {
+				HTTPProbe httpprobe.Recorded `json:"httpProbe"`
+			}
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: httpProbe fixture: %w", tc.Name, err)
+			}
+			for _, f := range httpprobe.Replay(fx.HTTPProbe).Findings {
+				rulesFound[f.RuleID] = true
+			}
 		case hasProxy:
 			var fx proxyFixture
 			if err := json.Unmarshal(data, &fx); err != nil {
@@ -198,6 +248,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 			for _, r := range fx.Proxy.ServerResults {
 				proxy.NoteServerResult(r)
 				collect(proxy.InspectInputRequired(r))
+				collect(proxy.InspectTaskResult(r))
 			}
 			for _, uri := range fx.Proxy.ClientResourceReads {
 				collect(proxy.Guard.InspectResourceRead(uri), true)
@@ -297,7 +348,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 			var surf surface.ServerSurface
 			if json.Unmarshal(data, &surf) == nil && (len(surf.Tools) > 0 || surf.Instructions != "" ||
 				len(surf.Elicitations) > 0 || len(surf.SamplingRequests) > 0 || len(surf.Roots) > 0 ||
-				len(surf.Icons) > 0) {
+				len(surf.Icons) > 0 || len(surf.Tasks) > 0 || surf.TaskCapability != nil) {
 				for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
 					rulesFound[f.RuleID] = true
 				}

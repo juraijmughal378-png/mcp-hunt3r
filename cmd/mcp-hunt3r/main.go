@@ -43,6 +43,12 @@ func run(args []string) int {
 		return cmdSourceScan(args[1:])
 	case "benchmark":
 		return cmdBenchmark(args[1:])
+	case "registry":
+		return cmdRegistry(args[1:])
+	case "inventory":
+		return cmdInventory(args[1:])
+	case "replay":
+		return cmdReplay(args[1:])
 	case "pin":
 		return cmdPin(args[1:])
 	case "verify":
@@ -68,6 +74,9 @@ Usage:
   mcp-hunt3r pin --lock tools.lock.json <tools.json>...
   mcp-hunt3r verify --lock tools.lock.json <tools.json>...
   mcp-hunt3r probe [--timeout 15s] <config>...   EXPLICITLY connect to servers in config, fetch tools/list, scan
+  mcp-hunt3r registry <dump.json>...   scan an offline MCP registry dump (never fetches/installs)
+  mcp-hunt3r inventory [--discover] [config.json...]   cross-config shadow-server inventory
+  mcp-hunt3r replay <body-file>   scan a recorded streamable-HTTP response offline
   mcp-hunt3r discover        list known MCP config locations on this machine
   mcp-hunt3r version`)
 }
