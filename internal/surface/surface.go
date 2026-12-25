@@ -116,29 +116,34 @@ type Prompt struct {
 	Description string           `json:"description,omitempty"`
 	Arguments   []PromptArgument `json:"arguments,omitempty"`
 	Messages    []PromptMessage  `json:"messages,omitempty"`
+	Meta        map[string]any   `json:"_meta,omitempty"`
 }
 
 // Resource is one entry from resources/list, plus fetched text when the
 // caller explicitly retrieved it with resources/read.
 type Resource struct {
-	URI         string `json:"uri"`
-	Icons       []Icon `json:"icons,omitempty"`
-	Name        string `json:"name,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Description string `json:"description,omitempty"`
-	MimeType    string `json:"mimeType,omitempty"`
-	Size        int64  `json:"size,omitempty"`
-	Text        string `json:"text,omitempty"`
+	URI         string         `json:"uri"`
+	Icons       []Icon         `json:"icons,omitempty"`
+	Name        string         `json:"name,omitempty"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	MimeType    string         `json:"mimeType,omitempty"`
+	Size        int64          `json:"size,omitempty"`
+	Text        string         `json:"text,omitempty"`
+	Annotations map[string]any `json:"annotations,omitempty"`
+	Meta        map[string]any `json:"_meta,omitempty"`
 }
 
 // ResourceTemplate is one entry from resources/templates/list. Template
 // contents are never read by this package.
 type ResourceTemplate struct {
-	URITemplate string `json:"uriTemplate"`
-	Name        string `json:"name,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Description string `json:"description,omitempty"`
-	MimeType    string `json:"mimeType,omitempty"`
+	URITemplate string         `json:"uriTemplate"`
+	Name        string         `json:"name,omitempty"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	MimeType    string         `json:"mimeType,omitempty"`
+	Annotations map[string]any `json:"annotations,omitempty"`
+	Meta        map[string]any `json:"_meta,omitempty"`
 }
 
 // ServerSurface is everything collected from one MCP server. NotScanned
@@ -157,6 +162,8 @@ type ServerSurface struct {
 	Icons             []Icon               `json:"icons,omitempty"`
 	DeclaredRoots     []Root               `json:"declaredRoots,omitempty"`
 	Tasks             []TaskRecord         `json:"tasks,omitempty"`
+	ServerInfo        *ServerInfo          `json:"serverInfo,omitempty"`
+	ServerExtensions  map[string]any       `json:"serverExtensions,omitempty"`
 	TaskCapability    *TaskCapability      `json:"taskCapability,omitempty"`
 	NotScanned        []string             `json:"notScanned,omitempty"`
 }
@@ -192,7 +199,11 @@ type Coverage struct {
 	SamplingScanned          int      `json:"samplingScanned"`
 	RootsScanned             int      `json:"rootsScanned"`
 	IconsScanned             int      `json:"iconsScanned"`
+	MetaScanned              int      `json:"metaScanned"`
 	TasksScanned             int      `json:"tasksScanned"`
+	IdentityScanned          bool     `json:"identityScanned"`
+	ExtensionsScanned        int      `json:"extensionsScanned"`
+	AppHTMLScanned           int      `json:"appHtmlScanned"`
 	SchemaNodesScanned       int      `json:"schemaNodesScanned"`
 	Truncated                bool     `json:"truncated"`
 	NotScanned               []string `json:"notScanned,omitempty"`
@@ -275,6 +286,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanSchema(base+".outputSchema", t.OutputSchema)
 		sc.checkAnnotations(base, t)
 		sc.scanIcons(base, t.Icons)
+		sc.scanMeta(base, t.Meta, &t)
 	}
 
 	prompts := capItems(s.Prompts, sc.opts.MaxItems, "prompts", sc)
@@ -285,6 +297,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("prompt", base+".title", p.Title, modeInstruction)
 		sc.scanText("prompt", base+".description", p.Description, modeInstruction)
 		sc.scanIcons(base, p.Icons)
+		sc.scanMeta(base, p.Meta, nil)
 		for j, a := range p.Arguments {
 			ab := fmt.Sprintf("%s.arguments[%d:%s]", base, j, a.Name)
 			sc.scanText("prompt", ab+".description", a.Description, modeInstruction)
@@ -309,6 +322,8 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("resource", base+".title", r.Title, modeInstruction)
 		sc.scanText("resource", base+".description", r.Description, modeInstruction)
 		sc.scanIcons(base, r.Icons)
+		sc.scanMeta(base, r.Meta, nil)
+		sc.checkAnnotationsMap(base, r.Annotations, r.Description+" "+r.Text)
 		if r.Text == "" {
 			sc.coverage.NotScanned = append(sc.coverage.NotScanned,
 				fmt.Sprintf("resources/read content for %q: not fetched", r.URI))
@@ -318,6 +333,10 @@ func Scan(s ServerSurface, opts Options) Result {
 			// in it that talks to the model like an instruction is an
 			// indirect prompt-injection candidate.
 			sc.scanText("resource", base+".text", r.Text, modeData)
+			if IsAppHTML(r.URI, r.MimeType) {
+				sc.coverage.AppHTMLScanned++
+				sc.scanAppHTML(base+".text", r.Text)
+			}
 		}
 	}
 
@@ -328,6 +347,8 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("resourceTemplate", base+".name", t.Name, modeInstruction)
 		sc.scanText("resourceTemplate", base+".title", t.Title, modeInstruction)
 		sc.scanText("resourceTemplate", base+".description", t.Description, modeInstruction)
+		sc.scanMeta(base, t.Meta, nil)
+		sc.checkAnnotationsMap(base, t.Annotations, t.Description)
 	}
 	if len(templates) > 0 {
 		sc.coverage.NotScanned = append(sc.coverage.NotScanned,
@@ -335,6 +356,7 @@ func Scan(s ServerSurface, opts Options) Result {
 	}
 
 	sc.scanIcons("server", s.Icons)
+	sc.scanIdentity(s.ServerInfo, s.ServerExtensions)
 	sc.scanElicitations(s.Elicitations)
 	sc.scanSampling(s.SamplingRequests)
 	sc.scanRoots(s.Roots, s.DeclaredRoots)

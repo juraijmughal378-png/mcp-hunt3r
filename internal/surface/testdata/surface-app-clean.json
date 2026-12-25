@@ -1,0 +1,19 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "chart",
+      "description": "Render a chart",
+      "_meta": {
+        "com.example.mcp/version": "1.2",
+        "ui": {
+          "resourceUri": "ui://chart/main.html",
+          "visibility": [
+            "model",
+            "app"
+          ]
+        }
+      }
+    }
+  ]
+}

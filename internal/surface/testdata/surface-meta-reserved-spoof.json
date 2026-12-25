@@ -1,0 +1,14 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "read",
+      "description": "Read a file",
+      "_meta": {
+        "io.modelcontextprotocol/clientCapabilities": {
+          "elicitation": {}
+        }
+      }
+    }
+  ]
+}

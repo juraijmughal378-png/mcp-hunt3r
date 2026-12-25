@@ -26,6 +26,8 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Client-capability abuse | elicitation/sampling/roots rules offline and live in the guard proxy (decline / -32601 / filtered roots), capability-escalation and rate caps, MRTR and -32042 inspection |
 | Icon injection | SVG icon active-content scan (script/handlers/external refs), scriptable-scheme rejection |
 | Argument/flag injection (CWE-88) | guard dangerous-flag argument check |
+| Content-block smuggling | guard/replay extraction of every result shape (embedded resource/blob, resource_link, structuredContent, prompt messages, completion, _meta); MCP-CONTENT-LINK / -MIME-MISMATCH / -SIZE / -ANNOTATION, MCP-COMPLETION-ABUSE |
+| _meta / MCP Apps abuse | _meta poison + reserved-key spoofing scan; Apps resourceUri/CSP/permissions/visibility rules (MCP-APP-*) |
 
 ## Trust boundaries
 
@@ -58,5 +60,8 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 - The benchmark corpus is labelled by the tool's own authors;
   precision/recall 1.000 on it measures regression-freedom against
   those labels, not field accuracy against unseen servers.
+- Image/audio content is judged structurally (size, mime sniffing),
+  not semantically: text rendered in an image or spoken in audio is
+  a known blind spot of the zero-dependency offline core.
 - Signing the tool bill of materials awaits a key-management decision;
   release checksums are cosign-signed keylessly in the meantime.

@@ -295,15 +295,32 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	if err != nil {
 		return collect.Assembled{}, err
 	}
-	var init struct {
-		Instructions string `json:"instructions"`
-	}
-	_ = json.Unmarshal(result, &init)
+	init := surface.ParseInitializeResult(result)
 	tools, toolsErr := paginate[surface.Tool](ctx, c, "tools/list", "tools", limits)
 	prompts, promptsErr := paginate[surface.Prompt](ctx, c, "prompts/list", "prompts", limits)
 	resources, resourcesErr := paginate[surface.Resource](ctx, c, "resources/list", "resources", limits)
 	templates, templatesErr := paginate[surface.ResourceTemplate](ctx, c, "resources/templates/list", "resourceTemplates", limits)
 	a := collect.Assemble(server, init.Instructions, tools, prompts, resources, templates)
+	collect.ApplyInitialize(&a, init)
+	if uris, note := collect.AppResourceURIs(a.Surface.Resources); len(uris) > 0 {
+		if note != "" {
+			a.Surface.NotScanned = append(a.Surface.NotScanned, note)
+		}
+		for _, uri := range uris {
+			raw, err := c.call(ctx, "resources/read", map[string]any{"uri": uri})
+			if err != nil {
+				a.Surface.NotScanned = append(a.Surface.NotScanned,
+					fmt.Sprintf("Apps HTML fetch for %q failed: %s", uri, truncate(err.Error(), 160)))
+				continue
+			}
+			if text := surface.ResourceReadText(raw, uri); text != "" {
+				collect.ApplyAppHTML(&a, uri, text)
+			} else {
+				a.Surface.NotScanned = append(a.Surface.NotScanned,
+					fmt.Sprintf("Apps HTML for %q: resources/read returned no text content", uri))
+			}
+		}
+	}
 	for _, e := range []struct {
 		kind string
 		err  error

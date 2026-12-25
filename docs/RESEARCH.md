@@ -61,26 +61,47 @@ the next concrete step.
   literal-Bcc/Cc code shape in any mail-sending server.
   Corpus 200 -> 223 cases, 68 rule IDs.
 
+## Content blocks, _meta and MCP Apps (2026-12-25)
+
+Research pass over the 2025-11-25 spec and the Apps extension
+(SEP-1865, io.modelcontextprotocol/ui) found the result path was
+the soft spot: guard/replay extracted only content[].text, so an
+embedded resource, structuredContent field, resource_link
+description, prompt message, completion value or _meta string
+could carry the injection past a benign first text block. All
+shapes are now extracted (bounded; binary media skipped, base64
+text blobs decoded) and structurally checked: dangerous links,
+mime-sniff mismatch, oversized media, assistant-only
+priority>=0.9 annotation delivery, completion traversal/scheme/
+instruction values. _meta is poison-scanned with reserved-key
+spoofing (second label modelcontextprotocol/mcp; com.example.mcp
+explicitly not reserved) and Apps declaration rules (ui://
+resourceUri, CSP grants vs the default no-network policy, device
+permissions, app-only destructive tools). Pins now hash the full
+tool identity incl. _meta, so swapping an Apps UI after approval
+is a rug pull. Corpus 294 -> 312 cases, precision/recall/F1 1.000
+on own labels. Not yet encoded, with reasons: Apps HTML content
+scanning (needs fetched ui:// resources in the surface; the
+declaration is judged, the HTML is not), extension-negotiation
+squatting (no authoritative official extension-ID registry to
+allowlist against), serverInfo impersonation (FP-prone without a
+known-vendor list), image/audio semantic injection (OCR/ASR is
+outside the zero-dependency core; structural checks only).
+
 ## Next candidates
 
-1. **Tool name shadowing across servers** at runtime: same tool
-   name from two servers, one poisoned. Toxic-flow already sees
-   cross-server capability; add explicit shadowing finding.
-2. **Benchmark growth**: httpprobe offline corpus via recorded
-   SSE/JSON responses; keep precision measured per rule.
-3. **Registry scanning mode**: scan public MCP registry listings
-   offline from a supplied dump, treating metadata as claims.
-
-4. **Known-vulnerable versions + shadow servers** (OWASP MCP09):
-   embedded advisory table for pinned packages (mcp-remote,
-   Inspector, filesystem, git) and inventory of known client config
-   paths against an allowlist.
-5. **Tasks** (SEP-1686): guessable task IDs, tasks/list enumeration,
-   unbounded TTL — guard/probe checks once tasks leave experimental.
-6. **Advertised-resource inventory in the guard**: resources/read
-   URIs are now checked for metadata/private hosts, traversal and
-   credential paths; checking against the advertised resource/
-   template list needs the proxy to track resources/list results.
+1. **Apps HTML content scan**: fetch ui:// resources in the probe
+   and scan the HTML (external scripts, credential forms, baked
+   secrets) — declaration rules exist, content rules do not.
+2. **Extension negotiation**: reserved-prefix extension claims and
+   extension behaviour without client negotiation, once an official
+   extension-ID allowlist can be maintained honestly.
+3. **serverInfo identity**: mid-session identity mutation in the
+   guard; impersonation heuristics only with a defensible
+   known-vendor list.
+4. **Logging flood/severity abuse**: notifications/message rate and
+   fake emergency/alert social engineering in the guard.
+5. **Live Snyk head-to-head**: still blocked on token + consent.
 
 ## Advisory table growth (2026-12-25)
 
@@ -102,17 +123,24 @@ devtools-mcp, chrome-dvtools-mcp, mpc-remote). Advisory matching now
 folds name case and PyPI [-_.] spelling, and prerelease versions
 sort before their release (0.1.16-beta.1 is still vulnerable).
 
-Excluded, with reasons (no invented ranges): @upstash/context7-mcp
-(server-side flaw, no fixed package version/range in OSV);
-exa-mcp-server (no published advisory); mcp-use npm + Python
-(contradictory fixed version / ambiguous ecosystem);
-@modelcontextprotocol/server-everything GHSA-mvf5-2qqv-rg3c
-(disjoint semver+date ranges, severity unstated in source);
-mcp-atlassian CVEs (registry/ecosystem and one low bound not
-confirmed in sources consulted; 30+ advisories need primary GHSA
-verification); whatsapp-mcp and isaacgounton/sqlite-mcp-server
-(ecosystem not verified; the latter is not the reference
-mcp-server-sqlite); chrome-devtools-mcp later GHSAs and the Dec 2026
-reference-server GHSA batches (secondary sources only, ranges not
-individually primary-verified). Next advisory pass should verify
-those on their GHSA pages before adding.
+Second primary-GHSA pass (2026-12-25, maintainer advisories only)
+cleared two of the previously excluded items: mcp-atlassian (PyPI;
+CVE-2026-152979/GHSA-5j8j-256g-vvp5 SSE auth bypass <=0.23.0 and
+CVE-2026-152952/GHSA-cf68-pxw7-c8fr Confluence SSRF <0.24.1, encoded
+as the union <0.24.1; the other ~30 mcp-atlassian advisories were
+not individually verified and are not encoded) and
+@modelcontextprotocol/server-everything (GHSA-mvf5-2qqv-rg3c,
+moderate; disjoint lines 1.0.0–<2.0.1 and 2025.9.24–2026.8.31
+encoded as one range per line, so the gap stays clean).
+
+Still excluded, with reasons (no invented ranges):
+@upstash/context7-mcp (hosted-service fix, no fixed package
+version in the advisory record); exa-mcp-server (no published
+advisory); mcp-use (no fixed version listed, ecosystem mapping
+unconfirmed); whatsapp-mcp <0.2.1 and isaacgounton/sqlite-mcp-server
+<1.1.0 (ranges confirmed on maintainer GHSAs, but neither is
+published to npm/PyPI — clone/Docker only — so there is no registry
+package to match; revisit only if the table gains a github
+ecosystem, and never map them onto a same-named registry package);
+chrome-devtools-mcp later GHSAs and the Dec 2026 reference-server
+GHSA batches (secondary sources only).

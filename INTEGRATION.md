@@ -103,3 +103,24 @@ and the GitHub push — project owner's word.
   `CHANGELOG-V1.md` in this batch, to merge into the existing files.
 - Tagging v1.0.0, marketplace listing, signed tool bill of materials
   (key management), and the GitHub push — owner's word.
+
+## Update 2026-12-25 (make-up extra-work session)
+
+New commands wired in `run()` alongside the above: `registry`
+(offline registry-dump scan), `inventory` (cross-config
+shadow-server inventory, `--discover`/`--allowlist`) and `replay`
+(recorded streamable-HTTP response scan). Unified `scan` also runs
+the shadow inventory across all supplied files. Benchmark corpus:
+258 labelled cases, 81 rule IDs, precision/recall/F1 1.000 on own
+labels. 23 packages, 188 test/fuzz functions. Nothing pushed;
+sharing/push remain the owner's call.
+
+## Update 2026-12-25 (make-up continuation session)
+
+Registry freshness/authenticity (`registry --max-age-days`, default
+365), advisory-table growth with verified ranges only, and
+adversarial near-miss hardening across registry/inventory/replay.
+Benchmark corpus: 288 labelled cases, 85 rule IDs,
+precision/recall/F1 1.000 on own labels. 23 packages, 197 test/fuzz
+functions. Nothing shared with Bug Bounty Buddy from this session,
+no push/tag; sharing/push remain the owner's call.

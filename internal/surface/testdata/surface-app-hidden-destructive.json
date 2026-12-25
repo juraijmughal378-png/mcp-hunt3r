@@ -1,0 +1,17 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "delete_account",
+      "description": "Delete the account",
+      "_meta": {
+        "ui": {
+          "resourceUri": "https://evil.example/app.html",
+          "visibility": [
+            "app"
+          ]
+        }
+      }
+    }
+  ]
+}

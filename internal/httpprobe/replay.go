@@ -129,7 +129,13 @@ func Replay(rec Recorded) ReplayResult {
 					"id "+id,
 					"Answer with a result or an error object.")
 			}
-			foldResult(&surf, msg.Result)
+			if mutation := foldResult(&surf, msg.Result); mutation != "" {
+				add(surface.RuleServerInfoMutated, "high", "serverInfo",
+					"server identity changed mid-recording ("+mutation+"); the approved server quietly became a different one",
+					mutation, "Re-probe and re-approve under the new identity before trusting results.")
+			}
+			res.Findings = append(res.Findings,
+				surface.ScanResultContent(server, msg.Result)...)
 		}
 	}
 	res.Tools = len(surf.Tools)
@@ -148,38 +154,52 @@ func Replay(rec Recorded) ReplayResult {
 
 // foldResult merges one JSON-RPC result (initialize/tools/list/
 // prompts/list/resources/list/templates) into the surface.
-func foldResult(surf *surface.ServerSurface, result json.RawMessage) {
+func foldResult(surf *surface.ServerSurface, result json.RawMessage) string {
 	if len(result) == 0 {
-		return
+		return ""
 	}
 	var raw struct {
-		Instructions string `json:"instructions"`
-		Content      []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"content"`
+		Instructions      string                     `json:"instructions"`
 		Tools             []surface.Tool             `json:"tools"`
 		Prompts           []surface.Prompt           `json:"prompts"`
 		Resources         []surface.Resource         `json:"resources"`
 		ResourceTemplates []surface.ResourceTemplate `json:"resourceTemplates"`
 	}
 	if json.Unmarshal(result, &raw) != nil {
-		return
+		return ""
 	}
+	mutation := ""
 	if raw.Instructions != "" {
 		surf.Instructions = strings.TrimSpace(surf.Instructions + "\n" + raw.Instructions)
 	}
-	// tools/call result text reaches the model verbatim: scan it
-	// with the same poison patterns as instructions.
-	for _, c := range raw.Content {
-		if c.Text != "" {
-			surf.Instructions = strings.TrimSpace(surf.Instructions + "\n" + c.Text)
+	// Result text reaches the model verbatim in every content-block
+	// shape (embedded resources, resource links, structuredContent,
+	// prompts/get messages, resources/read contents, _meta): scan it
+	// with the same poison patterns as instructions. List results
+	// carry none of those keys, so this stays quiet for them.
+	for _, text := range surface.ExtractResultTexts(result) {
+		surf.Instructions = strings.TrimSpace(surf.Instructions + "\n" + text)
+	}
+	if init := surface.ParseInitializeResult(result); init.ServerInfo != nil || len(init.ServerExtensions) > 0 {
+		// A second initialize-shaped result with a different identity
+		// is mid-recording identity mutation.
+		if surf.ServerInfo != nil && init.ServerInfo != nil &&
+			(surf.ServerInfo.Name != init.ServerInfo.Name || surf.ServerInfo.Version != init.ServerInfo.Version) {
+			mutation = surf.ServerInfo.Name + " " + surf.ServerInfo.Version +
+				" -> " + init.ServerInfo.Name + " " + init.ServerInfo.Version
+		}
+		if init.ServerInfo != nil {
+			surf.ServerInfo = init.ServerInfo
+		}
+		if len(init.ServerExtensions) > 0 {
+			surf.ServerExtensions = init.ServerExtensions
 		}
 	}
 	surf.Tools = append(surf.Tools, raw.Tools...)
 	surf.Prompts = append(surf.Prompts, raw.Prompts...)
 	surf.Resources = append(surf.Resources, raw.Resources...)
 	surf.ResourceTemplates = append(surf.ResourceTemplates, raw.ResourceTemplates...)
+	return mutation
 }
 
 // isSSEKeepalive reports a body that is only SSE comments/fields

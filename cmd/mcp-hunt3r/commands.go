@@ -31,6 +31,7 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/integrate"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/inventory"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/registry"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/report"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rpcprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
@@ -100,8 +101,16 @@ func analyseFiles(files []*config.File) (findings []ci.Finding, coverage, notChe
 		surf := surface.ServerSurface{Server: name}
 		tfServer := toxicflow.Server{Name: name}
 		for _, t := range tools {
+			var icons []surface.Icon
+			_ = json.Unmarshal(t.Icons, &icons)
+			var annotations map[string]any
+			_ = json.Unmarshal(t.Annotations, &annotations)
+			var meta map[string]any
+			_ = json.Unmarshal(t.Meta, &meta)
 			surf.Tools = append(surf.Tools, surface.Tool{
-				Name: t.Name, Description: t.Description, InputSchema: t.InputSchema,
+				Name: t.Name, Title: t.Title, Description: t.Description,
+				InputSchema: t.InputSchema, OutputSchema: t.OutputSchema,
+				Icons: icons, Annotations: annotations, Meta: meta,
 			})
 			tfServer.Tools = append(tfServer.Tools, toxicflow.Tool{
 				Name: t.Name, Description: t.Description, InputSchema: t.InputSchema,
@@ -237,11 +246,11 @@ func cmdScanV2(args []string) int {
 	if *policyPath != "" {
 		data, err := os.ReadFile(*policyPath)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		if policy, err = ci.ParsePolicy(data); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -254,59 +263,59 @@ func cmdScanV2(args []string) int {
 	if *baselinePath != "" {
 		data, err := os.ReadFile(*baselinePath)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		base, err := ci.ParseBaseline(data)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		res := ci.ApplyBaseline(kept, base, time.Now())
 		kept, suppressed = res.Kept, res.Suppressed
 		for _, e := range res.Expired {
-			fmt.Fprintf(os.Stderr, "baseline entry expired and no longer suppresses: %s (%s)\n", e.Fingerprint, e.Reason)
+			fmt.Fprintf(os.Stderr, "baseline entry expired and no longer suppresses: %s (%s)\n", displayName(e.Fingerprint), displayName(e.Reason))
 		}
 		for _, e := range res.Unused {
-			fmt.Fprintf(os.Stderr, "baseline entry unused (finding gone?): %s\n", e.Fingerprint)
+			fmt.Fprintf(os.Stderr, "baseline entry unused (finding gone?): %s\n", displayName(e.Fingerprint))
 		}
 	}
 	if *writeBaseline != "" {
 		data, err := json.MarshalIndent(ci.NewBaseline(kept), "", "  ")
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		if err := os.WriteFile(*writeBaseline, data, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
-		fmt.Fprintf(os.Stderr, "starter baseline written to %s — replace every TODO reason before committing\n", *writeBaseline)
+		fmt.Fprintf(os.Stderr, "starter baseline written to %s — replace every TODO reason before committing\n", displayName(*writeBaseline))
 	}
 
 	r := integrate.New(fs.Args(), kept, suppressed, coverage, notChecked, policy)
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
 	if *htmlOut != "" {
 		if err := os.WriteFile(*htmlOut, []byte(r.HTML()), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
 	if *sarifOut != "" {
 		data, err := ci.SARIF(kept, suppressed, version)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		if err := os.WriteFile(*sarifOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -325,12 +334,12 @@ func cmdFix(args []string) int {
 	path := fs.Arg(0)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	res, err := fix.Plan(data, fix.Options{})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	if len(res.Changes) == 0 {
@@ -338,22 +347,22 @@ func cmdFix(args []string) int {
 		return 0
 	}
 	for _, c := range res.Changes {
-		fmt.Printf("[%s] %s: %s\n", c.Kind, c.Server, c.Description)
+		fmt.Printf("[%s] %s: %s\n", displayName(c.Kind), displayName(c.Server), displayName(c.Description))
 	}
-	fmt.Println(res.Diff)
+	fmt.Println(report.CleanLines(res.Diff))
 	if !*apply {
 		fmt.Println("Dry run only. Re-run with --apply to write (a .bak backup is kept).")
 		return 0
 	}
 	if err := os.WriteFile(path+".bak", data, 0o600); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	if err := os.WriteFile(path, []byte(res.Proposed), 0o644); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
-	fmt.Printf("Applied. Backup at %s.bak — rotate any secret that was moved to an env reference.\n", path)
+	fmt.Printf("Applied. Backup at %s.bak — rotate any secret that was moved to an env reference.\n", displayName(path))
 	return 0
 }
 
@@ -378,15 +387,15 @@ func cmdToxicFlow(args []string) int {
 	}
 	res := toxicflow.Analyse(setup)
 	for _, ct := range res.Tools {
-		fmt.Printf("%s/%s: %v\n", ct.Server, ct.Tool, ct.Capabilities)
+		fmt.Printf("%s/%s: %v\n", displayName(ct.Server), displayName(ct.Tool), ct.Capabilities)
 	}
 	findings := integrate.FromToxicFlow(append(res.Findings, chainFindings(setup)...))
 	r := integrate.New(fs.Args(), findings, nil, nil, nil, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	for _, risk := range res.Risks {
-		fmt.Printf("risk %s: %d/100 (%s)\n", risk.Server, risk.Score, risk.Level)
+		fmt.Printf("risk %s: %d/100 (%s)\n", displayName(risk.Server), risk.Score, displayName(risk.Level))
 		for _, c := range risk.Contributions {
-			fmt.Printf("  %+d %s — %s\n", c.Points, c.Label, c.Detail)
+			fmt.Printf("  %+d %s — %s\n", c.Points, displayName(c.Label), displayName(c.Detail))
 		}
 	}
 	return r.ExitCode()
@@ -411,11 +420,11 @@ func cmdSupplyChain(args []string) int {
 	if *metaPath != "" {
 		data, err := os.ReadFile(*metaPath)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		if err := json.Unmarshal(data, &meta); err != nil {
-			fmt.Fprintln(os.Stderr, "registry-meta:", err)
+			fmt.Fprintln(os.Stderr, "registry-meta:", report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -424,15 +433,15 @@ func cmdSupplyChain(args []string) int {
 	r := integrate.New(fs.Args(), findings, nil,
 		[]string{fmt.Sprintf("%d package reference(s) checked; inventory hash %s", len(pkgs), supplychain.InventoryHash(pkgs))},
 		[]string{"registry metadata not fetched (offline)"}, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	if *sbomOut != "" {
 		data, err := supplychain.SBOM(pkgs, version, true)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		if err := os.WriteFile(*sbomOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -479,14 +488,14 @@ func cmdSourceScan(args []string) int {
 			return nil
 		})
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
 	findings := integrate.FromSourceScan(sourcescan.ScanFiles(src))
 	r := integrate.New(fs.Args(), findings, nil,
 		[]string{fmt.Sprintf("%d source file(s) scanned (pattern analysis, not full taint tracking)", len(src))}, nil, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	return r.ExitCode()
 }
 
@@ -499,17 +508,17 @@ func cmdBenchmark(args []string) int {
 	}
 	data, err := os.ReadFile(fs.Arg(0))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	corpus, err := benchmark.ParseCorpus(data)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	ran, err := benchmark.Run(corpus, ".")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	rep := benchmark.Score(ran)
@@ -517,7 +526,7 @@ func cmdBenchmark(args []string) int {
 		len(corpus.Cases), rep.Precision, rep.Recall, rep.F1)
 	for _, m := range rep.Rules {
 		fmt.Printf("  %s precision %.3f recall %.3f (tp %d fp %d fn %d)\n",
-			m.RuleID, m.Precision, m.Recall, m.TruePos, m.FalsePos, m.FalseNeg)
+			displayName(m.RuleID), m.Precision, m.Recall, m.TruePos, m.FalsePos, m.FalseNeg)
 	}
 	return 0
 }
@@ -532,6 +541,7 @@ func cmdGuard(args []string) int {
 	stripCaps := fs.String("strip-caps", "", "comma-separated client capabilities to hide from the server (sampling,elicitation,roots)")
 	maxElicit := fs.Int("max-elicitations", 20, "per-session cap on server elicitation requests (0 = unlimited)")
 	maxSampling := fs.Int("max-sampling", 50, "per-session cap on server sampling requests (0 = unlimited)")
+	maxLogs := fs.Int("max-logs", 200, "per-session cap on server log notifications")
 	declaredRoot := fs.String("declared-root", "", "operator-declared root URI; roots results outside it are blocked")
 	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r guard [--pins f] [--audit f] [--fail-open] [--strip-caps sampling,roots] [--declared-root file:///project] -- <server command> [args...]")
@@ -539,15 +549,15 @@ func cmdGuard(args []string) int {
 	}
 	g := guard.New(guard.Policy{FailClosed: !*failOpen})
 	proxy := &guardproxy.Proxy{Guard: g,
-		MaxElicitations: *maxElicit, MaxSamplingRequests: *maxSampling,
+		MaxElicitations: *maxElicit, MaxSamplingRequests: *maxSampling, MaxLogMessages: *maxLogs,
 		OnDrift: func(drift []guard.Finding) {
 			for _, f := range drift {
-				fmt.Fprintf(os.Stderr, "guard: drift [%s] %s %s\n", f.Severity, f.RuleID, f.Path)
+				fmt.Fprintf(os.Stderr, "guard: drift [%s] %s %s\n", f.Severity, displayName(f.RuleID), displayName(f.Path))
 			}
 		},
 		OnClientCap: func(method string, findings []guard.Finding) {
 			for _, f := range findings {
-				fmt.Fprintf(os.Stderr, "guard: %s [%s] %s %s\n", method, f.Severity, f.RuleID, f.Path)
+				fmt.Fprintf(os.Stderr, "guard: %s [%s] %s %s\n", displayName(method), f.Severity, displayName(f.RuleID), displayName(f.Path))
 			}
 		}}
 	if *stripCaps != "" {
@@ -559,7 +569,7 @@ func cmdGuard(args []string) int {
 	if *pinsPath != "" {
 		pins, err := guardproxy.LoadPins(*pinsPath)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "guard: pins: %v\n", err)
+			fmt.Fprintf(os.Stderr, "guard: pins: %s\n", report.CleanLines(err.Error()))
 			return 1
 		}
 		proxy.Pins = pins
@@ -568,17 +578,17 @@ func cmdGuard(args []string) int {
 	cmd := exec.Command(fs.Arg(0), fs.Args()[1:]...)
 	childIn, err := cmd.StdinPipe()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	childOut, err := cmd.StdoutPipe()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	// Both directions write to stdout (client replies) and to the
@@ -602,7 +612,7 @@ func cmdGuard(args []string) int {
 	// pins are loaded before proxying below
 	if *auditPath != "" {
 		if err := guardproxy.AppendAudit(*auditPath, g.Audit.Entries()); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -658,7 +668,7 @@ func cmdProbeV2(args []string) int {
 				MaxRequests: 50, Timeout: *timeout}
 			client, err := httpprobe.New(tgt.srv.URL, tgt.srv.Headers, plan)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "probe %s: %v\n", displayName(tgt.srv.Name), err)
+				fmt.Fprintf(os.Stderr, "probe %s: %s\n", displayName(tgt.srv.Name), report.CleanLines(err.Error()))
 				continue
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), *timeout)
@@ -675,7 +685,7 @@ func cmdProbeV2(args []string) int {
 					notChecked = append(notChecked, tgt.srv.Name+": OAuth discovery: "+derr.Error())
 				}
 			} else {
-				fmt.Fprintf(os.Stderr, "probe %s: %v\n", displayName(tgt.srv.Name), err)
+				fmt.Fprintf(os.Stderr, "probe %s: %s\n", displayName(tgt.srv.Name), report.CleanLines(err.Error()))
 			}
 			cancel()
 			continue
@@ -687,7 +697,7 @@ func cmdProbeV2(args []string) int {
 		assembled, err := probeStdio(ctx, tgt.srv)
 		cancel()
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "probe %s: %v\n", displayName(tgt.srv.Name), err)
+			fmt.Fprintf(os.Stderr, "probe %s: %s\n", displayName(tgt.srv.Name), report.CleanLines(err.Error()))
 			continue
 		}
 		probed++
@@ -702,11 +712,11 @@ func cmdProbeV2(args []string) int {
 		return 1
 	}
 	r := integrate.New(fs.Args(), integrate.Dedupe(findings), nil, coverage, notChecked, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -779,12 +789,12 @@ func cmdRegistry(args []string) int {
 	for _, path := range fs.Args() {
 		data, err := os.ReadFile(path)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		dump, err := registry.ParseDumpFull(data)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, path+":", err)
+			fmt.Fprintln(os.Stderr, displayName(path)+":", report.CleanLines(err.Error()))
 			return 1
 		}
 		opts := registry.Options{Now: time.Now()}
@@ -799,11 +809,11 @@ func cmdRegistry(args []string) int {
 		notChecked = append(notChecked, res.NotChecked...)
 	}
 	r := integrate.New(fs.Args(), integrate.Dedupe(findings), nil, coverage, notChecked, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -842,7 +852,7 @@ func cmdInventory(args []string) int {
 	if *allowPath != "" {
 		data, err := os.ReadFile(*allowPath)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 		for _, line := range strings.Split(string(data), "\n") {
@@ -857,18 +867,18 @@ func cmdInventory(args []string) int {
 		if rec.Disabled {
 			state = " (disabled)"
 		}
-		fmt.Printf("%s\t%s\t%s%s\n", displayName(rec.Name), rec.Identity, rec.File, state)
+		fmt.Printf("%s\t%s\t%s%s\n", displayName(rec.Name), displayName(rec.Identity), displayName(rec.File), state)
 	}
 	coverage := []string{fmt.Sprintf("%d server occurrence(s) across %d config file(s)", len(res.Servers), res.Files)}
 	for _, p := range problems {
 		coverage = append(coverage, "unparseable config (not inventoried): "+p)
 	}
 	r := integrate.New(fs.Args(), integrate.FromInventory(res.Findings), nil, coverage, res.NotChecked, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	if *jsonOut != "" {
 		data, _ := r.JSON()
 		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 			return 1
 		}
 	}
@@ -886,13 +896,13 @@ func cmdReplay(args []string) int {
 	}
 	data, err := os.ReadFile(fs.Arg(0))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
 	}
 	res := httpprobe.Replay(httpprobe.Recorded{Server: *server, ContentType: *contentType, Body: string(data)})
 	coverage := []string{fmt.Sprintf("%d message(s), %d tool(s), %d server request(s), %d notification(s) in recording",
 		res.Messages, res.Tools, res.ServerRequests, res.Notifications)}
 	r := integrate.New(fs.Args(), integrate.FromSurface(res.Findings), nil, coverage, res.NotChecked, ci.Policy{})
-	fmt.Print(r.Text())
+	printReport(r)
 	return r.ExitCode()
 }

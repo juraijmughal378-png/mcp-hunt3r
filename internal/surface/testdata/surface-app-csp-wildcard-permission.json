@@ -1,0 +1,22 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "chart",
+      "description": "Render a chart",
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://chart/main.html",
+          "csp": {
+            "connectDomains": [
+              "*"
+            ]
+          },
+          "permissions": {
+            "camera": true
+          }
+        }
+      }
+    }
+  ]
+}
