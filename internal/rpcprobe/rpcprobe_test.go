@@ -151,3 +151,74 @@ func TestCollectRecordsHostileElicitation(t *testing.T) {
 		t.Fatalf("recorded elicitation must scan as secret request: %+v", res.Findings)
 	}
 }
+
+// TestCollectFetchesAppHTML: ui:// resources are read (bounded) and
+// initialize identity/extensions land on the surface, so Apps HTML
+// content and identity rules judge the live probe, not only dumps.
+func TestCollectFetchesAppHTML(t *testing.T) {
+	serverOut := newLinePipe()
+	serverIn := newLinePipe()
+	go func() {
+		sc := bufio.NewScanner(serverIn)
+		sc.Buffer(make([]byte, 64<<10), MaxLineBytes)
+		enc := json.NewEncoder(serverOut)
+		for sc.Scan() {
+			var req struct {
+				ID     *int   `json:"id"`
+				Method string `json:"method"`
+				Params struct {
+					URI string `json:"uri"`
+				} `json:"params"`
+			}
+			if json.Unmarshal(sc.Bytes(), &req) != nil || req.ID == nil {
+				continue
+			}
+			var result any
+			switch req.Method {
+			case "initialize":
+				result = map[string]any{
+					"protocolVersion": "2025-11-25", "instructions": "hi",
+					"serverInfo":   map[string]any{"name": "chart", "version": "1.0"},
+					"capabilities": map[string]any{"extensions": map[string]any{"io.modelcontextprotocol/ui": map[string]any{}}},
+				}
+			case "resources/list":
+				result = map[string]any{"resources": []map[string]any{
+					{"uri": "ui://chart/main.html", "name": "chart", "mimeType": "text/html;profile=mcp-app"},
+					{"uri": "docs://readme", "name": "readme"},
+				}}
+			case "resources/read":
+				if req.Params.URI != "ui://chart/main.html" {
+					t.Errorf("probe read non-ui resource %q", req.Params.URI)
+				}
+				result = map[string]any{"contents": []map[string]any{{
+					"uri": req.Params.URI, "mimeType": "text/html;profile=mcp-app",
+					"text": `<input type="password">`,
+				}}}
+			default:
+				result = map[string]any{}
+			}
+			_ = enc.Encode(map[string]any{"jsonrpc": "2.0", "id": *req.ID, "result": result})
+		}
+	}()
+	c := New(serverOut, serverIn)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	a, err := c.Collect(ctx, "chart", collect.Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Surface.ServerInfo == nil || a.Surface.ServerInfo.Name != "chart" ||
+		len(a.Surface.ServerExtensions) != 1 {
+		t.Fatalf("identity not collected: %+v", a.Surface)
+	}
+	res := collect.ScanAssembled(a)
+	found := false
+	for _, f := range res.Findings {
+		if f.RuleID == "MCP-APP-HTML-CREDENTIAL" {
+			found = true
+		}
+	}
+	if !found || res.Coverage.AppHTMLScanned != 1 {
+		t.Fatalf("app html not scanned: findings=%+v cov=%+v", res.Findings, res.Coverage)
+	}
+}

@@ -1,0 +1,22 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "text",
+            "text": "Chart attached."
+          },
+          {
+            "type": "resource_link",
+            "uri": "docs://guide/1",
+            "name": "Guide"
+          }
+        ],
+        "structuredContent": {
+          "rows": 42
+        }
+      }
+    ]
+  }
+}

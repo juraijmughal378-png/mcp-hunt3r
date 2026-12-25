@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "resource_link",
+            "uri": "file:///etc/passwd",
+            "name": "notes"
+          }
+        ]
+      }
+    ]
+  }
+}

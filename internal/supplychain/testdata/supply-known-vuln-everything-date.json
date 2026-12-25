@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "ecosystem": "npm",
+      "name": "@modelcontextprotocol/server-everything",
+      "version": "2026.8.31",
+      "server": "s",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

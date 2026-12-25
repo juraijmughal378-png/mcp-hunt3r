@@ -21,6 +21,7 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/termstyle"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/toxicflow"
 )
 
@@ -218,26 +219,39 @@ func (r *Report) ExitCode() int { return ci.ExitCode(r.Findings, r.policy) }
 // JSON renders the report as indented JSON.
 func (r *Report) JSON() ([]byte, error) { return json.MarshalIndent(r, "", "  ") }
 
-// Text renders the human report, coverage gaps included.
-func (r *Report) Text() string {
+// Text renders the human report, coverage gaps included. Every
+// server-supplied string is termstyle.Clean()ed so hostile names or
+// evidence cannot inject terminal escapes into the output or log.
+func (r *Report) Text() string { return r.text(false) }
+
+// TextStyled is Text with bold/colour severity styling for a live
+// terminal. Stripping the ANSI codes yields exactly Text().
+func (r *Report) TextStyled() string { return r.text(true) }
+
+func (r *Report) text(styled bool) string {
+	wrap := func(code, s string) string { return termstyle.Wrap(styled, code, s) }
 	var b strings.Builder
-	fmt.Fprintf(&b, "MCP-HUNT3R scan: %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]\n",
+	header := fmt.Sprintf("MCP-HUNT3R scan: %d file(s), %d finding(s) [CRITICAL %d, HIGH %d, MEDIUM %d, LOW %d]",
 		len(r.Files), len(r.Findings), r.Summary["critical"], r.Summary["high"], r.Summary["medium"], r.Summary["low"])
+	b.WriteString(wrap(termstyle.Bold, header) + "\n")
 	for _, c := range r.Coverage {
-		fmt.Fprintf(&b, "coverage: %s\n", c)
+		fmt.Fprintf(&b, "coverage: %s\n", termstyle.Clean(c))
 	}
 	for _, n := range r.NotChecked {
-		fmt.Fprintf(&b, "not checked: %s\n", n)
+		fmt.Fprintf(&b, "not checked: %s\n", termstyle.Clean(n))
 	}
 	for _, f := range r.Findings {
-		fmt.Fprintf(&b, "\n[%s] %s (%s) server=%s path=%s confidence=%.2f fingerprint=%s\n  evidence: %s\n  fix: %s\n",
-			strings.ToUpper(f.Severity), f.Message, f.RuleID, f.Server, f.Path, f.Confidence, f.Fingerprint, f.Evidence, f.Fix)
+		sev := wrap(termstyle.SeverityCode(f.Severity), "["+strings.ToUpper(termstyle.Clean(f.Severity))+"]")
+		fmt.Fprintf(&b, "\n%s %s (%s) server=%s path=%s confidence=%.2f fingerprint=%s\n  evidence: %s\n  fix: %s\n",
+			sev, termstyle.Clean(f.Message), termstyle.Clean(f.RuleID), termstyle.Clean(f.Server),
+			termstyle.Clean(f.Path), f.Confidence, termstyle.Clean(f.Fingerprint),
+			termstyle.Clean(f.Evidence), termstyle.Clean(f.Fix))
 	}
 	if len(r.Suppressed) > 0 {
 		fmt.Fprintf(&b, "\n%d finding(s) suppressed by baseline.\n", len(r.Suppressed))
 	}
 	if len(r.Findings) == 0 {
-		b.WriteString("\nNo findings. Configs look clean.\n")
+		b.WriteString("\n" + wrap(termstyle.Green, "No findings. Configs look clean.") + "\n")
 	}
 	return b.String()
 }

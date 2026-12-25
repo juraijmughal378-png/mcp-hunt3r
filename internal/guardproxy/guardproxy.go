@@ -52,6 +52,10 @@ type Proxy struct {
 	// Per-session caps on server-initiated requests; 0 = unlimited.
 	MaxElicitations     int
 	MaxSamplingRequests int
+	// MaxLogMessages caps notifications/message per session
+	// (0 = default 200); severe levels (critical/alert/emergency)
+	// get a much smaller allowance inside the same budget.
+	MaxLogMessages int
 	// OnClientCap, when set, receives findings for every inspected
 	// server-initiated request (allowed or blocked).
 	OnClientCap func(method string, findings []guard.Finding)
@@ -60,8 +64,11 @@ type Proxy struct {
 	caps         ClientCaps
 	elicitations int
 	samplings    int
+	logMessages  int
+	logSevere    int
 	// Advertised resource inventory learned from resources/list and
 	// resources/templates/list results, for unadvertised-read checks.
+	serverInfo          *surface.ServerInfo
 	advertisedResources map[string]bool
 	advertisedTemplates []string
 }
@@ -182,6 +189,13 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 		}
 		if len(msg.Result) > 0 && len(msg.ID) > 0 {
 			p.NoteServerResult(msg.Result)
+			if dec, ok := p.InspectInitializeResult(msg.Result); ok {
+				p.reportClientCap("initialize result", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			}
 			if dec, ok := p.InspectInputRequired(msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("input_required", dec.Findings)
@@ -211,6 +225,14 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			tool := ""
 			if toolForID != nil {
 				tool = toolForID(string(msg.ID))
+			}
+			if ann := surface.ScanResultContent(tool, msg.Result); len(ann) > 0 {
+				dec := p.Guard.DecideExternal("result content", tool, toGuardFindings(ann))
+				p.reportClientCap("result content", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
 			}
 			dec := p.Guard.InspectResult(tool, resultText(msg.Result))
 			if !dec.Allow {
@@ -276,33 +298,23 @@ func writeRPCError(w io.Writer, id json.RawMessage, code int, message string) er
 	return writeLine(w, data)
 }
 
-// resultText extracts human/model-visible text from a tools/call
-// result: content[].text plus structured content, falling back to the
-// raw JSON so nothing slips past unscanned.
+// resultText extracts human/model-visible text from a server result
+// (tools/call, prompts/get, resources/read): every content-block
+// shape via surface.ExtractResultTexts, falling back to the raw JSON
+// so an unrecognised shape still gets scanned instead of slipping
+// past. Reading only content[].text let a benign text block mask an
+// injection in an embedded resource or structuredContent.
 func resultText(raw json.RawMessage) string {
-	var res struct {
-		Content []struct {
-			Text string `json:"text"`
-		} `json:"content"`
-		StructuredContent json.RawMessage `json:"structuredContent"`
-	}
-	if json.Unmarshal(raw, &res) != nil {
-		return string(raw)
-	}
-	var parts []string
-	for _, c := range res.Content {
-		if c.Text != "" {
-			parts = append(parts, c.Text)
-		}
-	}
-	if len(res.StructuredContent) > 0 {
-		parts = append(parts, string(res.StructuredContent))
-	}
+	parts := surface.ExtractResultTexts(raw)
 	if len(parts) == 0 {
 		return string(raw)
 	}
 	return strings.Join(parts, "\n")
 }
+
+// ResultText is resultText for the benchmark runner, so corpus proxy
+// cases exercise the same extraction the live proxy uses.
+func ResultText(raw json.RawMessage) string { return resultText(raw) }
 
 func scanLines(in io.Reader, fn func([]byte) error) error {
 	sc := bufio.NewScanner(in)

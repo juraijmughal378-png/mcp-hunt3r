@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "image",
+            "mimeType": "image/png",
+            "data": "PGh0bWw+PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0PjwvaHRtbD4="
+          }
+        ]
+      }
+    ]
+  }
+}

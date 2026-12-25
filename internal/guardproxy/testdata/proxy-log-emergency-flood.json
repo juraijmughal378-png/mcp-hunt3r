@@ -1,0 +1,48 @@
+{
+  "proxy": {
+    "notifications": [
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      },
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      },
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      },
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      },
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      },
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "emergency",
+          "data": "act now"
+        }
+      }
+    ]
+  }
+}

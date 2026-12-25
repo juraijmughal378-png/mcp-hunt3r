@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "resource_link",
+            "uri": "https://169.254.169.254/latest/meta-data/",
+            "name": "docs"
+          }
+        ]
+      }
+    ]
+  }
+}

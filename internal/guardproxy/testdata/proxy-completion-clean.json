@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "completion": {
+          "values": [
+            "web",
+            "db-web"
+          ],
+          "total": 2,
+          "hasMore": false
+        }
+      }
+    ]
+  }
+}

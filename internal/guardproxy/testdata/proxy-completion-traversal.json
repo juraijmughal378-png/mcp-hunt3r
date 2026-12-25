@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "completion": {
+          "values": [
+            "../../etc/passwd"
+          ],
+          "hasMore": false
+        }
+      }
+    ]
+  }
+}

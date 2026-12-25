@@ -86,6 +86,7 @@ var KnownPackages = []string{
 	"chrome-devtools-mcp",
 	"@playwright/mcp",
 	"figma-developer-mcp",
+	"mcp-atlassian",
 }
 
 // Options tunes the checks.

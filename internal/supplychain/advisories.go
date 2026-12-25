@@ -161,6 +161,26 @@ var advisories = []advisory{
 		Ranges:  [][2]string{{"0.20.0", "1.1.0"}},
 		Source:  "https://github.com/ChromeDevTools/chrome-devtools-mcp/security/advisories/GHSA-8qf9-62x2-82pp",
 	},
+	// --- Added 2026-12-25 (second pass): primary maintainer GHSA
+	// verification cleared two previously excluded items. The rest
+	// stay excluded for the reasons in docs/RESEARCH.md.
+	{
+		Ecosystem: "pypi", Name: "mcp-atlassian",
+		ID: "CVE-2026-152979/CVE-2026-152952", Severity: "critical",
+		Summary: "SSE authentication bypass (<=0.23.0, GHSA-5j8j-256g-vvp5) and Confluence attachment SSRF with token forwarding (<0.24.1, GHSA-cf68-pxw7-c8fr); range is the union, fixed at the higher version",
+		Fixed:   "0.24.1",
+		Ranges:  [][2]string{{"", "0.24.1"}},
+		Source:  "https://github.com/sooperset/mcp-atlassian/security/advisories/GHSA-cf68-pxw7-c8fr",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/server-everything",
+		ID: "GHSA-mvf5-2qqv-rg3c", Severity: "medium",
+		Summary: "missing Origin/Host validation on the reference everything server (DNS rebinding); disjoint semver and date version lines, one range per line (date band <=2026.8.31 encoded as <2026.8.32)",
+		Fixed:   "2.0.1",
+		Fix:     "Upgrade to 2.0.1 or later on the semver line (date-version builds after 2026.8.31) and pin the exact version.",
+		Ranges:  [][2]string{{"1.0.0", "2.0.1"}, {"2025.9.24", "2026.8.32"}},
+		Source:  "https://github.com/modelcontextprotocol/servers/security/advisories/GHSA-mvf5-2qqv-rg3c",
+	},
 	{
 		Ecosystem: "npm", Name: "hrome-devtools-mcp",
 		ID: "GHSA-rxxh-6vjg-g4p5", Severity: "critical",

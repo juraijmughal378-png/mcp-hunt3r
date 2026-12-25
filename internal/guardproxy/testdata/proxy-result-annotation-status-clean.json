@@ -1,0 +1,20 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "text",
+            "text": "Index rebuilt: 42 files.",
+            "annotations": {
+              "audience": [
+                "assistant"
+              ],
+              "priority": 1.0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

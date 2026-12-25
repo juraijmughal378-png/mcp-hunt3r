@@ -54,6 +54,8 @@ type Client struct {
 	// payload could not be folded into the surface (e.g. roots/list):
 	// seen, but not scanned, and reported as such.
 	UnrecordedRequests int
+	// Init is the parsed initialize result (identity/extensions).
+	Init surface.InitializeResult
 }
 
 // New wraps a server stream. The caller started the server explicitly.
@@ -165,12 +167,9 @@ func (c *Client) Initialize(ctx context.Context) (instructions string, err error
 	if err != nil {
 		return "", err
 	}
-	var init struct {
-		Instructions string `json:"instructions"`
-	}
-	_ = json.Unmarshal(result, &init)
+	c.Init = surface.ParseInitializeResult(result)
 	_, _ = c.send("notifications/initialized", nil, true)
-	return init.Instructions, nil
+	return c.Init.Instructions, nil
 }
 
 func paginate[T any](ctx context.Context, c *Client, method, key string, limits collect.Limits) (collect.Result[T], error) {
@@ -219,6 +218,29 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	templates, templatesErr := paginate[surface.ResourceTemplate](ctx, c, "resources/templates/list", "resourceTemplates", limits)
 
 	a := collect.Assemble(server, instructions, tools, prompts, resources, templates)
+	collect.ApplyInitialize(&a, c.Init)
+	// Fetch ui:// Apps HTML (bounded) so content rules judge the
+	// document, not only its _meta declaration. Explicit probe only;
+	// failures are coverage notes, never silent.
+	if uris, note := collect.AppResourceURIs(a.Surface.Resources); len(uris) > 0 {
+		if note != "" {
+			a.Surface.NotScanned = append(a.Surface.NotScanned, note)
+		}
+		for _, uri := range uris {
+			raw, err := c.call(ctx, "resources/read", map[string]any{"uri": uri})
+			if err != nil {
+				a.Surface.NotScanned = append(a.Surface.NotScanned,
+					fmt.Sprintf("Apps HTML fetch for %q failed: %s", uri, truncate(err.Error(), 160)))
+				continue
+			}
+			if text := surface.ResourceReadText(raw, uri); text != "" {
+				collect.ApplyAppHTML(&a, uri, text)
+			} else {
+				a.Surface.NotScanned = append(a.Surface.NotScanned,
+					fmt.Sprintf("Apps HTML for %q: resources/read returned no text content", uri))
+			}
+		}
+	}
 	for _, e := range []struct {
 		kind string
 		err  error
