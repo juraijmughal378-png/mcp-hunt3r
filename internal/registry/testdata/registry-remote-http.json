@@ -1,0 +1,12 @@
+{
+  "registryDump": {
+    "name": "com.acme/x",
+    "version": "1.0.0",
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "http://mcp.acme.example/x"
+      }
+    ]
+  }
+}

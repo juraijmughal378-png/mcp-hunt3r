@@ -1,0 +1,17 @@
+{
+  "registryDump": {
+    "name": "io.github.acme/x",
+    "version": "1.0.0",
+    "repository": {
+      "url": "https://www.github.com/acme/x",
+      "source": "github"
+    },
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "@acme/x",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

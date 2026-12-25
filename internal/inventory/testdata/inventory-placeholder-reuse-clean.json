@@ -1,0 +1,31 @@
+{
+  "inventoryFiles": [
+    {
+      "path": "a.json",
+      "config": {
+        "mcpServers": {
+          "one": {
+            "command": "npx",
+            "args": [
+              "one@1.0.0"
+            ],
+            "env": {
+              "API_KEY": "changeme123",
+              "AUTH_CLIENT_ID": "public-client-123"
+            }
+          },
+          "two": {
+            "command": "npx",
+            "args": [
+              "two@1.0.0"
+            ],
+            "env": {
+              "API_KEY": "changeme123",
+              "AUTH_CLIENT_ID": "public-client-123"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

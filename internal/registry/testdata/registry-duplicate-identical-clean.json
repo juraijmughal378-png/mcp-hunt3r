@@ -1,0 +1,26 @@
+{
+  "registryDump": [
+    {
+      "name": "com.acme/dup",
+      "version": "1.0.0",
+      "packages": [
+        {
+          "registryType": "npm",
+          "identifier": "acme-dup",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "name": "com.acme/dup",
+      "version": "1.0.0",
+      "packages": [
+        {
+          "registryType": "npm",
+          "identifier": "acme-dup",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ]
+}

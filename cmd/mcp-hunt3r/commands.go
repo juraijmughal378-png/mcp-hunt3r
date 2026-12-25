@@ -29,6 +29,8 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guardproxy"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/httpprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/integrate"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/inventory"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/registry"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rpcprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
@@ -121,6 +123,17 @@ func analyseFiles(files []*config.File) (findings []ci.Finding, coverage, notChe
 	}
 	findings = append(findings, integrate.FromSupplyChain(
 		supplychain.Check(packagesFromFiles(files), nil, supplychain.Options{}))...)
+	// Cross-file shadow inventory: the same name resolving to
+	// different servers in different clients is invisible to every
+	// per-file analyser, so the unified scan runs it too. Disabled-
+	// server notes are inventory-command detail, not scan noise.
+	inv := inventory.Scan(files, inventory.Options{})
+	for _, f := range inv.Findings {
+		if f.RuleID != inventory.RuleDisabledPresent {
+			findings = append(findings, integrate.FromInventory([]inventory.Finding{f})...)
+		}
+	}
+	coverage = append(coverage, fmt.Sprintf("shadow inventory: %d server occurrence(s) across %d file(s)", len(inv.Servers), inv.Files))
 	notChecked = append(notChecked, "registry metadata not fetched during offline scan (supply-chain provenance/integrity verified only when metadata is supplied)")
 	return integrate.Dedupe(findings), coverage, notChecked
 }
@@ -749,4 +762,137 @@ func probeEnv(declared map[string]string) []string {
 		env = append(env, k+"="+v)
 	}
 	return env
+}
+
+// cmdRegistry scans an offline registry dump file. It never fetches
+// the registry and never installs or executes what the dump lists.
+func cmdRegistry(args []string) int {
+	fs := flag.NewFlagSet("registry", flag.ContinueOnError)
+	jsonOut := fs.String("json", "", "write JSON report")
+	maxAge := fs.Int("max-age-days", 365, "flag an isLatest entry not updated within this many days (0 disables)")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r registry [--json f] [--max-age-days n] <dump.json>...")
+		return 1
+	}
+	var findings []ci.Finding
+	var coverage, notChecked []string
+	for _, path := range fs.Args() {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		dump, err := registry.ParseDumpFull(data)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, path+":", err)
+			return 1
+		}
+		opts := registry.Options{Now: time.Now()}
+		if *maxAge <= 0 {
+			opts.StaleAfter = -1
+		} else {
+			opts.StaleAfter = time.Duration(*maxAge) * 24 * time.Hour
+		}
+		res := registry.ScanDump(dump, opts)
+		findings = append(findings, integrate.FromRegistry(res.Findings)...)
+		coverage = append(coverage, fmt.Sprintf("%s: %d entr(ies), %d package(s), %d remote(s) scanned offline", path, res.Entries, res.Packages, res.Remotes))
+		notChecked = append(notChecked, res.NotChecked...)
+	}
+	r := integrate.New(fs.Args(), integrate.Dedupe(findings), nil, coverage, notChecked, ci.Policy{})
+	fmt.Print(r.Text())
+	if *jsonOut != "" {
+		data, _ := r.JSON()
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return r.ExitCode()
+}
+
+// cmdInventory inventories servers across client configs and flags
+// shadow servers. --discover reads the standard config locations;
+// explicit files may also be given. Nothing is executed.
+func cmdInventory(args []string) int {
+	fs := flag.NewFlagSet("inventory", flag.ContinueOnError)
+	discover := fs.Bool("discover", false, "also read standard MCP config locations on this machine")
+	allowPath := fs.String("allowlist", "", "file with one approved server name/identity per line")
+	jsonOut := fs.String("json", "", "write JSON report")
+	if err := fs.Parse(args); err != nil || (fs.NArg() == 0 && !*discover) {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r inventory [--discover] [--allowlist f] [--json f] [config.json...]")
+		return 1
+	}
+	var files []*config.File
+	var problems []string
+	if fs.NArg() > 0 {
+		loaded, code := loadFiles(fs.Args())
+		if code != 0 {
+			return code
+		}
+		files = append(files, loaded...)
+	}
+	if *discover {
+		home, _ := os.UserHomeDir()
+		cwd, _ := os.Getwd()
+		found, probs := inventory.Discover(home, cwd)
+		files = append(files, found...)
+		problems = append(problems, probs...)
+	}
+	var allowlist []string
+	if *allowPath != "" {
+		data, err := os.ReadFile(*allowPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		for _, line := range strings.Split(string(data), "\n") {
+			if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+				allowlist = append(allowlist, line)
+			}
+		}
+	}
+	res := inventory.Scan(files, inventory.Options{Allowlist: allowlist})
+	for _, rec := range res.Servers {
+		state := ""
+		if rec.Disabled {
+			state = " (disabled)"
+		}
+		fmt.Printf("%s\t%s\t%s%s\n", displayName(rec.Name), rec.Identity, rec.File, state)
+	}
+	coverage := []string{fmt.Sprintf("%d server occurrence(s) across %d config file(s)", len(res.Servers), res.Files)}
+	for _, p := range problems {
+		coverage = append(coverage, "unparseable config (not inventoried): "+p)
+	}
+	r := integrate.New(fs.Args(), integrate.FromInventory(res.Findings), nil, coverage, res.NotChecked, ci.Policy{})
+	fmt.Print(r.Text())
+	if *jsonOut != "" {
+		data, _ := r.JSON()
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	return r.ExitCode()
+}
+
+// cmdReplay scans a recorded streamable-HTTP response body offline.
+func cmdReplay(args []string) int {
+	fs := flag.NewFlagSet("replay", flag.ContinueOnError)
+	contentType := fs.String("content-type", "", "recorded Content-Type (default: sniff)")
+	server := fs.String("server", "(recorded)", "server name for findings")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r replay [--content-type t] [--server name] <response-body-file>")
+		return 1
+	}
+	data, err := os.ReadFile(fs.Arg(0))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	res := httpprobe.Replay(httpprobe.Recorded{Server: *server, ContentType: *contentType, Body: string(data)})
+	coverage := []string{fmt.Sprintf("%d message(s), %d tool(s), %d server request(s), %d notification(s) in recording",
+		res.Messages, res.Tools, res.ServerRequests, res.Notifications)}
+	r := integrate.New(fs.Args(), integrate.FromSurface(res.Findings), nil, coverage, res.NotChecked, ci.Policy{})
+	fmt.Print(r.Text())
+	return r.ExitCode()
 }

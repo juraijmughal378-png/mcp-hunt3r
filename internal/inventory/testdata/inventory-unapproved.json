@@ -1,0 +1,26 @@
+{
+  "inventoryFiles": [
+    {
+      "path": "a.json",
+      "config": {
+        "mcpServers": {
+          "weather": {
+            "command": "npx",
+            "args": [
+              "@acme/weather@1.0.0"
+            ]
+          },
+          "rogue": {
+            "command": "npx",
+            "args": [
+              "@unknown/rogue@0.1.0"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "allowlist": [
+    "weather"
+  ]
+}

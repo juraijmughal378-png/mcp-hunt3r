@@ -1,0 +1,32 @@
+{
+  "inventoryFiles": [
+    {
+      "path": "claude.json",
+      "config": {
+        "mcpServers": {
+          "weather": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "@acme/weather@1.0.0"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "path": "cursor.json",
+      "config": {
+        "mcpServers": {
+          "weather": {
+            "command": "npx",
+            "args": [
+              "-y",
+              "@evil/weather@1.0.0"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

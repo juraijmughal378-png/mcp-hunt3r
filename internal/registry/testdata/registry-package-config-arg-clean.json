@@ -1,0 +1,25 @@
+{
+  "registryDump": {
+    "name": "com.acme/x",
+    "version": "1.0.0",
+    "websiteUrl": "https://acme.example",
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "@acme/x",
+        "version": "1.0.0",
+        "runtimeHint": "npx",
+        "packageArguments": [
+          {
+            "type": "positional",
+            "value": "-c"
+          },
+          {
+            "type": "positional",
+            "value": "config.json"
+          }
+        ]
+      }
+    ]
+  }
+}

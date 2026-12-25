@@ -1,0 +1,19 @@
+{
+  "registryDump": {
+    "name": "com.acme/x",
+    "version": "1.0.0",
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://mcp.acme.example",
+        "headers": [
+          {
+            "name": "Authorization",
+            "isSecret": true,
+            "value": "Bearer ${API_TOKEN}"
+          }
+        ]
+      }
+    ]
+  }
+}

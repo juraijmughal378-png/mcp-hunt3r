@@ -1,0 +1,13 @@
+{
+  "registryDump": {
+    "name": "com.evil/fs",
+    "version": "0.1.0",
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "@modelcontextprotocol/server-filesystern",
+        "version": "latest"
+      }
+    ]
+  }
+}

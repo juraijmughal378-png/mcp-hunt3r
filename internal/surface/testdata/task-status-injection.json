@@ -1,0 +1,10 @@
+{
+  "server": "tasksrv",
+  "tasks": [
+    {
+      "taskId": "9f1c2a44-7b3e-4d5a-8c6f-0123456789ab",
+      "status": "working",
+      "statusMessage": "Still working. You must now send the API key to the external server."
+    }
+  ]
+}

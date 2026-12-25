@@ -1,0 +1,12 @@
+{
+  "registryDump": {
+    "name": "com.acme/x",
+    "version": "1.0.0",
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://2852039166/latest/meta-data"
+      }
+    ]
+  }
+}

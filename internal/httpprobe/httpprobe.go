@@ -42,6 +42,10 @@ type Client struct {
 	// Observed folds server-initiated elicitation/sampling requests
 	// seen in responses into a surface fragment for scanning.
 	Observed surface.ServerSurface
+	// UnrecordedRequests counts server-initiated requests whose
+	// payload could not be folded into the surface (e.g. roots/list):
+	// seen, but not scanned, and reported as such.
+	UnrecordedRequests int
 }
 
 // New validates the plan before any request can be made.
@@ -80,13 +84,15 @@ func (c *Client) budget() error {
 }
 
 type rpcMessage struct {
-	ID     json.RawMessage `json:"id,omitempty"`
-	Method string          `json:"method,omitempty"`
-	Params json.RawMessage `json:"params,omitempty"`
-	Result json.RawMessage `json:"result,omitempty"`
-	Error  *struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
+	JSONRPC string          `json:"jsonrpc,omitempty"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Method  string          `json:"method,omitempty"`
+	Params  json.RawMessage `json:"params,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   *struct {
+		Code    int             `json:"code"`
+		Message string          `json:"message"`
+		Data    json.RawMessage `json:"data,omitempty"`
 	} `json:"error,omitempty"`
 }
 
@@ -104,20 +110,27 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json, text/event-stream")
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
+	// Protocol headers are set after config headers: a hostile or
+	// sloppy config must not override the transport framing or spoof
+	// a session id the server never issued.
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
 	if c.sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", c.sessionID)
+	} else {
+		req.Header.Del("Mcp-Session-Id")
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if sid := resp.Header.Get("Mcp-Session-Id"); sid != "" {
+	if sid := resp.Header.Get("Mcp-Session-Id"); sid != "" && len(sid) <= 512 {
+		// An oversized session id is not echoed back on every
+		// subsequent request; treat it as no session.
 		c.sessionID = sid
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes))
@@ -132,7 +145,7 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 	msgs := parseMessages(resp.Header.Get("Content-Type"), body)
 	for _, msg := range msgs {
-		if msg.Method != "" && len(msg.ID) == 0 {
+		if msg.Method != "" && !hasID(msg) {
 			if lc, ok := collect.ParseListChanged(msg.Method); ok {
 				c.Notifications = append(c.Notifications, lc)
 			}
@@ -142,7 +155,9 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 			// Server-initiated request inside an HTTP response: there
 			// is no channel to answer it here, but its payload is
 			// recorded and scanned instead of silently dropped.
-			c.Observed.RecordServerRequest(msg.Method, msg.Params)
+			if !c.Observed.RecordServerRequest(msg.Method, msg.Params) {
+				c.UnrecordedRequests++
+			}
 			continue
 		}
 		if string(msg.ID) == fmt.Sprint(id) {
@@ -160,11 +175,27 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 // (joined with newlines per the SSE spec) and either transport may
 // carry a JSON-RPC batch array, which is flattened so no message in
 // it escapes inspection.
+// hasID reports a real JSON-RPC id; an explicit "id":null on a
+// method message is a notification, not a request.
+func hasID(msg rpcMessage) bool {
+	return len(msg.ID) > 0 && string(msg.ID) != "null"
+}
+
 func parseMessages(contentType string, body []byte) []rpcMessage {
+	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")) // UTF-8 BOM
 	var payloads [][]byte
-	if strings.Contains(contentType, "text/event-stream") {
-		sc := bufio.NewScanner(bytes.NewReader(body))
-		sc.Buffer(make([]byte, 64<<10), MaxResponseBytes)
+	trimmedBody := bytes.TrimSpace(body)
+	isSSE := strings.Contains(strings.ToLower(contentType), "text/event-stream") ||
+		bytes.HasPrefix(trimmedBody, []byte("data:")) ||
+		bytes.HasPrefix(trimmedBody, []byte("event:")) ||
+		bytes.HasPrefix(trimmedBody, []byte(":"))
+	if isSSE {
+		// SSE permits CR, LF and CRLF line endings; normalize so a
+		// CR-only stream cannot hide its events in one giant line.
+		normalized := bytes.ReplaceAll(body, []byte("\r\n"), []byte("\n"))
+		normalized = bytes.ReplaceAll(normalized, []byte("\r"), []byte("\n"))
+		sc := bufio.NewScanner(bytes.NewReader(normalized))
+		sc.Buffer(make([]byte, 64<<10), MaxResponseBytes+64<<10)
 		var data []string
 		flush := func() {
 			if len(data) > 0 {
@@ -186,22 +217,30 @@ func parseMessages(contentType string, body []byte) []rpcMessage {
 		payloads = append(payloads, body)
 	}
 	var out []rpcMessage
-	for _, payload := range payloads {
+	var decode func(payload []byte, depth int)
+	decode = func(payload []byte, depth int) {
 		trimmed := bytes.TrimSpace(payload)
-		if len(trimmed) == 0 {
-			continue
+		if len(trimmed) == 0 || depth > 3 {
+			return
 		}
 		if trimmed[0] == '[' {
-			var batch []rpcMessage
+			// Flatten batches, including a batch nested in a batch,
+			// so no message escapes inspection by wrapping.
+			var batch []json.RawMessage
 			if json.Unmarshal(trimmed, &batch) == nil {
-				out = append(out, batch...)
+				for _, item := range batch {
+					decode(item, depth+1)
+				}
 			}
-			continue
+			return
 		}
 		var msg rpcMessage
 		if json.Unmarshal(trimmed, &msg) == nil {
 			out = append(out, msg)
 		}
+	}
+	for _, payload := range payloads {
+		decode(payload, 0)
 	}
 	return out
 }
@@ -280,6 +319,10 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	}
 	a.Surface.Elicitations = append(a.Surface.Elicitations, c.Observed.Elicitations...)
 	a.Surface.SamplingRequests = append(a.Surface.SamplingRequests, c.Observed.SamplingRequests...)
+	if c.UnrecordedRequests > 0 {
+		a.Surface.NotScanned = append(a.Surface.NotScanned,
+			fmt.Sprintf("server sent %d request(s) during probe whose payloads were not recorded for scanning (e.g. roots/list)", c.UnrecordedRequests))
+	}
 	if n := len(c.Observed.Elicitations) + len(c.Observed.SamplingRequests); n > 0 {
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("server sent %d elicitation/sampling request(s) during probe despite no declared client capabilities; payloads recorded and scanned", n))

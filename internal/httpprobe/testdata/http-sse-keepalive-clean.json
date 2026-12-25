@@ -1,0 +1,7 @@
+{
+  "httpProbe": {
+    "server": "recorded",
+    "contentType": "text/event-stream",
+    "body": ": ping\n\n: ping\n\n"
+  }
+}

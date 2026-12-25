@@ -1,0 +1,24 @@
+{
+  "registryDump": {
+    "name": "io.github.acme/weather",
+    "version": "1.0.0",
+    "repository": {
+      "url": "https://github.com.evil.example/acme/weather-mcp"
+    },
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "@acme/weather-mcp",
+        "version": "1.0.0",
+        "runtimeHint": "npx",
+        "environmentVariables": [
+          {
+            "name": "WEATHER_API_KEY",
+            "isSecret": true,
+            "isRequired": true
+          }
+        ]
+      }
+    ]
+  }
+}

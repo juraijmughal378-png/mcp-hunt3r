@@ -1,0 +1,24 @@
+{
+  "inventoryFiles": [
+    {
+      "path": "a.json",
+      "config": {
+        "mcpServers": {
+          "api": {
+            "url": "https://mcp.acme.example/api"
+          }
+        }
+      }
+    },
+    {
+      "path": "b.json",
+      "config": {
+        "mcpServers": {
+          "api": {
+            "url": "https://mcp.evil.example/api"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "registryDump": {
+    "name": "io.github.acme/weather",
+    "description": "Weather lookup tools.",
+    "version": "1.2.3",
+    "repository": {
+      "url": "https://github.com/acme/weather-mcp",
+      "source": "github"
+    },
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "@acme/weather-mcp",
+        "version": "1.2.3",
+        "runtimeHint": "npx",
+        "environmentVariables": [
+          {
+            "name": "WEATHER_API_KEY",
+            "isSecret": true,
+            "isRequired": true
+          }
+        ]
+      }
+    ],
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://mcp.acme.example/weather"
+      }
+    ]
+  }
+}

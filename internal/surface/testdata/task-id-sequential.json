@@ -1,0 +1,13 @@
+{
+  "server": "tasksrv",
+  "tasks": [
+    {
+      "taskId": "export-job-1001",
+      "status": "working"
+    },
+    {
+      "taskId": "export-job-1002",
+      "status": "completed"
+    }
+  ]
+}

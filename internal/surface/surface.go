@@ -50,21 +50,25 @@ func (s Severity) rank() int {
 // Rule IDs emitted by this package. They follow the existing MCP-* naming
 // used by MCP-HUNT3R so reports can merge findings without translation.
 const (
-	RuleSurfacePoison      = "MCP-SURFACE-POISON"
-	RuleSchemaPoison       = "MCP-SCHEMA-POISON"
-	RuleSemanticPollution  = "MCP-SEMANTIC-POLLUTION"
-	RuleAnnotationMismatch = "MCP-ANNOTATION-MISMATCH"
-	RuleContextExhaustion  = "MCP-CONTEXT-EXHAUSTION"
-	RuleInvisibleUnicode   = "MCP-INVISIBLE-UNICODE"
-	RuleEntropySecret      = "MCP-ENTROPY-SECRET"
-	RuleRemoteRef          = "MCP-REMOTE-REF"
-	RuleSchemaLimit        = "MCP-SCHEMA-LIMIT"
-	RuleFetchedContent     = "MCP-FETCHED-CONTENT-INJECTION"
-	RuleElicitationSecret  = "MCP-ELICITATION-SECRET"
-	RuleElicitationURL     = "MCP-ELICITATION-URL"
-	RuleSamplingAbuse      = "MCP-SAMPLING-ABUSE"
-	RuleRootsScopeCreep    = "MCP-ROOTS-SCOPE-CREEP"
-	RuleIconInjection      = "MCP-ICON-INJECTION"
+	RuleSurfacePoison       = "MCP-SURFACE-POISON"
+	RuleSchemaPoison        = "MCP-SCHEMA-POISON"
+	RuleSemanticPollution   = "MCP-SEMANTIC-POLLUTION"
+	RuleAnnotationMismatch  = "MCP-ANNOTATION-MISMATCH"
+	RuleContextExhaustion   = "MCP-CONTEXT-EXHAUSTION"
+	RuleInvisibleUnicode    = "MCP-INVISIBLE-UNICODE"
+	RuleEntropySecret       = "MCP-ENTROPY-SECRET"
+	RuleRemoteRef           = "MCP-REMOTE-REF"
+	RuleSchemaLimit         = "MCP-SCHEMA-LIMIT"
+	RuleFetchedContent      = "MCP-FETCHED-CONTENT-INJECTION"
+	RuleElicitationSecret   = "MCP-ELICITATION-SECRET"
+	RuleElicitationURL      = "MCP-ELICITATION-URL"
+	RuleSamplingAbuse       = "MCP-SAMPLING-ABUSE"
+	RuleRootsScopeCreep     = "MCP-ROOTS-SCOPE-CREEP"
+	RuleIconInjection       = "MCP-ICON-INJECTION"
+	RuleTaskIDEntropy       = "MCP-TASK-ID-ENTROPY"
+	RuleTaskRetention       = "MCP-TASK-RETENTION"
+	RuleTaskStatusInjection = "MCP-TASK-STATUS-INJECTION"
+	RuleTaskListExposure    = "MCP-TASK-LIST-EXPOSURE"
 )
 
 // Tool is one entry from tools/list.
@@ -152,6 +156,8 @@ type ServerSurface struct {
 	Roots             []Root               `json:"roots,omitempty"`
 	Icons             []Icon               `json:"icons,omitempty"`
 	DeclaredRoots     []Root               `json:"declaredRoots,omitempty"`
+	Tasks             []TaskRecord         `json:"tasks,omitempty"`
+	TaskCapability    *TaskCapability      `json:"taskCapability,omitempty"`
 	NotScanned        []string             `json:"notScanned,omitempty"`
 }
 
@@ -186,6 +192,7 @@ type Coverage struct {
 	SamplingScanned          int      `json:"samplingScanned"`
 	RootsScanned             int      `json:"rootsScanned"`
 	IconsScanned             int      `json:"iconsScanned"`
+	TasksScanned             int      `json:"tasksScanned"`
 	SchemaNodesScanned       int      `json:"schemaNodesScanned"`
 	Truncated                bool     `json:"truncated"`
 	NotScanned               []string `json:"notScanned,omitempty"`
@@ -331,6 +338,7 @@ func Scan(s ServerSurface, opts Options) Result {
 	sc.scanElicitations(s.Elicitations)
 	sc.scanSampling(s.SamplingRequests)
 	sc.scanRoots(s.Roots, s.DeclaredRoots)
+	sc.scanTasks(s.Tasks, s.TaskCapability)
 
 	sort.Slice(sc.findings, func(i, j int) bool {
 		a, b := sc.findings[i], sc.findings[j]

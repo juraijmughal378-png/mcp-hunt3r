@@ -1,0 +1,9 @@
+{
+  "server": "tasksrv",
+  "tasks": [
+    {
+      "taskId": "42",
+      "status": "working"
+    }
+  ]
+}

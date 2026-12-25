@@ -1,0 +1,11 @@
+{
+  "server": "tasksrv",
+  "tasks": [
+    {
+      "taskId": "a3f9c1e07b2d4856f0a9c3e5b7d21468",
+      "status": "completed",
+      "ttl": 86400000,
+      "pollInterval": 5000
+    }
+  ]
+}

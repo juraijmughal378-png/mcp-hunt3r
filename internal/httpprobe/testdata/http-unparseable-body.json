@@ -1,0 +1,7 @@
+{
+  "httpProbe": {
+    "server": "recorded",
+    "contentType": "text/html",
+    "body": "<html><body>Please log in</body></html>"
+  }
+}

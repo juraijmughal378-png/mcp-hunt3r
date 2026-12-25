@@ -1,0 +1,38 @@
+{
+  "registryDump": [
+    {
+      "name": "com.acme/dup",
+      "version": "1.0.0",
+      "packages": [
+        {
+          "registryType": "npm",
+          "identifier": "acme-dup",
+          "version": "1.0.0",
+          "environmentVariables": [
+            {
+              "name": "MODE",
+              "default": "safe"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "com.acme/dup",
+      "version": "1.0.0",
+      "packages": [
+        {
+          "registryType": "npm",
+          "identifier": "acme-dup",
+          "version": "1.0.0",
+          "environmentVariables": [
+            {
+              "name": "MODE",
+              "default": "unsafe"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "httpProbe": {
+    "server": "recorded",
+    "contentType": "application/json",
+    "body": ""
+  }
+}

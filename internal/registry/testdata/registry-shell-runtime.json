@@ -1,0 +1,20 @@
+{
+  "registryDump": {
+    "name": "com.acme/x",
+    "version": "1.0.0",
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "acme-x",
+        "version": "1.0.0",
+        "runtimeHint": "bash",
+        "runtimeArguments": [
+          {
+            "type": "positional",
+            "value": "-c"
+          }
+        ]
+      }
+    ]
+  }
+}

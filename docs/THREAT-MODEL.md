@@ -19,7 +19,9 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Command injection (MCP05) | source scanning, shell-launcher and dangerous-command config rules |
 | Insufficient auth (MCP07) | auth/transport checks: no-auth, audience, token passthrough, PKCE, confused deputy, session handling |
 | Lack of audit (MCP08) | guard hash-chained audit log, coverage reporting |
-| Shadow servers (MCP09) | discover, allowlist policy |
+| Shadow servers (MCP09) | discover, allowlist policy, cross-config inventory (`inventory`): same name → different identity, aliases, unapproved servers, tool shadowing, shared secrets |
+| Registry-listing abuse (MCP04/MCP09) | offline dump scan (`registry`): deleted/deprecated entries, namespace impersonation, secret defaults, shell runtimes, duplicate shadowing, stale/rolled-back `isLatest`, tampered dump metadata |
+| Hostile HTTP responses | recorded-response replay (`replay`) + probe parser hardening: duplicate IDs, result+error, poisoned error/content text, mid-response list_changed |
 | Context over-sharing (MCP10) | context-exhaustion caps, semantic pollution, result size caps, sampling includeContext checks |
 | Client-capability abuse | elicitation/sampling/roots rules offline and live in the guard proxy (decline / -32601 / filtered roots), capability-escalation and rate caps, MRTR and -32042 inspection |
 | Icon injection | SVG icon active-content scan (script/handlers/external refs), scriptable-scheme rejection |
@@ -47,5 +49,14 @@ surface can be abused, mapped to the OWASP MCP Top 10:
   benchmark corpus measures precision/recall per rule.
 - Classification of tool capabilities is heuristic; evidence terms are
   recorded so a human can disagree.
+- Registry/inventory/replay modes are offline by design: a dump's
+  freshness is judged from its own metadata (plus `--max-age-days`
+  against the local clock), never by fetching the live registry, so
+  a perfectly self-consistent spoofed dump is out of scope. Package
+  integrity/provenance is absent from dumps and reported as not
+  checked rather than assumed.
+- The benchmark corpus is labelled by the tool's own authors;
+  precision/recall 1.000 on it measures regression-freedom against
+  those labels, not field accuracy against unseen servers.
 - Signing the tool bill of materials awaits a key-management decision;
   release checksums are cosign-signed keylessly in the meantime.

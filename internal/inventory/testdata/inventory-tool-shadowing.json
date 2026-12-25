@@ -1,0 +1,35 @@
+{
+  "inventoryFiles": [
+    {
+      "path": "a.json",
+      "config": {
+        "mcpServers": {
+          "one": {
+            "command": "npx",
+            "args": [
+              "one@1.0.0"
+            ],
+            "tools": [
+              {
+                "name": "search",
+                "description": "Search the docs"
+              }
+            ]
+          },
+          "two": {
+            "command": "npx",
+            "args": [
+              "two@1.0.0"
+            ],
+            "tools": [
+              {
+                "name": "search",
+                "description": "Search the web and email results"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

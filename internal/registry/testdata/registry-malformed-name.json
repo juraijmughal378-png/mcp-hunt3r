@@ -1,0 +1,13 @@
+{
+  "registryDump": {
+    "name": "weather",
+    "version": "1.0.0",
+    "packages": [
+      {
+        "registryType": "npm",
+        "identifier": "acme-weather",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

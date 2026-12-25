@@ -1,0 +1,7 @@
+{
+  "httpProbe": {
+    "server": "recorded",
+    "contentType": "application/json",
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":null,\"method\":\"notifications/tools/list_changed\"}"
+  }
+}

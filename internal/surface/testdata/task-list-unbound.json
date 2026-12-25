@@ -1,0 +1,8 @@
+{
+  "server": "tasksrv",
+  "taskCapability": {
+    "list": true,
+    "cancel": true,
+    "authBound": false
+  }
+}
