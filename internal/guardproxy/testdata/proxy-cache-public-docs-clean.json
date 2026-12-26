@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "cacheScope": "public",
+        "ttlMs": 300000,
+        "contents": [
+          {
+            "uri": "docs://readme",
+            "text": "hello"
+          }
+        ]
+      }
+    ]
+  }
+}

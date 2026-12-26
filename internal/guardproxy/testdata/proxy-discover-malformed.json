@@ -1,0 +1,13 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "supportedVersions": [],
+        "serverInfo": {
+          "name": "x",
+          "version": "1"
+        }
+      }
+    ]
+  }
+}

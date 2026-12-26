@@ -1,0 +1,51 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "subscriptions/listen",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true,
+            "resourceSubscriptions": [
+              "docs://guide"
+            ]
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/subscriptions/acknowledged",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true,
+            "resourceSubscriptions": [
+              "docs://guide"
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 1
+          }
+        }
+      },
+      {
+        "method": "notifications/tools/list_changed",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 1
+          }
+        }
+      },
+      {
+        "method": "notifications/resources/updated",
+        "params": {
+          "uri": "docs://guide/intro",
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 1
+          }
+        }
+      }
+    ]
+  }
+}

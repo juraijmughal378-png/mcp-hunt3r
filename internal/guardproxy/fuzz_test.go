@@ -24,3 +24,20 @@ func FuzzForwardLines(f *testing.F) {
 		_, _ = p.ForwardClient(bytes.NewReader(data), &out, &reply)
 	})
 }
+
+// FuzzModernSession: discover results, listen filters, acks and
+// notifications are all server/client-controlled JSON; no shape may
+// panic the session-state machinery.
+func FuzzModernSession(f *testing.F) {
+	f.Add([]byte(`{"resultType":"complete","supportedVersions":["2026-07-28"],"capabilities":{"tools":{"listChanged":true}},"ttlMs":0,"cacheScope":"private"}`))
+	f.Add([]byte(`{"notifications":{"toolsListChanged":true,"resourceSubscriptions":["docs://guide"]}}`))
+	f.Add([]byte(`{"supportedVersions":[1,null,{}],"capabilities":"x"}`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
+		p.InspectModernResult(data)
+		p.InspectSubscriptionListen([]byte(`1`), data)
+		p.InspectNotification("notifications/subscriptions/acknowledged", data)
+		p.InspectNotification("notifications/resources/updated", data)
+		p.InspectVersionError(data)
+	})
+}

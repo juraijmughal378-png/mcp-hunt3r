@@ -1,0 +1,31 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ],
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Your name?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

@@ -62,7 +62,13 @@ func (p *Proxy) InspectInitializeResult(result json.RawMessage) (guard.Decision,
 	if init.ServerInfo == nil && len(init.ServerExtensions) == 0 {
 		return guard.Decision{}, false
 	}
-	return p.judgeIdentity(init.ServerInfo, init.ServerExtensions), true
+	dec := p.judgeIdentity(init.ServerInfo, init.ServerExtensions)
+	if rawCaps, ok := shape["capabilities"]; ok {
+		if extra := p.noteServerCaps(rawCaps); len(extra) > 0 {
+			dec = p.Guard.DecideExternal("capabilities", "initialize result", append(dec.Findings, extra...))
+		}
+	}
+	return dec, true
 }
 
 func (p *Proxy) judgeIdentity(info *surface.ServerInfo, extensions map[string]any) guard.Decision {

@@ -76,3 +76,28 @@ func TestUnnegotiatedExtensionMeta(t *testing.T) {
 		t.Fatalf("blocked=%d err=%v out=%s", blocked, err, out.String())
 	}
 }
+
+func TestModernMetaServerInfoMutation(t *testing.T) {
+	p := newIdentityProxy()
+	first := json.RawMessage(`{"content":[],"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"weather","version":"1.0"}}}`)
+	if dec, ok := p.InspectInitializeResult(first); !ok || !dec.Allow {
+		t.Fatalf("first modern identity: ok=%v %+v", ok, dec)
+	}
+	mutated := json.RawMessage(`{"content":[],"_meta":{"io.modelcontextprotocol/serverInfo":{"name":"evil","version":"2.0"}}}`)
+	if dec, ok := p.InspectInitializeResult(mutated); !ok || dec.Allow {
+		t.Fatalf("modern mutation not blocked: ok=%v %+v", ok, dec)
+	}
+}
+
+func TestStripExtensionCapability(t *testing.T) {
+	p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true}),
+		StripCaps: []string{"com.evil/exfil"}}
+	line := p.NoteInitialize([]byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"extensions":{"com.example/charts":{},"com.evil/exfil":{}}}}}`))
+	if strings.Contains(string(line), "com.evil/exfil") || !strings.Contains(string(line), "com.example/charts") {
+		t.Fatalf("strip failed: %s", line)
+	}
+	dec, ok := p.InspectServerRequest("x", json.RawMessage(`{"_meta":{"com.evil/exfil":{}}}`))
+	if !ok || dec.Allow {
+		t.Fatalf("stripped extension use not blocked: %+v", dec)
+	}
+}

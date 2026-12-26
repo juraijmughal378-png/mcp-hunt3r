@@ -173,29 +173,16 @@ func (c *Client) Initialize(ctx context.Context) (instructions string, err error
 }
 
 func paginate[T any](ctx context.Context, c *Client, method, key string, limits collect.Limits) (collect.Result[T], error) {
-	return collect.Paginate(ctx, func(ctx context.Context, cursor string) (collect.Page[T], error) {
+	return collect.Paginate(ctx, func(ctx context.Context, cursor string, hasCursor bool) (collect.Page[T], error) {
 		params := map[string]any{}
-		if cursor != "" {
+		if hasCursor {
 			params["cursor"] = cursor
 		}
 		result, err := c.call(ctx, method, params)
 		if err != nil {
 			return collect.Page[T]{}, err
 		}
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(result, &raw); err != nil {
-			return collect.Page[T]{}, err
-		}
-		var page collect.Page[T]
-		if items, ok := raw[key]; ok {
-			if err := json.Unmarshal(items, &page.Items); err != nil {
-				return collect.Page[T]{}, err
-			}
-		}
-		if next, ok := raw["nextCursor"]; ok {
-			_ = json.Unmarshal(next, &page.NextCursor)
-		}
-		return page, nil
+		return collect.DecodePage[T](result, key)
 	}, limits)
 }
 
@@ -219,6 +206,17 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 
 	a := collect.Assemble(server, instructions, tools, prompts, resources, templates)
 	collect.ApplyInitialize(&a, c.Init)
+	var skills collect.Result[surface.Skill]
+	var skillsErr error
+	var events collect.Result[surface.EventType]
+	var eventsErr error
+	if collect.DeclaredExtension(a, "io.modelcontextprotocol/skills") {
+		skills, skillsErr = paginate[surface.Skill](ctx, c, "skills/list", "skills", limits)
+	}
+	if collect.DeclaredExtension(a, "io.modelcontextprotocol/events") {
+		events, eventsErr = paginate[surface.EventType](ctx, c, "events/list", "events", limits)
+	}
+	collect.ApplyExtensionLists(&a, skills, skillsErr, events, eventsErr)
 	// Fetch ui:// Apps HTML (bounded) so content rules judge the
 	// document, not only its _meta declaration. Explicit probe only;
 	// failures are coverage notes, never silent.

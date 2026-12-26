@@ -66,11 +66,29 @@ type Proxy struct {
 	samplings    int
 	logMessages  int
 	logSevere    int
+	// Notification integrity state (progress/list_changed/updated).
+	progressTokens       map[string]float64
+	progressSeen         map[string]float64
+	progressCount        int
+	listChangedCount     int
+	resourceUpdatedCount int
 	// Advertised resource inventory learned from resources/list and
 	// resources/templates/list results, for unadvertised-read checks.
+	mrtrState           string
+	mrtrKeys            []string
+	mrtrRounds          int
 	serverInfo          *surface.ServerInfo
 	advertisedResources map[string]bool
 	advertisedTemplates []string
+	// subscriptions/listen filters by listen-request id, declared
+	// server capabilities, discover versions and era signals.
+	subs             map[string]*subState
+	serverCaps       map[string]bool
+	serverCapsSeen   bool
+	discoverVersions []string
+	modernSeen       bool
+	legacySeen       bool
+	logLevelSeen     bool
 }
 
 // ForwardClient reads client->server lines from in, writes allowed
@@ -92,7 +110,24 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 			return writeLine(out, line)
 		}
 		var msg rpcMessage
+		if json.Unmarshal(line, &msg) != nil && p.Guard.Policy.FailClosed {
+			blocked++
+			return writeError(reply, nil, "blocked by mcp-hunt3r guard: unparseable client message (fail-closed)")
+		}
 		if json.Unmarshal(line, &msg) == nil {
+			if msg.Method != "" && len(msg.ID) > 0 {
+				p.NoteClientRequest(msg.Params)
+				p.NoteClientRequestMeta(msg.Params)
+			}
+			// MRTR retry integrity is additive: a retry is usually a
+			// repeated tools/call and must still pass InspectCall below.
+			if msg.Method != "" {
+				if dec, ok := p.InspectClientRetry(msg.Params); ok && !dec.Allow {
+					blocked++
+					p.reportClientCap("mrtr retry", dec.Findings)
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			}
 			switch {
 			case msg.Method == "initialize":
 				line = p.NoteInitialize(line)
@@ -103,6 +138,18 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				}
 				_ = json.Unmarshal(msg.Params, &params)
 				dec := p.Guard.InspectCall(params.Name, params.Arguments)
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "subscriptions/listen":
+				dec := p.InspectSubscriptionListen(msg.ID, msg.Params)
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "events/subscribe":
+				dec := p.InspectEventSubscribe(msg.Params)
 				if !dec.Allow {
 					blocked++
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
@@ -155,6 +202,10 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 		}
 		var msg rpcMessage
 		if json.Unmarshal(line, &msg) != nil {
+			if p.Guard.Policy.FailClosed {
+				blocked++
+				return nil // drop: unparseable server bytes never reach the model fail-closed
+			}
 			return writeLine(out, line)
 		}
 		// Server-initiated request or notification.
@@ -178,11 +229,28 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			}
 			return writeLine(out, line)
 		}
-		// -32042 carries an elicitation payload inside an error.
+		// Error objects are model-visible text: -32042 elicitation
+		// payloads and every other error's message/data are inspected.
 		if len(msg.Error) > 0 && len(msg.ID) > 0 {
+			if len(msg.Result) > 0 {
+				dec := p.InspectResultAndError()
+				blocked++
+				p.reportClientCap("result+error", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectVersionError(msg.Error); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("version error", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
 			if dec, ok := p.InspectElicitationError(msg.Error); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("error -32042", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectErrorObject(msg.Error); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("error", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
 			return writeLine(out, line)
@@ -196,9 +264,24 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
 			}
+			if dec, ok := p.InspectModernResult(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("discover result", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
 			if dec, ok := p.InspectInputRequired(msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("input_required", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectExtensionListResult(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("extension list result", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectResultMeta(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("result meta", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
 			if dec, ok := p.InspectTaskResult(msg.Result); ok && !dec.Allow {

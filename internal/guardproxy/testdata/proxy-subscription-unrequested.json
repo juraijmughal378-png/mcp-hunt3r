@@ -1,0 +1,36 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "subscriptions/listen",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/subscriptions/acknowledged",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true
+          },
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 1
+          }
+        }
+      },
+      {
+        "method": "notifications/prompts/list_changed",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 1
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "completion": {
+          "values": [
+            "a",
+            42
+          ],
+          "hasMore": "yes"
+        }
+      }
+    ]
+  }
+}

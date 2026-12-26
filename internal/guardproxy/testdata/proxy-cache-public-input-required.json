@@ -1,0 +1,19 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resultType": "input_required",
+        "cacheScope": "public",
+        "ttlMs": 60000,
+        "inputRequests": {
+          "c": {
+            "method": "elicitation/create",
+            "params": {
+              "message": "Approve?"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

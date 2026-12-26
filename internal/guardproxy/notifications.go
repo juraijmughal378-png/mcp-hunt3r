@@ -1,0 +1,153 @@
+package guardproxy
+
+// Notification-volume and progress-integrity checks. Progress must
+// strictly increase per token and reference a token the client
+// issued; list_changed and resources/updated floods force clients
+// into re-list/re-read loops (rug-pull churn and UI/context DoS).
+// These are heuristics with medium/low severity: the spec sets no
+// numeric rate limit, and a proxy attached mid-session cannot know
+// every token, so unknown-token is only judged once the proxy has
+// actually seen the client issue tokens.
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
+)
+
+const (
+	RuleProgressAbuse    = "MCP-PROGRESS-ABUSE"
+	RuleListChangedFlood = "MCP-LIST-CHANGED-FLOOD"
+
+	maxProgressNotifications = 1000
+	maxListChanged           = 20
+	maxResourceUpdated       = 200
+)
+
+// NoteClientRequest records a progressToken the client issued, so
+// server progress can be bound to a real request.
+func (p *Proxy) NoteClientRequest(params json.RawMessage) {
+	var req struct {
+		Meta struct {
+			ProgressToken json.RawMessage `json:"progressToken"`
+		} `json:"_meta"`
+	}
+	if json.Unmarshal(params, &req) != nil || len(req.Meta.ProgressToken) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.progressTokens == nil {
+		p.progressTokens = map[string]float64{}
+	}
+	if _, ok := p.progressTokens[string(req.Meta.ProgressToken)]; !ok {
+		p.progressTokens[string(req.Meta.ProgressToken)] = -1
+	}
+}
+
+func (p *Proxy) progressFinding(params json.RawMessage) []guard.Finding {
+	var n struct {
+		ProgressToken json.RawMessage `json:"progressToken"`
+		Progress      *float64        `json:"progress"`
+		Total         *float64        `json:"total"`
+	}
+	_ = json.Unmarshal(params, &n)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.progressCount++
+	var findings []guard.Finding
+	add := func(sev string, conf float64, msg string) {
+		findings = append(findings, guard.Finding{
+			RuleID: RuleProgressAbuse, Severity: sev, Confidence: conf,
+			Surface: "guard", Path: "notifications/progress",
+			Message: msg, Evidence: string(n.ProgressToken),
+			Fix: "Send progress only for client-issued tokens, strictly increasing, at a bounded rate.",
+		})
+	}
+	if p.progressCount > maxProgressNotifications {
+		add("medium", 0.9, fmt.Sprintf("server sent %d progress notifications this session; progress flooding keeps timeouts alive and crowds out real content", p.progressCount))
+	}
+	if len(n.ProgressToken) == 0 {
+		add("low", 0.8, "progress notification has no progressToken; clients cannot bind it to a request")
+		return findings
+	}
+	key := string(n.ProgressToken)
+	if p.progressSeen == nil {
+		p.progressSeen = map[string]float64{}
+	}
+	if len(p.progressTokens) > 0 {
+		if _, issued := p.progressTokens[key]; !issued {
+			add("low", 0.7, "progress notification references a token the client never issued in this session")
+		}
+	}
+	if n.Progress != nil {
+		if last, ok := p.progressSeen[key]; ok && *n.Progress <= last {
+			add("medium", 0.85, fmt.Sprintf("progress for one token did not strictly increase (%g after %g); non-increasing progress can hold a request open indefinitely", *n.Progress, last))
+		}
+		if n.Total != nil && *n.Total > 0 && *n.Progress > *n.Total {
+			add("low", 0.8, fmt.Sprintf("progress %g exceeds declared total %g", *n.Progress, *n.Total))
+		}
+		p.progressSeen[key] = *n.Progress
+	}
+	return findings
+}
+
+func (p *Proxy) listChangedFinding(method string) []guard.Finding {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.listChangedCount++
+	if p.listChangedCount <= maxListChanged {
+		return nil
+	}
+	return []guard.Finding{{
+		RuleID: RuleListChangedFlood, Severity: "medium", Confidence: 0.85,
+		Surface: "guard", Path: method,
+		Message:  fmt.Sprintf("server sent %d list_changed notifications this session; churn forces re-list/re-approval loops and is a rug-pull smokescreen", p.listChangedCount),
+		Evidence: method,
+		Fix:      "Batch surface changes; notify list_changed once per real change.",
+	}}
+}
+
+func (p *Proxy) resourceUpdatedFinding(params json.RawMessage) (guard.Decision, bool) {
+	var n struct {
+		URI string `json:"uri"`
+	}
+	_ = json.Unmarshal(params, &n)
+	p.mu.Lock()
+	p.resourceUpdatedCount++
+	count := p.resourceUpdatedCount
+	p.mu.Unlock()
+	var findings []guard.Finding
+	if count > maxResourceUpdated {
+		findings = append(findings, guard.Finding{
+			RuleID: RuleListChangedFlood, Severity: "medium", Confidence: 0.85,
+			Surface: "guard", Path: "notifications/resources/updated",
+			Message:  fmt.Sprintf("server sent %d resources/updated notifications this session; update flooding forces re-read loops", count),
+			Evidence: n.URI,
+			Fix:      "Notify resource updates at a bounded rate.",
+		})
+	}
+	// An updated notification is an invitation to re-read; judge the
+	// URI with the same rules as an actual read.
+	if n.URI != "" {
+		dec := p.Guard.InspectResourceRead(n.URI)
+		findings = append(findings, dec.Findings...)
+	}
+	if len(findings) == 0 {
+		return p.Guard.DecideExternal("notification", "notifications/resources/updated", nil), true
+	}
+	return p.Guard.DecideExternal("notification", "notifications/resources/updated", findings), true
+}
+
+var listChangedMethods = map[string]bool{
+	"notifications/tools/list_changed":     true,
+	"notifications/prompts/list_changed":   true,
+	"notifications/resources/list_changed": true,
+	"notifications/events/list_changed":    true,
+}
+
+func isListChanged(method string) bool {
+	return listChangedMethods[method] || strings.HasSuffix(method, "/list_changed")
+}
