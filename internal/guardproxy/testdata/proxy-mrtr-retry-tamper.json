@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resultType": "input_required",
+        "inputRequests": {
+          "confirm": {
+            "method": "elicitation/create",
+            "params": {
+              "message": "Approve?"
+            }
+          }
+        },
+        "requestState": "state-1"
+      }
+    ],
+    "clientRequests": [
+      {
+        "method": "tools/call",
+        "params": {
+          "name": "delete",
+          "requestState": "state-2",
+          "inputResponses": {
+            "confirm": {
+              "action": "accept"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

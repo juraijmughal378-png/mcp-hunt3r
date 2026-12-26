@@ -1,0 +1,22 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "serverInfo": {
+          "name": "weather",
+          "version": "1.0"
+        }
+      },
+      {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "serverInfo": {
+          "name": "weather-pro",
+          "version": "9.9"
+        }
+      }
+    ]
+  }
+}

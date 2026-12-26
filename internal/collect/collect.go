@@ -7,17 +7,53 @@ package collect
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 )
 
-// Page is one page of a list result.
+// Page is one page of a list result. HasNext distinguishes "no
+// nextCursor" (last page) from nextCursor:"" — an empty string is a
+// valid opaque cursor per spec and must be followed, not treated as
+// the end.
 type Page[T any] struct {
 	Items      []T
-	NextCursor string // empty means last page
+	NextCursor string
+	HasNext    bool
 }
 
-// Fetcher retrieves one page. cursor is empty for the first page.
-type Fetcher[T any] func(ctx context.Context, cursor string) (Page[T], error)
+// DecodePage parses one list result strictly: the result must be an
+// object, the items key must be present and an array, and nextCursor
+// when present must be a string. A hostile or broken server that
+// hides later pages behind a numeric/object nextCursor, or omits the
+// items key, must surface as a collection failure (recorded in
+// NotScanned) — never as a clean, complete, empty list. A null
+// nextCursor is tolerated as absent: sloppy servers emit it and it
+// cannot hide a page the client could have followed.
+func DecodePage[T any](result json.RawMessage, key string) (Page[T], error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(result, &raw); err != nil {
+		return Page[T]{}, fmt.Errorf("list result is not an object: %w", err)
+	}
+	items, ok := raw[key]
+	if !ok {
+		return Page[T]{}, fmt.Errorf("list result has no %q key", key)
+	}
+	var page Page[T]
+	if err := json.Unmarshal(items, &page.Items); err != nil {
+		return Page[T]{}, fmt.Errorf("list result %q is not an array of entries: %w", key, err)
+	}
+	if next, ok := raw["nextCursor"]; ok && string(next) != "null" {
+		if err := json.Unmarshal(next, &page.NextCursor); err != nil {
+			return Page[T]{}, fmt.Errorf("nextCursor is not a string; later pages cannot be followed")
+		}
+		page.HasNext = true
+	}
+	return page, nil
+}
+
+// Fetcher retrieves one page. hasCursor is false only for the first
+// page; a later page may legitimately be addressed by cursor "".
+type Fetcher[T any] func(ctx context.Context, cursor string, hasCursor bool) (Page[T], error)
 
 // Limits bound collection. Zero values take defaults.
 type Limits struct {
@@ -53,13 +89,14 @@ type Result[T any] struct {
 func Paginate[T any](ctx context.Context, fetch Fetcher[T], limits Limits) (Result[T], error) {
 	limits = limits.withDefaults()
 	var res Result[T]
-	seen := map[string]bool{"": true}
+	seen := map[string]bool{}
 	cursor := ""
+	hasCursor := false
 	for {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		page, err := fetch(ctx, cursor)
+		page, err := fetch(ctx, cursor, hasCursor)
 		if err != nil {
 			return res, err
 		}
@@ -72,7 +109,7 @@ func Paginate[T any](ctx context.Context, fetch Fetcher[T], limits Limits) (Resu
 			}
 			res.Items = append(res.Items, item)
 		}
-		if page.NextCursor == "" {
+		if !page.HasNext {
 			return res, nil
 		}
 		if len(page.NextCursor) > limits.MaxCursorBytes {
@@ -92,6 +129,7 @@ func Paginate[T any](ctx context.Context, fetch Fetcher[T], limits Limits) (Resu
 		}
 		seen[page.NextCursor] = true
 		cursor = page.NextCursor
+		hasCursor = true
 	}
 }
 

@@ -4,9 +4,18 @@
       {
         "method": "notifications/progress",
         "params": {
-          "progressToken": "t1",
+          "progressToken": "t",
           "progress": 1,
-          "message": "halfway through the export"
+          "total": 10,
+          "message": "working"
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 9,
+          "total": 10
         }
       }
     ]

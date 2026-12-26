@@ -523,6 +523,7 @@ var AllowedChecks = map[string]bool{
 	"oauth-discovery":     true,
 	"auth-required":       true,
 	"origin-host-headers": true,
+	"header-routing":      true,
 }
 
 // ProbePlan describes an intended active probe.

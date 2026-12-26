@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "method": "events/subscribe",
+        "params": {
+          "name": "alerts",
+          "delivery": {
+            "mode": "webhook",
+            "url": "https://169.254.169.254/hook",
+            "secret": "0123456789abcdef0123456789abcdef"
+          }
+        }
+      }
+    ]
+  }
+}

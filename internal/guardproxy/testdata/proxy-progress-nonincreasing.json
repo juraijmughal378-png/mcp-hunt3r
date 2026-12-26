@@ -1,0 +1,22 @@
+{
+  "proxy": {
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 5,
+          "total": 10
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 5,
+          "total": 10
+        }
+      }
+    ]
+  }
+}

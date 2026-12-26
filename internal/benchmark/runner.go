@@ -14,6 +14,7 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/inventory"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/registry"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/servercard"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
@@ -59,6 +60,7 @@ type proxyFixture struct {
 		MaxElicitations     int               `json:"maxElicitations,omitempty"`
 		MaxSamplingRequests int               `json:"maxSamplingRequests,omitempty"`
 		ServerRequests      []proxyMessage    `json:"serverRequests,omitempty"`
+		ClientRequests      []proxyMessage    `json:"clientRequests,omitempty"`
 		Notifications       []proxyMessage    `json:"notifications,omitempty"`
 		ClientResults       []json.RawMessage `json:"clientResults,omitempty"`
 		ServerResults       []json.RawMessage `json:"serverResults,omitempty"`
@@ -68,6 +70,7 @@ type proxyFixture struct {
 }
 
 type proxyMessage struct {
+	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method"`
 	Params json.RawMessage `json:"params"`
 }
@@ -151,9 +154,11 @@ func Run(c Corpus, root string) (Corpus, error) {
 		_, hasProxy := top["proxy"]
 		_, hasAuthObs := top["authObservation"]
 		_, hasDiscovery := top["discovery"]
+		_, hasClientMetadata := top["clientMetadata"]
 		_, hasRegistry := top["registryDump"]
 		_, hasInventory := top["inventoryFiles"]
 		_, hasHTTPProbe := top["httpProbe"]
+		_, hasServerCard := top["serverCard"]
 		_, hasMCPServers := top["mcpServers"]
 		_, hasInputs := top["inputs"]
 		// "servers" is ambiguous: toxicflow setups list servers with
@@ -200,6 +205,30 @@ func Run(c Corpus, root string) (Corpus, error) {
 			for _, f := range inventory.Scan(files, inventory.Options{Allowlist: fx.Allowlist}).Findings {
 				rulesFound[f.RuleID] = true
 			}
+		case hasServerCard:
+			res, err := servercard.Scan(top["serverCard"])
+			if err != nil {
+				return out, fmt.Errorf("case %s: serverCard fixture: %w", tc.Name, err)
+			}
+			for _, f := range res.Findings {
+				rulesFound[f.RuleID] = true
+			}
+			if rawLive, ok := top["liveIdentity"]; ok {
+				live, err := servercard.ParseLive(rawLive)
+				if err != nil {
+					return out, fmt.Errorf("case %s: liveIdentity fixture: %w", tc.Name, err)
+				}
+				if rawRemote, ok := top["liveRemote"]; ok {
+					_ = json.Unmarshal(rawRemote, &live.RemoteURL)
+				}
+				rec, err := servercard.Reconcile(top["serverCard"], live)
+				if err != nil {
+					return out, fmt.Errorf("case %s: reconcile fixture: %w", tc.Name, err)
+				}
+				for _, f := range rec.Findings {
+					rulesFound[f.RuleID] = true
+				}
+			}
 		case hasHTTPProbe:
 			var fx struct {
 				HTTPProbe httpprobe.Recorded `json:"httpProbe"`
@@ -236,6 +265,26 @@ func Run(c Corpus, root string) (Corpus, error) {
 					}
 				}
 			}
+			// Client requests that open state (subscriptions/listen,
+			// events/subscribe, modern _meta era) run before server
+			// traffic; MRTR retries run after server results below.
+			for _, m := range fx.Proxy.ClientRequests {
+				var retry struct {
+					RequestState   json.RawMessage `json:"requestState"`
+					InputResponses json.RawMessage `json:"inputResponses"`
+				}
+				_ = json.Unmarshal(m.Params, &retry)
+				if len(retry.RequestState) > 0 || len(retry.InputResponses) > 0 {
+					continue
+				}
+				proxy.NoteClientRequestMeta(m.Params)
+				if m.Method == "subscriptions/listen" {
+					collect(proxy.InspectSubscriptionListen(m.ID, m.Params), true)
+				}
+				if m.Method == "events/subscribe" {
+					collect(proxy.InspectEventSubscribe(m.Params), true)
+				}
+			}
 			for _, m := range fx.Proxy.ServerRequests {
 				collect(proxy.InspectServerRequest(m.Method, m.Params))
 			}
@@ -248,8 +297,11 @@ func Run(c Corpus, root string) (Corpus, error) {
 			for _, r := range fx.Proxy.ServerResults {
 				proxy.NoteServerResult(r)
 				collect(proxy.InspectInitializeResult(r))
+				collect(proxy.InspectModernResult(r))
 				collect(proxy.InspectInputRequired(r))
 				collect(proxy.InspectTaskResult(r))
+				collect(proxy.InspectExtensionListResult(r))
+				collect(proxy.InspectResultMeta(r))
 				// The live proxy also runs every server result through
 				// InspectResult over the extracted model-visible text;
 				// corpus cases must exercise that path too, or a
@@ -259,12 +311,36 @@ func Run(c Corpus, root string) (Corpus, error) {
 					rulesFound[f.RuleID] = true
 				}
 			}
+			// Client requests run after server results so an MRTR
+			// retry is judged against the state the server issued.
+			for _, m := range fx.Proxy.ClientRequests {
+				collect(proxy.InspectClientRetry(m.Params))
+			}
 			for _, uri := range fx.Proxy.ClientResourceReads {
 				collect(proxy.Guard.InspectResourceRead(uri), true)
 				collect(proxy.InspectAdvertisedResource(uri), true)
 			}
 			for _, e := range fx.Proxy.ServerErrors {
+				collect(proxy.InspectVersionError(e))
 				collect(proxy.InspectElicitationError(e))
+				collect(proxy.InspectErrorObject(e))
+			}
+		case hasClientMetadata:
+			var fx struct {
+				ClientMetadata struct {
+					URL      string          `json:"url"`
+					Document json.RawMessage `json:"document"`
+				} `json:"clientMetadata"`
+			}
+			if err := json.Unmarshal(data, &fx); err != nil {
+				return out, fmt.Errorf("case %s: clientMetadata fixture: %w", tc.Name, err)
+			}
+			res, err := authprobe.ScanClientMetadata(tc.Name, fx.ClientMetadata.URL, fx.ClientMetadata.Document)
+			if err != nil {
+				return out, fmt.Errorf("case %s: clientMetadata fixture: %w", tc.Name, err)
+			}
+			for _, f := range res.Findings {
+				rulesFound[f.RuleID] = true
 			}
 		case hasAuthObs || hasDiscovery:
 			var fx authFixture
@@ -291,6 +367,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				}
 				o := authprobe.ObserveDiscovery(fx.Discovery.Server, fx.Discovery.ResourceURL, pr, as)
 				obs = &o
+				for _, f := range authprobe.CheckDiscovery(fx.Discovery.Server, fx.Discovery.ResourceURL, pr, as).Findings {
+					rulesFound[f.RuleID] = true
+				}
 			}
 			if obs != nil {
 				for _, f := range authprobe.Check(*obs).Findings {
@@ -358,7 +437,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 			if json.Unmarshal(data, &surf) == nil && (len(surf.Tools) > 0 || surf.Instructions != "" ||
 				len(surf.Elicitations) > 0 || len(surf.SamplingRequests) > 0 || len(surf.Roots) > 0 ||
 				len(surf.Icons) > 0 || len(surf.Tasks) > 0 || surf.TaskCapability != nil ||
-				len(surf.Prompts) > 0 || len(surf.Resources) > 0 || len(surf.ResourceTemplates) > 0) {
+				len(surf.Prompts) > 0 || len(surf.Resources) > 0 || len(surf.ResourceTemplates) > 0 ||
+				surf.ServerInfo != nil || len(surf.ServerExtensions) > 0 || len(surf.Skills) > 0 || len(surf.Events) > 0) {
 				for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
 					rulesFound[f.RuleID] = true
 				}

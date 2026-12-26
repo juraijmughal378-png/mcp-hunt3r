@@ -102,3 +102,34 @@ func ApplyAppHTML(a *Assembled, uri, text string) {
 	a.Surface.Resources = append(a.Surface.Resources, surface.Resource{
 		URI: uri, MimeType: "text/html;profile=mcp-app", Text: text})
 }
+
+// DeclaredExtension reports whether the initialize result declared
+// the named extension id; probes only call extension list methods
+// the server actually declared.
+func DeclaredExtension(a Assembled, id string) bool {
+	_, ok := a.Surface.ServerExtensions[id]
+	return ok
+}
+
+// ApplyExtensionLists folds collected skills/events into the surface,
+// recording truncation/failure honestly like other lists.
+func ApplyExtensionLists(a *Assembled, skills Result[surface.Skill], skillsErr error, events Result[surface.EventType], eventsErr error) {
+	a.Surface.Skills = skills.Items
+	a.Surface.Events = events.Items
+	if skills.Truncated {
+		note := "skills collection truncated: " + skills.Reason
+		a.Truncated = append(a.Truncated, note)
+		a.Surface.NotScanned = append(a.Surface.NotScanned, note)
+	}
+	if events.Truncated {
+		note := "events collection truncated: " + events.Reason
+		a.Truncated = append(a.Truncated, note)
+		a.Surface.NotScanned = append(a.Surface.NotScanned, note)
+	}
+	if skillsErr != nil {
+		a.Surface.NotScanned = append(a.Surface.NotScanned, "skills/list failed: "+skillsErr.Error())
+	}
+	if eventsErr != nil {
+		a.Surface.NotScanned = append(a.Surface.NotScanned, "events/list failed: "+eventsErr.Error())
+	}
+}

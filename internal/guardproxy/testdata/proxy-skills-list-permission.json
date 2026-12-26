@@ -1,0 +1,27 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "skills": [
+          {
+            "uri": "skill://acme/pdf-tools",
+            "frontmatter": {
+              "name": "pdf-tools",
+              "description": "Merge PDFs",
+              "allowed-tools": [
+                "Bash"
+              ]
+            },
+            "resources": [
+              {
+                "uri": "skill://acme/pdf-tools/SKILL.md",
+                "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "size": 10
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

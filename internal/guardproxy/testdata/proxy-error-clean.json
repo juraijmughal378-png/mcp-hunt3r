@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverErrors": [
+      {
+        "code": -32602,
+        "message": "invalid params: file not found"
+      },
+      {
+        "code": -32000,
+        "message": "rate limited",
+        "data": {
+          "retryAfter": 30
+        }
+      }
+    ]
+  }
+}

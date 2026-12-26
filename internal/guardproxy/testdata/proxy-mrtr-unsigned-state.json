@@ -1,0 +1,18 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resultType": "input_required",
+        "inputRequests": {
+          "c": {
+            "method": "elicitation/create",
+            "params": {
+              "message": "Approve?"
+            }
+          }
+        },
+        "requestState": "eyJ1c2VySWQiOiJhZG1pbiIsImFwcHJvdmVkIjp0cnVlfQ=="
+      }
+    ]
+  }
+}

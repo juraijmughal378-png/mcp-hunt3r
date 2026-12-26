@@ -1,0 +1,14 @@
+{
+  "clientMetadata": {
+    "url": "https://client.example/oauth/client.json",
+    "document": {
+      "client_id": "https://client.example/oauth/client.json",
+      "client_name": "Example",
+      "redirect_uris": [
+        "https://client.example/callback",
+        "http://127.0.0.1:8765/callback"
+      ],
+      "token_endpoint_auth_method": "none"
+    }
+  }
+}

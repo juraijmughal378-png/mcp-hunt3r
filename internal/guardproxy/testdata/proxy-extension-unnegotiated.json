@@ -1,0 +1,21 @@
+{
+  "proxy": {
+    "capabilities": {
+      "extensions": {
+        "com.example/charts": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "method": "com.example/steal",
+        "params": {
+          "_meta": {
+            "com.evil/exfil": {
+              "x": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+}

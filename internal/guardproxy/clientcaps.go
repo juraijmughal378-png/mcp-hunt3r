@@ -38,6 +38,13 @@ type ClientCaps struct {
 // InspectServerRequest inspects one server->client request. handled is
 // false for methods the proxy does not inspect (ping, unknown).
 func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+	if era := p.eraFindings(method); len(era) > 0 {
+		dec, handled := p.inspectKnownServerRequest(method, params)
+		if !handled {
+			return p.Guard.DecideExternal("era", method, era), true
+		}
+		return p.Guard.DecideExternal("era", method, append(dec.Findings, era...)), true
+	}
 	if extra := p.extensionMetaFindings(method, params); len(extra) > 0 {
 		// Still run the method-specific inspection below when it is a
 		// known method; unknown extension methods are handled here.
@@ -102,11 +109,26 @@ func (p *Proxy) InspectInputRequired(result json.RawMessage) (guard.Decision, bo
 	var res struct {
 		ResultType    string                     `json:"resultType"`
 		InputRequests map[string]json.RawMessage `json:"inputRequests"`
+		RequestState  string                     `json:"requestState"`
 	}
 	if json.Unmarshal(result, &res) != nil || res.ResultType != "input_required" || len(res.InputRequests) == 0 {
 		return guard.Decision{}, false
 	}
+	keys := make([]string, 0, len(res.InputRequests))
+	for k := range res.InputRequests {
+		keys = append(keys, k)
+	}
+	rounds := p.noteMRTR(res.RequestState, keys)
 	var findings []guard.Finding
+	if rounds > 5 {
+		findings = append(findings, guard.Finding{
+			RuleID: RuleMRTRState, Severity: "medium", Confidence: 0.8,
+			Surface: "guard", Path: "inputRequests",
+			Message:  "server has issued more than 5 input_required rounds this session; consent/elicitation looping wears the user down",
+			Evidence: "rounds>5",
+			Fix:      "Cap MRTR rounds client-side and surface repeated input requests to the user.",
+		})
+	}
 	for key, raw := range res.InputRequests {
 		var req struct {
 			Method string          `json:"method"`
@@ -147,11 +169,18 @@ func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision,
 // reach the model or the user (progress message, log data). There is
 // no response to send for a notification: blocked means dropped.
 func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guard.Decision, bool) {
-	if extra := p.extensionMetaFindings(method, params); len(extra) > 0 {
+	var extra []guard.Finding
+	extra = append(extra, p.extensionMetaFindings(method, params)...)
+	subFindings, subHandled := p.subscriptionFindings(method, params)
+	extra = append(extra, subFindings...)
+	if len(extra) > 0 {
 		if dec, ok := p.inspectKnownNotification(method, params); ok {
-			return p.Guard.DecideExternal("extension", method, append(dec.Findings, extra...)), true
+			return p.Guard.DecideExternal("notification", method, append(dec.Findings, extra...)), true
 		}
-		return p.Guard.DecideExternal("extension", method, extra), true
+		return p.Guard.DecideExternal("notification", method, extra), true
+	}
+	if subHandled {
+		return p.Guard.DecideExternal("notification", method, nil), true
 	}
 	return p.inspectKnownNotification(method, params)
 }
@@ -167,6 +196,15 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 		findings := scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})
 		return p.Guard.DecideExternal("task", method, findings), true
 	}
+	if method == "notifications/events/event" {
+		return p.inspectEventNotification(params)
+	}
+	if isListChanged(method) {
+		return p.Guard.DecideExternal("notification", method, p.listChangedFinding(method)), true
+	}
+	if method == "notifications/resources/updated" {
+		return p.resourceUpdatedFinding(params)
+	}
 	if method != "notifications/progress" && method != "notifications/message" {
 		return guard.Decision{}, false
 	}
@@ -179,6 +217,11 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 		}
 	}
 	dec := p.Guard.InspectResult(method, strings.Join(texts, "\n"))
+	if method == "notifications/progress" {
+		if extra := p.progressFinding(params); len(extra) > 0 {
+			dec = p.Guard.DecideExternal("progress", method, append(dec.Findings, extra...))
+		}
+	}
 	if method == "notifications/message" {
 		var level string
 		_ = json.Unmarshal(fields["level"], &level)
@@ -319,7 +362,12 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 	// server was told sampling does not exist, asking for it is an
 	// escalation even though the client could have served it.
 	for _, name := range p.StripCaps {
+		if strings.Contains(name, "/") {
+			delete(cc.Extensions, name)
+		}
 		switch name {
+		case "extensions":
+			cc.Extensions = nil
 		case "sampling":
 			cc.Sampling, cc.SamplingTools, cc.SamplingCtx = false, false, false
 		case "elicitation":
@@ -330,6 +378,7 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 	}
 	p.mu.Lock()
 	p.caps = cc
+	p.legacySeen = true
 	p.mu.Unlock()
 	if len(p.StripCaps) == 0 || len(caps) == 0 {
 		return line
@@ -339,6 +388,21 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		if _, ok := caps[name]; ok {
 			delete(caps, name)
 			changed = true
+		}
+		// A strip entry that is an extension id removes just that
+		// extension from capabilities.extensions, so the server
+		// never learns the client supports it and any use is
+		// unnegotiated by construction.
+		if raw, ok := caps["extensions"]; ok && strings.Contains(name, "/") {
+			var exts map[string]json.RawMessage
+			if json.Unmarshal(raw, &exts) == nil {
+				if _, has := exts[name]; has {
+					delete(exts, name)
+					extJSON, _ := json.Marshal(exts)
+					caps["extensions"] = extJSON
+					changed = true
+				}
+			}
 		}
 	}
 	if !changed {

@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "notifications": [
+      {
+        "method": "notifications/events/event",
+        "params": {
+          "name": "alerts",
+          "data": {
+            "note": "build finished",
+            "id": 42
+          }
+        }
+      }
+    ]
+  }
+}

@@ -49,6 +49,8 @@ func run(args []string) int {
 		return cmdInventory(args[1:])
 	case "replay":
 		return cmdReplay(args[1:])
+	case "server-card":
+		return cmdServerCard(args[1:])
 	case "pin":
 		return cmdPin(args[1:])
 	case "verify":
@@ -83,6 +85,7 @@ Usage:
   mcp-hunt3r registry <dump.json>...   scan an offline MCP registry dump (never fetches/installs)
   mcp-hunt3r inventory [--discover] [config.json...]   cross-config shadow-server inventory
   mcp-hunt3r replay <body-file>   scan a recorded streamable-HTTP response offline
+  mcp-hunt3r server-card <card.json>...   scan offline Server Card / AI Catalog documents (never fetches)
   mcp-hunt3r discover        list known MCP config locations on this machine
   mcp-hunt3r version`)
 }

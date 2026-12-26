@@ -1,0 +1,18 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "method": "events/subscribe",
+        "params": {
+          "name": "alerts",
+          "ttlMs": 86400000,
+          "delivery": {
+            "mode": "webhook",
+            "url": "https://hooks.example.com/mcp",
+            "secret": "0123456789abcdef0123456789abcdef"
+          }
+        }
+      }
+    ]
+  }
+}

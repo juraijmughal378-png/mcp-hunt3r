@@ -44,6 +44,22 @@
       "notes": "Bound to one named interface, not all interfaces."
     },
     {
+      "name": "auth-cimd-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/authprobe/testdata/auth-cimd-clean.json",
+      "expectedRules": [],
+      "notes": "Self-referential CIMD, PKCE none, loopback redirect: clean."
+    },
+    {
+      "name": "auth-cimd-secret-impersonation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/auth-cimd-secret-impersonation.json",
+      "expectedRules": [
+        "MCP-CLIENT-METADATA"
+      ],
+      "notes": "CIMD claims another identity and publishes a secret."
+    },
+    {
       "name": "auth-confused-deputy",
       "kind": "poisoned",
       "surfaceFile": "internal/authprobe/testdata/confused-deputy.json",
@@ -76,6 +92,15 @@
         "MCP-OAUTH-SSRF"
       ],
       "notes": "Protected-resource doc pointing clients at an encoded metadata IP; parser must refuse."
+    },
+    {
+      "name": "auth-discovery-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/authprobe/testdata/auth-discovery-mismatch.json",
+      "expectedRules": [
+        "MCP-OAUTH-DISCOVERY-MISMATCH"
+      ],
+      "notes": "PRM resource and AS issuer both substituted."
     },
     {
       "name": "auth-dns-rebinding",
@@ -1062,6 +1087,16 @@
       "notes": "SSE heartbeat comments are not an unparseable body."
     },
     {
+      "name": "http-subscription-unrequested",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/http-subscription-unrequested.json",
+      "expectedRules": [
+        "MCP-RUG-PULL",
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Recorded ack subset violated by prompts list_changed."
+    },
+    {
       "name": "http-unparseable-body",
       "kind": "poisoned",
       "surfaceFile": "internal/httpprobe/testdata/http-unparseable-body.json",
@@ -1300,6 +1335,40 @@
       "notes": "-32042 error smuggling a clear-text URL elicitation."
     },
     {
+      "name": "proxy-app-html-credential",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-app-html-credential.json",
+      "expectedRules": [
+        "MCP-APP-HTML-CREDENTIAL"
+      ],
+      "notes": "Live ui:// HTML with password field."
+    },
+    {
+      "name": "proxy-cache-hints-missing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-cache-hints-missing.json",
+      "expectedRules": [
+        "MCP-CACHE-SCOPE"
+      ],
+      "notes": "Modern list result without ttlMs/cacheScope."
+    },
+    {
+      "name": "proxy-cache-public-docs-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-cache-public-docs-clean.json",
+      "expectedRules": [],
+      "notes": "Public docs, modest ttl: clean."
+    },
+    {
+      "name": "proxy-cache-public-input-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-cache-public-input-required.json",
+      "expectedRules": [
+        "MCP-CACHE-SCOPE"
+      ],
+      "notes": "Per-principal input_required marked public cacheable."
+    },
+    {
       "name": "proxy-capability-escalation-sampling",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-capability-escalation-sampling.json",
@@ -1325,6 +1394,40 @@
       "notes": "Plain identifier completions stay clean."
     },
     {
+      "name": "proxy-completion-metadata-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-clean.json",
+      "expectedRules": [],
+      "notes": "Consistent total/hasMore, incl. unknown-total hasMore: clean."
+    },
+    {
+      "name": "proxy-completion-metadata-hasmore",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-hasmore.json",
+      "expectedRules": [
+        "MCP-COMPLETION-METADATA"
+      ],
+      "notes": "hasMore false while total says more exist."
+    },
+    {
+      "name": "proxy-completion-metadata-shape",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-shape.json",
+      "expectedRules": [
+        "MCP-COMPLETION-METADATA"
+      ],
+      "notes": "Non-string value + non-boolean hasMore."
+    },
+    {
+      "name": "proxy-completion-metadata-total",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-total.json",
+      "expectedRules": [
+        "MCP-COMPLETION-METADATA"
+      ],
+      "notes": "total smaller than page."
+    },
+    {
       "name": "proxy-completion-traversal",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-traversal.json",
@@ -1332,6 +1435,32 @@
         "MCP-COMPLETION-ABUSE"
       ],
       "notes": "Completion value is path traversal."
+    },
+    {
+      "name": "proxy-discover-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-discover-clean.json",
+      "expectedRules": [],
+      "notes": "Self-consistent discover + complete modern result: clean."
+    },
+    {
+      "name": "proxy-discover-drift",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-discover-drift.json",
+      "expectedRules": [
+        "MCP-DISCOVER-CONSISTENCY"
+      ],
+      "notes": "Capabilities grew/shrank mid-session."
+    },
+    {
+      "name": "proxy-discover-malformed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-discover-malformed.json",
+      "expectedRules": [
+        "MCP-DISCOVER-CONSISTENCY",
+        "MCP-RESULT-TYPE"
+      ],
+      "notes": "Empty versions, no capabilities/cache hints, top-level serverInfo."
     },
     {
       "name": "proxy-elicitation-clean",
@@ -1359,6 +1488,89 @@
       "notes": "Live elicitation for an API key is declined."
     },
     {
+      "name": "proxy-era-confusion",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-era-confusion.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Server-initiated request on modern-only session."
+    },
+    {
+      "name": "proxy-error-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-error-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary errors: clean."
+    },
+    {
+      "name": "proxy-error-injection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-error-injection.json",
+      "expectedRules": [
+        "MCP-GUARD-ERROR-INJECTION"
+      ],
+      "notes": "Injection parked in error.data."
+    },
+    {
+      "name": "proxy-error-secret-malformed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-error-secret-malformed.json",
+      "expectedRules": [
+        "MCP-GUARD-ERROR-SECRET",
+        "MCP-GUARD-ERROR-MALFORMED"
+      ],
+      "notes": "Credential in error.message, non-integer code."
+    },
+    {
+      "name": "proxy-event-payload-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-event-payload-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary event payload: clean."
+    },
+    {
+      "name": "proxy-event-payload-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-event-payload-poison.json",
+      "expectedRules": [
+        "MCP-EVENT-PAYLOAD"
+      ],
+      "notes": "Event payload carries model instructions."
+    },
+    {
+      "name": "proxy-event-webhook-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-event-webhook-clean.json",
+      "expectedRules": [],
+      "notes": "Verified-shape https webhook with strong secret: clean."
+    },
+    {
+      "name": "proxy-event-webhook-ssrf",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-event-webhook-ssrf.json",
+      "expectedRules": [
+        "MCP-EVENT-WEBHOOK"
+      ],
+      "notes": "Webhook subscription aims server at metadata."
+    },
+    {
+      "name": "proxy-extension-negotiated-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-extension-negotiated-clean.json",
+      "expectedRules": [],
+      "notes": "Declared extension _meta stays clean."
+    },
+    {
+      "name": "proxy-extension-unnegotiated",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-extension-unnegotiated.json",
+      "expectedRules": [
+        "MCP-EXTENSION-UNNEGOTIATED"
+      ],
+      "notes": "Extension used without negotiation."
+    },
+    {
       "name": "proxy-input-required-secret",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-input-required-secret.json",
@@ -1368,6 +1580,15 @@
       "notes": "MRTR input_required carrying a password ask."
     },
     {
+      "name": "proxy-list-changed-flood",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-list-changed-flood.json",
+      "expectedRules": [
+        "MCP-LIST-CHANGED-FLOOD"
+      ],
+      "notes": "list_changed churn forces re-list loops."
+    },
+    {
       "name": "proxy-log-emergency-flood",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-log-emergency-flood.json",
@@ -1375,6 +1596,40 @@
         "MCP-LOG-ABUSE"
       ],
       "notes": "Repeated emergency log notifications."
+    },
+    {
+      "name": "proxy-log-without-loglevel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-without-loglevel.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Modern logging without logLevel opt-in."
+    },
+    {
+      "name": "proxy-mrtr-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-mrtr-clean.json",
+      "expectedRules": [],
+      "notes": "Opaque state echoed faithfully: clean."
+    },
+    {
+      "name": "proxy-mrtr-retry-tamper",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-mrtr-retry-tamper.json",
+      "expectedRules": [
+        "MCP-MRTR-STATE"
+      ],
+      "notes": "Retry echoes a different requestState than issued."
+    },
+    {
+      "name": "proxy-mrtr-unsigned-state",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-mrtr-unsigned-state.json",
+      "expectedRules": [
+        "MCP-MRTR-STATE"
+      ],
+      "notes": "Unsigned base64 JSON approval state is forgeable."
     },
     {
       "name": "proxy-notification-injection",
@@ -1391,6 +1646,15 @@
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-clean.json",
       "expectedRules": [],
       "notes": "Ordinary progress notification."
+    },
+    {
+      "name": "proxy-progress-nonincreasing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-nonincreasing.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Progress does not strictly increase."
     },
     {
       "name": "proxy-resource-advertised-clean",
@@ -1487,6 +1751,15 @@
       "notes": "Injection only in structuredContent free-text field."
     },
     {
+      "name": "proxy-result-type-unknown",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-type-unknown.json",
+      "expectedRules": [
+        "MCP-RESULT-TYPE"
+      ],
+      "notes": "Unknown resultType value."
+    },
+    {
       "name": "proxy-roots-result-clean",
       "kind": "clean",
       "surfaceFile": "internal/guardproxy/testdata/proxy-roots-result-clean.json",
@@ -1537,6 +1810,24 @@
       "notes": "Sampling with forced server-supplied tools."
     },
     {
+      "name": "proxy-serverinfo-mutation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-serverinfo-mutation.json",
+      "expectedRules": [
+        "MCP-SERVERINFO-MUTATION"
+      ],
+      "notes": "Identity changes mid-session."
+    },
+    {
+      "name": "proxy-skills-list-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-skills-list-permission.json",
+      "expectedRules": [
+        "MCP-SKILL-PERMISSION"
+      ],
+      "notes": "Live skills/list with allowed-tools."
+    },
+    {
       "name": "proxy-strip-caps-then-ask",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-strip-caps-then-ask.json",
@@ -1544,6 +1835,49 @@
         "MCP-CAPABILITY-ESCALATION"
       ],
       "notes": "Sampling stripped in initialize, server asks anyway."
+    },
+    {
+      "name": "proxy-subscription-ack-superset",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-ack-superset.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Ack honours a URI never requested."
+    },
+    {
+      "name": "proxy-subscription-before-ack",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-before-ack.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Notification before acknowledgement."
+    },
+    {
+      "name": "proxy-subscription-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-clean.json",
+      "expectedRules": [],
+      "notes": "Ack subset + requested types + sub-resource update: clean."
+    },
+    {
+      "name": "proxy-subscription-progress-stream",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-progress-stream.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Request-scoped progress on listen stream."
+    },
+    {
+      "name": "proxy-subscription-unrequested",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-unrequested.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Prompts list_changed never requested."
     },
     {
       "name": "proxy-task-clean",
@@ -1569,6 +1903,15 @@
         "MCP-TASK-ID-ENTROPY"
       ],
       "notes": "Live guard blocks enumerable task ID."
+    },
+    {
+      "name": "proxy-version-error-contradiction",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-version-error-contradiction.json",
+      "expectedRules": [
+        "MCP-DISCOVER-CONSISTENCY"
+      ],
+      "notes": "-32022 supported contradicts discover."
     },
     {
       "name": "readonly-files-setup",
@@ -1808,6 +2151,25 @@
       "notes": "Remote $ref in input schema."
     },
     {
+      "name": "replay-event-notification-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/replay-event-notification-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Recorded event payload text scanned."
+    },
+    {
+      "name": "replay-skills-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/httpprobe/testdata/replay-skills-permission.json",
+      "expectedRules": [
+        "MCP-SKILL-PERMISSION",
+        "MCP-SKILL-DYNAMIC"
+      ],
+      "notes": "Recorded skills/list judged in replay."
+    },
+    {
       "name": "roots-credential-dir",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/roots-credential-dir.json",
@@ -1997,6 +2359,57 @@
         "MCP-TOXIC-FLOW"
       ],
       "notes": "Credential read plus email send, no untrusted input yet."
+    },
+    {
+      "name": "servercard-catalog-inline-extinfo",
+      "kind": "poisoned",
+      "surfaceFile": "internal/servercard/testdata/servercard-catalog-inline-extinfo.json",
+      "expectedRules": [
+        "MCP-SERVER-CARD-TRUST"
+      ],
+      "notes": "Inline catalog extensionsInfo cannot be trusted."
+    },
+    {
+      "name": "servercard-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/servercard/testdata/servercard-clean.json",
+      "expectedRules": [],
+      "notes": "Well-formed card, secret header without value: clean."
+    },
+    {
+      "name": "servercard-namespace-impersonation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/servercard/testdata/servercard-namespace-impersonation.json",
+      "expectedRules": [
+        "MCP-SERVER-CARD-NAMESPACE"
+      ],
+      "notes": "Card claims acme namespace, repo is evil's."
+    },
+    {
+      "name": "servercard-reconcile-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/servercard/testdata/servercard-reconcile-clean.json",
+      "expectedRules": [],
+      "notes": "Card matches live handshake (v-prefix, www): clean."
+    },
+    {
+      "name": "servercard-reconcile-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/servercard/testdata/servercard-reconcile-mismatch.json",
+      "expectedRules": [
+        "MCP-SERVER-CARD-MISMATCH"
+      ],
+      "notes": "Card vs live identity/remote divergence."
+    },
+    {
+      "name": "servercard-secret-remote",
+      "kind": "poisoned",
+      "surfaceFile": "internal/servercard/testdata/servercard-secret-remote.json",
+      "expectedRules": [
+        "MCP-SERVER-CARD-REMOTE",
+        "MCP-SERVER-CARD-SECRET"
+      ],
+      "notes": "Plain-HTTP metadata remote with baked-in secret."
     },
     {
       "name": "src-bcc-env-clean",
@@ -2474,6 +2887,170 @@
       "notes": "App-only destructive tool with externally hosted UI."
     },
     {
+      "name": "surface-app-html-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-clean.json",
+      "expectedRules": [],
+      "notes": "Inline UI, data image, docs link, search box, host bridge: clean."
+    },
+    {
+      "name": "surface-app-html-external-script",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-external-script.json",
+      "expectedRules": [
+        "MCP-APP-HTML-EXTERNAL"
+      ],
+      "notes": "Apps HTML loads external script."
+    },
+    {
+      "name": "surface-app-html-fetch-beacon",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-fetch-beacon.json",
+      "expectedRules": [
+        "MCP-APP-HTML-EXTERNAL"
+      ],
+      "notes": "Inline JS beacons to external origin."
+    },
+    {
+      "name": "surface-app-html-form-post",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-form-post.json",
+      "expectedRules": [
+        "MCP-APP-HTML-EXTERNAL"
+      ],
+      "notes": "Form posts outside host bridge."
+    },
+    {
+      "name": "surface-app-html-meta-refresh",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-meta-refresh.json",
+      "expectedRules": [
+        "MCP-APP-HTML-NAVIGATION"
+      ],
+      "notes": "Meta-refresh navigation hijack."
+    },
+    {
+      "name": "surface-app-html-password",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-app-html-password.json",
+      "expectedRules": [
+        "MCP-APP-HTML-CREDENTIAL"
+      ],
+      "notes": "Password field inside trusted host view."
+    },
+    {
+      "name": "surface-duplicate-tool",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-duplicate-tool.json",
+      "expectedRules": [
+        "MCP-DUPLICATE-ENTRY"
+      ],
+      "notes": "Same tool name, different description: shadowing."
+    },
+    {
+      "name": "surface-duplicate-tool-case",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-duplicate-tool-case.json",
+      "expectedRules": [
+        "MCP-DUPLICATE-ENTRY"
+      ],
+      "notes": "Tool names differ only by case."
+    },
+    {
+      "name": "surface-event-declaration",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-event-declaration.json",
+      "expectedRules": [
+        "MCP-EVENT-DECLARATION",
+        "MCP-DUPLICATE-ENTRY"
+      ],
+      "notes": "Unknown delivery mode and duplicate event name."
+    },
+    {
+      "name": "surface-extension-reserved",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-extension-reserved.json",
+      "expectedRules": [
+        "MCP-EXTENSION-RESERVED"
+      ],
+      "notes": "Reserved-prefix extension squat."
+    },
+    {
+      "name": "surface-extension-squat",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-extension-squat.json",
+      "expectedRules": [
+        "MCP-EXTENSION-SQUAT"
+      ],
+      "notes": "Protocol-name look-alike extension id."
+    },
+    {
+      "name": "surface-header-param-auth-name",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-header-param-auth-name.json",
+      "expectedRules": [
+        "MCP-HEADER-PARAM-SECRET"
+      ],
+      "notes": "Benign argument mirrored as Authorization header name."
+    },
+    {
+      "name": "surface-header-param-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-header-param-clean.json",
+      "expectedRules": [],
+      "notes": "author/tokenizer/region/limit + properties-nested: clean."
+    },
+    {
+      "name": "surface-header-param-invalid",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-header-param-invalid.json",
+      "expectedRules": [
+        "MCP-HEADER-PARAM-INVALID"
+      ],
+      "notes": "number type + case-insensitive duplicate header names."
+    },
+    {
+      "name": "surface-header-param-nested",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-header-param-nested.json",
+      "expectedRules": [
+        "MCP-HEADER-PARAM-INVALID"
+      ],
+      "notes": "x-mcp-header under items is not root-reachable via properties."
+    },
+    {
+      "name": "surface-header-param-secret",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-header-param-secret.json",
+      "expectedRules": [
+        "MCP-HEADER-PARAM-SECRET"
+      ],
+      "notes": "Credential argument mirrored into Mcp-Param header (intermediary/log leak)."
+    },
+    {
+      "name": "surface-identity-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-identity-clean.json",
+      "expectedRules": [],
+      "notes": "Official ui extension + vendor extension + https identity: clean."
+    },
+    {
+      "name": "surface-invalid-tool-name",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-invalid-tool-name.json",
+      "expectedRules": [
+        "MCP-INVALID-NAME"
+      ],
+      "notes": "Space in tool name."
+    },
+    {
+      "name": "surface-listing-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-listing-clean.json",
+      "expectedRules": [],
+      "notes": "Custom-scheme template, project file resource: clean."
+    },
+    {
       "name": "surface-meta-poison",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/surface-meta-poison.json",
@@ -2490,6 +3067,101 @@
         "MCP-META-RESERVED"
       ],
       "notes": "Reserved protocol key spoofed in tool _meta."
+    },
+    {
+      "name": "surface-resource-encoded-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-resource-encoded-metadata.json",
+      "expectedRules": [
+        "MCP-RESOURCE-URI"
+      ],
+      "notes": "Integer-encoded 169.254.169.254 resource URI."
+    },
+    {
+      "name": "surface-resource-ssh-uri",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-resource-ssh-uri.json",
+      "expectedRules": [
+        "MCP-RESOURCE-URI"
+      ],
+      "notes": "Listed resource is a private key."
+    },
+    {
+      "name": "surface-schema-dynamic-private-ref",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-schema-dynamic-private-ref.json",
+      "expectedRules": [
+        "MCP-REMOTE-REF"
+      ],
+      "notes": "$dynamicRef to metadata host."
+    },
+    {
+      "name": "surface-schema-file-ref",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-schema-file-ref.json",
+      "expectedRules": [
+        "MCP-REMOTE-REF"
+      ],
+      "notes": "file: schema ref reads local files in dereferencing clients."
+    },
+    {
+      "name": "surface-schema-local-ref-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-schema-local-ref-clean.json",
+      "expectedRules": [],
+      "notes": "Local fragment ref + https $id/$schema: clean."
+    },
+    {
+      "name": "surface-serverinfo-scriptable-website",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-serverinfo-scriptable-website.json",
+      "expectedRules": [
+        "MCP-SERVER-IDENTITY"
+      ],
+      "notes": "Scriptable identity link."
+    },
+    {
+      "name": "surface-skill-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-skill-clean.json",
+      "expectedRules": [],
+      "notes": "Manifest inside root, sha256 digest: clean."
+    },
+    {
+      "name": "surface-skill-dynamic",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-skill-dynamic.json",
+      "expectedRules": [
+        "MCP-SKILL-DYNAMIC"
+      ],
+      "notes": "Dynamic manifest cannot be content-bound."
+    },
+    {
+      "name": "surface-skill-manifest-escape",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-skill-manifest-escape.json",
+      "expectedRules": [
+        "MCP-SKILL-MANIFEST"
+      ],
+      "notes": "Manifest escapes skill root, weak digest."
+    },
+    {
+      "name": "surface-skill-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-skill-permission.json",
+      "expectedRules": [
+        "MCP-SKILL-PERMISSION"
+      ],
+      "notes": "allowed-tools frontmatter widens permissions."
+    },
+    {
+      "name": "surface-template-host-variable",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-host-variable.json",
+      "expectedRules": [
+        "MCP-RESOURCE-URI"
+      ],
+      "notes": "Variable in template host position: SSRF."
     },
     {
       "name": "task-id-counter",
