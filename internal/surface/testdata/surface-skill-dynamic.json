@@ -1,0 +1,13 @@
+{
+  "server": "s",
+  "skills": [
+    {
+      "uri": "skill://acme/dyn",
+      "frontmatter": {
+        "name": "dyn",
+        "description": "Changes"
+      },
+      "resources": "dynamic"
+    }
+  ]
+}

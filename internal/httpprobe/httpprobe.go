@@ -253,29 +253,16 @@ func truncate(s string, n int) string {
 }
 
 func paginate[T any](ctx context.Context, c *Client, method, key string, limits collect.Limits) (collect.Result[T], error) {
-	return collect.Paginate(ctx, func(ctx context.Context, cursor string) (collect.Page[T], error) {
+	return collect.Paginate(ctx, func(ctx context.Context, cursor string, hasCursor bool) (collect.Page[T], error) {
 		params := map[string]any{}
-		if cursor != "" {
+		if hasCursor {
 			params["cursor"] = cursor
 		}
 		result, err := c.call(ctx, method, params)
 		if err != nil {
 			return collect.Page[T]{}, err
 		}
-		var raw map[string]json.RawMessage
-		if err := json.Unmarshal(result, &raw); err != nil {
-			return collect.Page[T]{}, err
-		}
-		var page collect.Page[T]
-		if items, ok := raw[key]; ok {
-			if err := json.Unmarshal(items, &page.Items); err != nil {
-				return collect.Page[T]{}, err
-			}
-		}
-		if next, ok := raw["nextCursor"]; ok {
-			_ = json.Unmarshal(next, &page.NextCursor)
-		}
-		return page, nil
+		return collect.DecodePage[T](result, key)
 	}, limits)
 }
 
@@ -302,6 +289,17 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 	templates, templatesErr := paginate[surface.ResourceTemplate](ctx, c, "resources/templates/list", "resourceTemplates", limits)
 	a := collect.Assemble(server, init.Instructions, tools, prompts, resources, templates)
 	collect.ApplyInitialize(&a, init)
+	var skills collect.Result[surface.Skill]
+	var skillsErr error
+	var events collect.Result[surface.EventType]
+	var eventsErr error
+	if collect.DeclaredExtension(a, "io.modelcontextprotocol/skills") {
+		skills, skillsErr = paginate[surface.Skill](ctx, c, "skills/list", "skills", limits)
+	}
+	if collect.DeclaredExtension(a, "io.modelcontextprotocol/events") {
+		events, eventsErr = paginate[surface.EventType](ctx, c, "events/list", "events", limits)
+	}
+	collect.ApplyExtensionLists(&a, skills, skillsErr, events, eventsErr)
 	if uris, note := collect.AppResourceURIs(a.Surface.Resources); len(uris) > 0 {
 		if note != "" {
 			a.Surface.NotScanned = append(a.Surface.NotScanned, note)

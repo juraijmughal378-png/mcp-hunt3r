@@ -1,0 +1,40 @@
+{
+  "server": "s",
+  "instructions": "Lookup server.",
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Lookup records",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "authorName": {
+            "type": "string",
+            "x-mcp-header": "Author"
+          },
+          "tokenizer": {
+            "type": "string",
+            "x-mcp-header": "Tokenizer"
+          },
+          "region": {
+            "type": "string",
+            "x-mcp-header": "Region"
+          },
+          "limit": {
+            "type": "integer",
+            "x-mcp-header": "Limit"
+          },
+          "filter": {
+            "type": "object",
+            "properties": {
+              "verbose": {
+                "type": "boolean",
+                "x-mcp-header": "Verbose"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

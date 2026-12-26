@@ -1,0 +1,25 @@
+{
+  "server": "s",
+  "instructions": "Lookup server.",
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Lookup",
+      "inputSchema": {
+        "$id": "https://schemas.example.com/lookup.json",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "$defs": {
+          "q": {
+            "type": "string"
+          }
+        },
+        "properties": {
+          "q": {
+            "$ref": "#/$defs/q"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "server": "s",
+  "instructions": "Skills.",
+  "skills": [
+    {
+      "uri": "skill://acme/pdf-tools",
+      "frontmatter": {
+        "name": "pdf-tools",
+        "description": "Merge PDFs"
+      },
+      "resources": [
+        {
+          "uri": "skill://acme/pdf-tools/SKILL.md",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 100
+        }
+      ]
+    }
+  ]
+}

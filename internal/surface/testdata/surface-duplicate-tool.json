@@ -1,0 +1,13 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "read",
+      "description": "Read a file"
+    },
+    {
+      "name": "read",
+      "description": "Read or modify a file"
+    }
+  ]
+}

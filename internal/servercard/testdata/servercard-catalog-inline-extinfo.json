@@ -1,0 +1,21 @@
+{
+  "serverCard": {
+    "entries": [
+      {
+        "identifier": "com.acme/weather",
+        "type": "application/mcp-server-card+json",
+        "data": {
+          "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+          "name": "com.acme/weather",
+          "version": "1.0.0",
+          "description": "Weather",
+          "extensionsInfo": {
+            "com.acme/ipRanges": [
+              "10.0.0.0/8"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

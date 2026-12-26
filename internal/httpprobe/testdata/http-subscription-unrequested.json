@@ -1,0 +1,7 @@
+{
+  "httpProbe": {
+    "server": "recorded",
+    "contentType": "text/event-stream",
+    "body": "data: {\"jsonrpc\": \"2.0\", \"method\": \"notifications/subscriptions/acknowledged\", \"params\": {\"notifications\": {\"toolsListChanged\": true}, \"_meta\": {\"io.modelcontextprotocol/subscriptionId\": 1}}}\n\ndata: {\"jsonrpc\": \"2.0\", \"method\": \"notifications/prompts/list_changed\", \"params\": {\"_meta\": {\"io.modelcontextprotocol/subscriptionId\": 1}}}\n"
+  }
+}

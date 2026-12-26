@@ -1,0 +1,11 @@
+{
+  "server": "s",
+  "resources": [
+    {
+      "uri": "ui://chart/main.html",
+      "name": "chart",
+      "mimeType": "text/html;profile=mcp-app",
+      "text": "<h1>Chart</h1><img src=\"data:image/png;base64,iVBORw0KGgo=\"><a href=\"https://example.com/docs\">Docs</a><form><input type=\"text\" name=\"query\" placeholder=\"Search rows\"></form><script>window.openai.callTool(\"refresh\",{})</script>"
+    }
+  ]
+}

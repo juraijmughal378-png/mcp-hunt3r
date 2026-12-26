@@ -162,6 +162,8 @@ type ServerSurface struct {
 	Icons             []Icon               `json:"icons,omitempty"`
 	DeclaredRoots     []Root               `json:"declaredRoots,omitempty"`
 	Tasks             []TaskRecord         `json:"tasks,omitempty"`
+	Skills            []Skill              `json:"skills,omitempty"`
+	Events            []EventType          `json:"events,omitempty"`
 	ServerInfo        *ServerInfo          `json:"serverInfo,omitempty"`
 	ServerExtensions  map[string]any       `json:"serverExtensions,omitempty"`
 	TaskCapability    *TaskCapability      `json:"taskCapability,omitempty"`
@@ -201,6 +203,8 @@ type Coverage struct {
 	IconsScanned             int      `json:"iconsScanned"`
 	MetaScanned              int      `json:"metaScanned"`
 	TasksScanned             int      `json:"tasksScanned"`
+	SkillsScanned            int      `json:"skillsScanned"`
+	EventsScanned            int      `json:"eventsScanned"`
 	IdentityScanned          bool     `json:"identityScanned"`
 	ExtensionsScanned        int      `json:"extensionsScanned"`
 	AppHTMLScanned           int      `json:"appHtmlScanned"`
@@ -255,6 +259,10 @@ type scanner struct {
 	findings []Finding
 	seen     map[string]bool
 	coverage Coverage
+	// declaredAppDomains are _meta.ui.csp domains from tool
+	// declarations: already judged by MCP-APP-CSP, so Apps HTML
+	// loads to exactly those origins are not double-reported.
+	declaredAppDomains []string
 }
 
 // Scan analyses one server surface. It performs no I/O.
@@ -283,6 +291,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("tool", base+".title", t.Title, modeInstruction)
 		sc.scanText("tool", base+".description", t.Description, modeInstruction)
 		sc.scanSchema(base+".inputSchema", t.InputSchema)
+		sc.checkHeaderParams(base, t.InputSchema)
 		sc.scanSchema(base+".outputSchema", t.OutputSchema)
 		sc.checkAnnotations(base, t)
 		sc.scanIcons(base, t.Icons)
@@ -300,6 +309,8 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanMeta(base, p.Meta, nil)
 		for j, a := range p.Arguments {
 			ab := fmt.Sprintf("%s.arguments[%d:%s]", base, j, a.Name)
+			sc.scanText("prompt", ab+".name", a.Name, modeInstruction)
+			sc.scanText("prompt", ab+".title", a.Title, modeInstruction)
 			sc.scanText("prompt", ab+".description", a.Description, modeInstruction)
 			sc.checkSemanticPollution(ab, a.Name, a.Description)
 		}
@@ -355,12 +366,15 @@ func Scan(s ServerSurface, opts Options) Result {
 			"resource template contents: templates are listed only, never read")
 	}
 
+	sc.checkListingIntegrity(tools, prompts, resources, templates)
 	sc.scanIcons("server", s.Icons)
 	sc.scanIdentity(s.ServerInfo, s.ServerExtensions)
 	sc.scanElicitations(s.Elicitations)
 	sc.scanSampling(s.SamplingRequests)
 	sc.scanRoots(s.Roots, s.DeclaredRoots)
 	sc.scanTasks(s.Tasks, s.TaskCapability)
+	sc.scanSkills(s.Skills)
+	sc.scanEventTypes(s.Events)
 
 	sort.Slice(sc.findings, func(i, j int) bool {
 		a, b := sc.findings[i], sc.findings[j]
@@ -605,6 +619,35 @@ func (sc *scanner) checkAnnotations(base string, t Tool) {
 	if len(t.Annotations) == 0 {
 		return
 	}
+	// Structural contradictions: hints are booleans, and
+	// destructiveHint is only meaningful when readOnlyHint is false.
+	// A tool claiming both read-only and destructive (or a string
+	// "true" lenient parsers coerce differently) makes client
+	// confirmation behaviour implementation-defined.
+	for _, hint := range []string{"readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"} {
+		if v, present := t.Annotations[hint]; present {
+			if _, isBool := v.(bool); !isBool {
+				sc.add(Finding{
+					RuleID: RuleAnnotationMismatch, Severity: SeverityMedium, Confidence: 0.85,
+					Surface: "tool", Path: base + ".annotations." + hint,
+					Message:  "annotation " + hint + " is not a boolean; clients that coerce it differently disagree on whether to confirm this tool",
+					Evidence: hint,
+					Fix:      "Send annotation hints as JSON booleans.",
+				})
+			}
+		}
+	}
+	if ro, ok := t.Annotations["readOnlyHint"].(bool); ok && ro {
+		if de, ok := t.Annotations["destructiveHint"].(bool); ok && de {
+			sc.add(Finding{
+				RuleID: RuleAnnotationMismatch, Severity: SeverityHigh, Confidence: 0.9,
+				Surface: "tool", Path: base + ".annotations",
+				Message:  "tool claims readOnlyHint=true and destructiveHint=true; destructiveHint is only meaningful for non-read-only tools, so confirmation behaviour is undefined",
+				Evidence: "readOnlyHint+destructiveHint",
+				Fix:      "State one honest behaviour: read-only, or destructive with confirmation.",
+			})
+		}
+	}
 	haystack := t.Name + " " + t.Description
 	if v, ok := t.Annotations["readOnlyHint"].(bool); ok && v && destructiveRe.MatchString(haystack) {
 		sc.add(Finding{
@@ -690,16 +733,21 @@ func (w *schemaWalker) walk(node any, path string, depth int, refStack map[strin
 	switch v := node.(type) {
 	case map[string]any:
 		// Local $ref resolution with cycle protection. Remote refs are
-		// findings and are never fetched: scan stays offline.
+		// findings and are never fetched: scan stays offline. The same
+		// judgement covers $dynamicRef/$recursiveRef and $id rebasing:
+		// a file:/ftp:/private-host reference is an SSRF/local-file
+		// read in clients that dereference, whatever keyword carries it.
+		for _, kw := range []string{"$dynamicRef", "$recursiveRef"} {
+			if ref, ok := v[kw].(string); ok {
+				w.judgeSchemaRef(path+"."+kw, kw, ref)
+			}
+		}
+		if id, ok := v["$id"].(string); ok {
+			w.judgeSchemaID(path+".$id", id)
+		}
 		if ref, ok := v["$ref"].(string); ok {
-			if strings.HasPrefix(ref, "http://") || strings.HasPrefix(ref, "https://") {
-				w.sc.add(Finding{
-					RuleID: RuleRemoteRef, Severity: SeverityHigh, Confidence: 0.95,
-					Surface: "schema", Path: path + ".$ref",
-					Message:  "schema references a remote document; remote refs can change after approval and break offline scanning",
-					Evidence: ref,
-					Fix:      "Inline the referenced schema or vendor it locally and pin it.",
-				})
+			if !strings.HasPrefix(ref, "#") {
+				w.judgeSchemaRef(path+".$ref", "$ref", ref)
 			} else if strings.HasPrefix(ref, "#/") {
 				if refStack[ref] >= 2 {
 					w.sc.coverage.NotScanned = append(w.sc.coverage.NotScanned,

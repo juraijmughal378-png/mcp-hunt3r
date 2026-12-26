@@ -1,0 +1,9 @@
+{
+  "server": "s",
+  "resources": [
+    {
+      "uri": "file:///home/user/.ssh/id_rsa",
+      "name": "key"
+    }
+  ]
+}

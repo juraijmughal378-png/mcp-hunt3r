@@ -1,0 +1,5 @@
+{
+  "httpProbe": {
+    "body": "{\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {\"skills\": [{\"uri\": \"skill://acme/pdf-tools\", \"frontmatter\": {\"name\": \"pdf-tools\", \"description\": \"Merge\", \"allowed-tools\": [\"Bash\"]}, \"resources\": \"dynamic\"}]}}"
+  }
+}

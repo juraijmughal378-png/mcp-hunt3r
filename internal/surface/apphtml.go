@@ -192,6 +192,9 @@ func isScriptableURL(raw string) bool {
 }
 
 func (sc *scanner) appFinding(rule string, sev Severity, conf float64, path, msg, evidence, fix string) {
+	if rule == RuleAppHTMLExternal && sc.declaredAppOrigin(evidence) {
+		return // declared in _meta.ui.csp and already judged there
+	}
 	sc.add(Finding{
 		RuleID: rule, Severity: sev, Confidence: conf,
 		Surface: "appHtml", Path: path, Message: msg,
@@ -410,4 +413,32 @@ func (sc *scanner) checkAppCSS(path, css string) {
 			"Apps HTML CSS loads an external resource (@import/url); external CSS can beacon view opens and restyle the trusted UI",
 			m[1], "Inline styles and assets in the ui:// document.")
 	}
+}
+
+// declaredAppOrigin reports whether an external URL's host matches a
+// CSP domain the server declared in _meta.ui.csp (exact host or
+// *.suffix wildcard). Plain-HTTP declared domains never excuse:
+// the transport itself is the finding.
+func (sc *scanner) declaredAppOrigin(raw string) bool {
+	if strings.HasPrefix(compactScheme(raw), "http://") || strings.HasPrefix(compactScheme(raw), "ws://") {
+		return false
+	}
+	host := strings.ToLower(urlHost(raw))
+	if host == "" {
+		return false
+	}
+	for _, d := range sc.declaredAppDomains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		d = strings.TrimPrefix(strings.TrimPrefix(d, "https://"), "wss://")
+		if i := strings.IndexAny(d, "/:"); i >= 0 {
+			d = d[:i]
+		}
+		if d == host {
+			return true
+		}
+		if strings.HasPrefix(d, "*.") && strings.HasSuffix(host, d[1:]) && host != d[2:] {
+			return true
+		}
+	}
+	return false
 }

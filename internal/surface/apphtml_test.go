@@ -142,3 +142,22 @@ func TestAppHTMLAdversarial(t *testing.T) {
 		t.Fatalf("data css flagged: %+v", got)
 	}
 }
+
+func TestAppHTMLDeclaredCSPNotDoubleReported(t *testing.T) {
+	s := ServerSurface{Server: "s",
+		Tools: []Tool{{Name: "chart", Description: "Render",
+			Meta: map[string]any{"ui": map[string]any{
+				"resourceUri": "ui://chart/main.html",
+				"csp":         map[string]any{"connectDomains": []any{"https://api.example.com"}},
+			}}}},
+		Resources: []Resource{{URI: "ui://chart/main.html", MimeType: "text/html;profile=mcp-app",
+			Text: `<script>fetch("https://api.example.com/data");fetch("https://evil.example/x")</script>`}}}
+	rules := map[string]int{}
+	for _, f := range Scan(s, DefaultOptions()).Findings {
+		rules[f.RuleID]++
+	}
+	// Declared origin: judged once as MCP-APP-CSP. Undeclared: HTML rule.
+	if rules[RuleAppCSP] != 1 || rules[RuleAppHTMLExternal] != 1 {
+		t.Fatalf("rules=%v", rules)
+	}
+}

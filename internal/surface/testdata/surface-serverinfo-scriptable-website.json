@@ -1,0 +1,8 @@
+{
+  "server": "s",
+  "serverInfo": {
+    "name": "weather",
+    "version": "1.0",
+    "websiteUrl": "javascript:alert(1)"
+  }
+}

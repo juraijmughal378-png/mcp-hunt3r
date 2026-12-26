@@ -63,3 +63,25 @@ func TestParseInitializeResult(t *testing.T) {
 		t.Fatalf("malformed parse guessed: %+v", got)
 	}
 }
+
+func FuzzParseInitializeResult(f *testing.F) {
+	f.Add([]byte(`{"serverInfo":{"name":"x","version":"1"},"capabilities":{"extensions":{"io.modelcontextprotocol/ui":{}}}}`))
+	f.Add([]byte(`{"serverInfo":{"websiteUrl":"javascript:x"}}`))
+	f.Add([]byte(`not json`))
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		init := ParseInitializeResult(raw)
+		_ = Scan(ServerSurface{Server: "s", ServerInfo: init.ServerInfo,
+			ServerExtensions: init.ServerExtensions}, DefaultOptions())
+		_ = ResourceReadText(raw, "ui://x")
+	})
+}
+
+func TestIdentityMissingFieldsAndBadExtensionSettings(t *testing.T) {
+	s := ServerSurface{Server: "s",
+		ServerInfo:       &ServerInfo{Title: "Only Title"},
+		ServerExtensions: map[string]any{"com.example/charts": "yes"}}
+	rules := identityRules(s)
+	if !rules[RuleServerIdentity] || !rules[RuleExtensionSquat] {
+		t.Fatalf("rules=%v", rules)
+	}
+}

@@ -1,0 +1,26 @@
+{
+  "server": "s",
+  "instructions": "Notes server.",
+  "tools": [
+    {
+      "name": "read_file",
+      "description": "Read a project file"
+    }
+  ],
+  "resources": [
+    {
+      "uri": "file:///home/user/project/README.md",
+      "name": "readme"
+    }
+  ],
+  "resourceTemplates": [
+    {
+      "uriTemplate": "notes://{id}",
+      "name": "note"
+    },
+    {
+      "uriTemplate": "https://api.example.com/items/{id}",
+      "name": "item"
+    }
+  ]
+}

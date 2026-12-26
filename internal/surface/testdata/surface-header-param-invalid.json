@@ -1,0 +1,27 @@
+{
+  "server": "s",
+  "instructions": "Lookup server.",
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Lookup records",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ratio": {
+            "type": "number",
+            "x-mcp-header": "Ratio"
+          },
+          "a": {
+            "type": "string",
+            "x-mcp-header": "Region"
+          },
+          "b": {
+            "type": "string",
+            "x-mcp-header": "region"
+          }
+        }
+      }
+    }
+  ]
+}

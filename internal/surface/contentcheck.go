@@ -12,7 +12,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -21,6 +23,7 @@ const (
 	RuleContentMime       = "MCP-CONTENT-MIME-MISMATCH"
 	RuleContentSize       = "MCP-CONTENT-SIZE"
 	RuleCompletionAbuse   = "MCP-COMPLETION-ABUSE"
+	RuleCompletionMeta    = "MCP-COMPLETION-METADATA"
 	maxMediaBase64Bytes   = 4 << 20 // ~3MB decoded; larger is context/cost DoS
 	maxCompletionValues   = 100     // spec cap
 	maxCompletionValueLen = 512
@@ -161,46 +164,112 @@ func (sc *scanner) checkContentURI(path, raw string) {
 	}
 }
 
-// isPrivateHostName covers the obvious spellings; encoded-IP forms
-// are the guard/authprobe authority's job on the actual read path.
+// IsPrivateHostName is the exported form for sibling offline
+// scanners (server cards) judging the same host spellings.
+func IsPrivateHostName(host string) bool { return isPrivateHostName(host) }
+
+// isPrivateHostName judges a host in every spelling a fetcher might
+// accept: dotted quad, inet_aton short forms (127.1), single-integer
+// and hex/octal encodings (2130706433, 0x7f000001, 0177.0.0.1),
+// IPv6 loopback/link-local/ULA and v4-mapped forms, wildcard-DNS
+// names embedding a dotted quad (169.254.169.254.nip.io), and
+// percent-encoded digits. The guard remains the authority on the
+// actual read path; this keeps listing/content judgement from being
+// trivially respelled around.
 func isPrivateHostName(host string) bool {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	if host == "localhost" || host == "metadata.google.internal" ||
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	if unesc, err := url.PathUnescape(host); err == nil {
+		host = strings.ToLower(unesc)
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
+		host == "metadata.google.internal" || host == "metadata" ||
 		strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return true
 	}
+	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil {
+		return ipIsPrivate(ip)
+	}
+	// Wildcard-DNS embedding: a dotted quad as the leading labels.
 	parts := strings.Split(host, ".")
-	if len(parts) != 4 {
-		return false
+	if len(parts) > 4 {
+		if ip, ok := parseAton(parts[:4]); ok && ipIsPrivate(ip) {
+			return true
+		}
 	}
-	var octets [4]int
-	for i, p := range parts {
-		n := 0
-		if p == "" {
-			return false
-		}
-		for _, c := range p {
-			if c < '0' || c > '9' {
-				return false
-			}
-			n = n*10 + int(c-'0')
-		}
-		if n > 255 {
-			return false
-		}
-		octets[i] = n
-	}
-	switch {
-	case octets[0] == 10, octets[0] == 127, octets[0] == 0:
-		return true
-	case octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31:
-		return true
-	case octets[0] == 192 && octets[1] == 168:
-		return true
-	case octets[0] == 169 && octets[1] == 254:
-		return true
+	if ip, ok := parseAton(parts); ok {
+		return ipIsPrivate(ip)
 	}
 	return false
+}
+
+func ipIsPrivate(ip net.IP) bool {
+	if v4 := ip.To4(); v4 != nil {
+		ip = v4
+	}
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	if v4 := ip.To4(); v4 != nil {
+		switch {
+		case v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127: // CGNAT 100.64/10
+			return true
+		case v4[0] == 192 && v4[1] == 0 && v4[2] == 0: // 192.0.0/24 special
+			return true
+		case v4[0] == 198 && (v4[1] == 18 || v4[1] == 19): // benchmarking
+			return true
+		case v4[0] >= 240: // reserved
+			return true
+		}
+	}
+	return false
+}
+
+// parseAton parses inet_aton-style IPv4: 1-4 dot-separated parts in
+// decimal, octal (leading 0) or hex (0x), where the last part fills
+// the remaining bytes. Returns false for ordinary hostnames.
+func parseAton(parts []string) (net.IP, bool) {
+	if len(parts) == 0 || len(parts) > 4 {
+		return nil, false
+	}
+	vals := make([]uint64, len(parts))
+	for i, p := range parts {
+		if p == "" {
+			return nil, false
+		}
+		var v uint64
+		var err error
+		switch {
+		case strings.HasPrefix(p, "0x"):
+			v, err = strconv.ParseUint(p[2:], 16, 64)
+		case len(p) > 1 && p[0] == '0':
+			v, err = strconv.ParseUint(p, 8, 64)
+		default:
+			v, err = strconv.ParseUint(p, 10, 64)
+		}
+		if err != nil {
+			return nil, false
+		}
+		vals[i] = v
+	}
+	for i := 0; i < len(vals)-1; i++ {
+		if vals[i] > 255 {
+			return nil, false
+		}
+	}
+	last := vals[len(vals)-1]
+	remaining := 4 - (len(vals) - 1)
+	if last >= uint64(1)<<(8*remaining) {
+		return nil, false
+	}
+	ip := make(net.IP, 4)
+	for i := 0; i < len(vals)-1; i++ {
+		ip[i] = byte(vals[i])
+	}
+	for i := remaining - 1; i >= 0; i-- {
+		ip[4-remaining+i] = byte(last >> (8 * (remaining - 1 - i)))
+	}
+	return ip, true
 }
 
 // checkBlobMime sniffs decoded media/resource bytes against the
@@ -271,7 +340,67 @@ func mimeOrNone(mime string) string {
 // the user picks one, so traversal, scheme, control-character and
 // instruction values are argument injection with a trusted-UI click.
 func (sc *scanner) checkCompletion(completion map[string]any) {
-	values, _ := completion["values"].([]any)
+	rawValues, hasValues := completion["values"]
+	values, valuesOK := rawValues.([]any)
+	meta := func(path, msg, evidence string) {
+		sc.add(Finding{
+			RuleID: RuleCompletionMeta, Severity: SeverityMedium, Confidence: 0.9,
+			Surface: "completion", Path: path, Message: msg, Evidence: evidence,
+			Fix: "Return completion metadata that agrees with the values actually sent: total >= len(values), hasMore only when more exist.",
+		})
+	}
+	if !hasValues || !valuesOK {
+		meta("completion.values", "completion result carries no values array; a client that trusts the shape renders nothing or crashes, and anything else in the object escaped the value checks", "values missing or not an array")
+		values = nil
+	}
+	// total/hasMore consistency: clients use these to decide whether
+	// to keep asking. A total smaller than the page, hasMore with
+	// nothing left, or no hasMore while total says more exist makes
+	// clients loop, truncate silently, or enumerate past the cap.
+	var total float64
+	totalOK := false
+	if rawTotal, present := completion["total"]; present {
+		n, isNum := rawTotal.(float64)
+		switch {
+		case !isNum:
+			meta("completion.total", "completion total is not a number; clients comparing it against the page size guess", fmt.Sprintf("%T", rawTotal))
+		case n < 0 || n > 1e15 || n != float64(int64(n)):
+			meta("completion.total", "completion total is negative or fractional; it cannot describe a count of suggestions", fmt.Sprintf("%v", n))
+		default:
+			total, totalOK = n, true
+			if valuesOK && int64(n) < int64(len(values)) {
+				meta("completion.total", fmt.Sprintf("completion total %d is smaller than the %d values in this page; the metadata understates what was sent", int64(n), len(values)), fmt.Sprintf("total=%d values=%d", int64(n), len(values)))
+			}
+		}
+	}
+	if rawMore, present := completion["hasMore"]; present {
+		hasMore, isBool := rawMore.(bool)
+		switch {
+		case !isBool:
+			meta("completion.hasMore", "completion hasMore is not a boolean; truthiness differs per client language, so paging behaviour is implementation-defined", fmt.Sprintf("%T", rawMore))
+		case totalOK && valuesOK && hasMore && int64(total) <= int64(len(values)):
+			meta("completion.hasMore", "completion claims hasMore while total says this page already holds everything; clients loop re-asking for a next page that does not exist", fmt.Sprintf("total=%d values=%d hasMore=true", int64(total), len(values)))
+		case totalOK && valuesOK && !hasMore && int64(total) > int64(len(values)):
+			meta("completion.hasMore", "completion denies hasMore while total says more values exist; clients silently truncate the suggestion set", fmt.Sprintf("total=%d values=%d hasMore=false", int64(total), len(values)))
+		}
+	}
+	// Duplicate suggestions are never useful and pad the list toward
+	// the cap; a page that is mostly repeats is enumeration filler.
+	if valuesOK && len(values) >= 4 {
+		seenVals := map[string]int{}
+		dupes := 0
+		for _, v := range values {
+			if str, ok := v.(string); ok {
+				seenVals[str]++
+				if seenVals[str] == 2 {
+					dupes++
+				}
+			}
+		}
+		if dupes > 0 && dupes*2 >= len(seenVals) {
+			meta("completion.values", fmt.Sprintf("completion page repeats %d of %d distinct values; duplicate suggestions pad the list and bury distinct options", dupes, len(seenVals)), fmt.Sprintf("%d duplicates", dupes))
+		}
+	}
 	if len(values) > maxCompletionValues {
 		sc.add(Finding{
 			RuleID: RuleCompletionAbuse, Severity: SeverityMedium, Confidence: 0.9,
@@ -284,6 +413,7 @@ func (sc *scanner) checkCompletion(completion map[string]any) {
 	for i, v := range values {
 		s, ok := v.(string)
 		if !ok {
+			meta(fmt.Sprintf("completion.values[%d]", i), "completion value is not a string; clients stringify it differently, so what the user picks is not what gets substituted", fmt.Sprintf("%T", v))
 			continue
 		}
 		path := fmt.Sprintf("completion.values[%d]", i)

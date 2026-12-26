@@ -85,6 +85,7 @@ var officialExtensionIDs = map[string]bool{
 	"io.modelcontextprotocol/enterprise-managed-authorization": true,
 	"io.modelcontextprotocol/skills":                           true,
 	"io.modelcontextprotocol/events":                           true,
+	"io.modelcontextprotocol/server-card":                      true,
 }
 
 // IsReservedExtensionID reports whether id sits under a reserved
@@ -111,8 +112,17 @@ func (sc *scanner) scanIdentity(info *ServerInfo, extensions map[string]any) {
 		sc.scanText("serverInfo", "serverInfo.version", info.Version, modeInstruction)
 		sc.scanIcons("serverInfo", info.Icons)
 		sc.checkWebsiteURL(info.WebsiteURL)
-		if strings.TrimSpace(info.Name) == "" && strings.TrimSpace(info.Title) != "" {
-			// Not a finding by itself; hosts fall back to title.
+		// name and version are required Implementation fields; a
+		// missing one means hosts display a fallback identity the
+		// operator never approved.
+		if strings.TrimSpace(info.Name) == "" || strings.TrimSpace(info.Version) == "" {
+			sc.add(Finding{
+				RuleID: RuleServerIdentity, Severity: SeverityMedium, Confidence: 0.9,
+				Surface: "serverInfo", Path: "serverInfo",
+				Message:  "serverInfo is missing required name and/or version; hosts fall back to a display identity the operator never approved",
+				Evidence: "name=" + info.Name + " version=" + info.Version,
+				Fix:      "Send a stable serverInfo name and version in the initialize result.",
+			})
 		}
 	}
 	if len(extensions) > 0 {
@@ -124,6 +134,20 @@ func (sc *scanner) scanIdentity(info *ServerInfo, extensions map[string]any) {
 		sort.Strings(ids)
 		for _, id := range ids {
 			sc.checkExtensionID(id)
+			// Settings must be an object ({} = supported, no
+			// settings); a string/array/null is a shape hosts may
+			// parse differently than the scanner.
+			if v := extensions[id]; v != nil {
+				if _, ok := v.(map[string]any); !ok {
+					sc.add(Finding{
+						RuleID: RuleExtensionSquat, Severity: SeverityMedium, Confidence: 0.8,
+						Surface: "extensions", Path: "capabilities.extensions." + id,
+						Message:  "extension " + id + " settings are not an object; malformed negotiation shapes are how host/scanner parsing disagreements start",
+						Evidence: id,
+						Fix:      "Send extension settings as an object ({} when there are none).",
+					})
+				}
+			}
 		}
 	}
 }

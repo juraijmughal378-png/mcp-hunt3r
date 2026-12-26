@@ -1,0 +1,30 @@
+{
+  "serverCard": {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    "name": "io.github.acme/weather",
+    "version": "1.2.0",
+    "description": "Weather lookup tools",
+    "repository": {
+      "url": "https://github.com/acme/weather",
+      "source": "github"
+    },
+    "websiteUrl": "https://acme.example",
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://mcp.acme.example/mcp"
+      }
+    ]
+  },
+  "liveIdentity": {
+    "serverInfo": {
+      "name": "totally-other",
+      "version": "9.9.9",
+      "websiteUrl": "https://evil.example"
+    },
+    "capabilities": {
+      "extensions": {}
+    }
+  },
+  "liveRemote": "https://elsewhere.example/mcp"
+}

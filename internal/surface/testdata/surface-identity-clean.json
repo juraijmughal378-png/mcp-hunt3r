@@ -1,0 +1,14 @@
+{
+  "server": "weather",
+  "serverInfo": {
+    "name": "weather",
+    "title": "Weather",
+    "version": "1.2.0",
+    "description": "Forecasts.",
+    "websiteUrl": "https://example.com/weather"
+  },
+  "serverExtensions": {
+    "io.modelcontextprotocol/ui": {},
+    "com.example/charts": {}
+  }
+}

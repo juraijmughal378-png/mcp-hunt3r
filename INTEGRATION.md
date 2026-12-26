@@ -106,7 +106,8 @@ and the GitHub push — project owner's word.
 
 ## Update 2026-12-25 (make-up extra-work session)
 
-New commands wired in `run()` alongside the above: `registry`
+New commands wired in `run()` alongside the above: `server-card`
+(offline Server Card / AI Catalog scan), `registry`
 (offline registry-dump scan), `inventory` (cross-config
 shadow-server inventory, `--discover`/`--allowlist`) and `replay`
 (recorded streamable-HTTP response scan). Unified `scan` also runs
@@ -124,3 +125,19 @@ Benchmark corpus: 288 labelled cases, 85 rule IDs,
 precision/recall/F1 1.000 on own labels. 23 packages, 197 test/fuzz
 functions. Nothing shared with Bug Bounty Buddy from this session,
 no push/tag; sharing/push remain the owner's call.
+
+- Apps HTML / identity / extensions: probes collect initialize
+  serverInfo + declared extensions and fetch ui:// resources
+  (bounded) for HTML content scanning; the guard blocks mid-session
+  identity mutation and unnegotiated extension behaviour.
+
+## Update 2026-12-26 (subscriptions + discover session)
+
+subscriptions/listen filter enforcement in guard + replay
+(MCP-SUBSCRIPTION-FILTER), server/discover consistency, resultType
+and era confusion (MCP-DISCOVER-CONSISTENCY / MCP-RESULT-TYPE /
+MCP-ERA-CONFUSION), removed-method era probe in the explicit HTTP
+probe. Benchmark corpus: 390 labelled cases, precision/recall/F1
+1.000 on own labels. 25 packages, 302 test/fuzz functions.
+Progress note shared with Bug Bounty Buddy; file batch held per
+batch sequencing, no push/tag (owner's call).

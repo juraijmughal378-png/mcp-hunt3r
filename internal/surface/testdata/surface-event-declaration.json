@@ -1,0 +1,20 @@
+{
+  "server": "s",
+  "events": [
+    {
+      "name": "alerts",
+      "description": "Alerts",
+      "delivery": [
+        "poll",
+        "carrier-pigeon"
+      ]
+    },
+    {
+      "name": "alerts",
+      "description": "Alerts again",
+      "delivery": [
+        "push"
+      ]
+    }
+  ]
+}

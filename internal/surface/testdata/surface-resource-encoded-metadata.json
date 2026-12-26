@@ -1,0 +1,9 @@
+{
+  "server": "s",
+  "resources": [
+    {
+      "uri": "https://2852039166/latest/meta-data/",
+      "name": "meta"
+    }
+  ]
+}

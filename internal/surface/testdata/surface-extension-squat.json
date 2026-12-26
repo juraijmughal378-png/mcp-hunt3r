@@ -1,0 +1,6 @@
+{
+  "server": "s",
+  "serverExtensions": {
+    "io.modelcontextprotocol-ui/charts": {}
+  }
+}

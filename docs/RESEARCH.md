@@ -80,28 +80,64 @@ resourceUri, CSP grants vs the default no-network policy, device
 permissions, app-only destructive tools). Pins now hash the full
 tool identity incl. _meta, so swapping an Apps UI after approval
 is a rug pull. Corpus 294 -> 312 cases, precision/recall/F1 1.000
-on own labels. Not yet encoded, with reasons: Apps HTML content
-scanning (needs fetched ui:// resources in the surface; the
-declaration is judged, the HTML is not), extension-negotiation
-squatting (no authoritative official extension-ID registry to
-allowlist against), serverInfo impersonation (FP-prone without a
-known-vendor list), image/audio semantic injection (OCR/ASR is
-outside the zero-dependency core; structural checks only).
+on own labels. (Apps HTML, extension and serverInfo gaps from this
+pass were encoded in the later session below.)
+
+## Apps HTML, identity and extensions (2026-12-25, later session)
+
+The three documented gaps above are now encoded. Probes fetch ui://
+resources (max 8, explicit probe only, failures as coverage notes)
+and scan the HTML: external script/iframe/object/embed/form-action/
+formaction loads, JS fetch/beacon/WebSocket/EventSource and dynamic
+.src/.href assignment to absolute origins, CSS @import/url() loads,
+tracking media, anchor ping beacons, hidden external iframes,
+srcdoc-nested documents, password/OTP/credential-like fields, and
+meta-refresh/base-href/scriptable-URI navigation
+(MCP-APP-HTML-EXTERNAL/-CREDENTIAL/-NAVIGATION). Verified against
+the Apps spec (SEP-1865, 2026-01-26): default CSP is no-network with
+inline script/style and data: media allowed, so inline UI stays
+clean; form behaviour is unspecified in the spec, so only external
+form targets are judged, never forms as such. Initialize identity is
+collected by both probes and replay: serverInfo text poison-scanned,
+websiteUrl judged (scriptable/file/private/plain-HTTP), icons via
+the icon rule. Extension ids are judged against the official list
+from the extensions overview (ui, tasks, oauth-client-credentials,
+enterprise-managed-authorization, skills, events; server-card
+status unsettled and not allowlisted): reserved-prefix claims and
+look-alike/malformed ids flag, declaration alone never does. The
+guard records the first identity and blocks mid-session mutation
+(legacy initialize result and modern _meta serverInfo), and blocks
+extension _meta behaviour the client never negotiated. Corpus
+312 -> 326, precision/recall/F1 1.000 on own labels. Still not
+encoded: serverInfo vendor impersonation (no defensible vendor
+list), image/audio semantic injection (OCR/ASR outside the core).
+
+## Server Cards, Skills, Events, listing integrity (2026-12-26)
+
+Primary-source pass: SEP-2127 is Final (extension
+io.modelcontextprotocol/server-card; card format still
+experimental/pre-release, no .well-known card path — AI Catalog at
+/.well-known/ai-catalog.json plus <mcp-url>/server-card). Offline
+`server-card` scan encodes the defensible subset: schema/name/
+version shape, remote URL and secret-default judgement, namespace
+vs repository, inline-catalog extensionsInfo trust. Missing card/
+remotes are never findings. Skills (SEP-2640, beta) and Events
+(SEP-3415, beta) shapes are stable enough for the encoded subset:
+skill permission frontmatter, manifest containment/digests/dynamic,
+event webhook SSRF/secret checks and payload injection. Pagination
+spec check found two real bugs: empty-string nextCursor is a valid
+cursor (was treated as end), and malformed nextCursor silently
+truncated collection (now a recorded failure). Listing duplicates
+and listed resource URIs were previously unjudged.
 
 ## Next candidates
 
-1. **Apps HTML content scan**: fetch ui:// resources in the probe
-   and scan the HTML (external scripts, credential forms, baked
-   secrets) — declaration rules exist, content rules do not.
-2. **Extension negotiation**: reserved-prefix extension claims and
-   extension behaviour without client negotiation, once an official
-   extension-ID allowlist can be maintained honestly.
-3. **serverInfo identity**: mid-session identity mutation in the
-   guard; impersonation heuristics only with a defensible
-   known-vendor list.
-4. **Logging flood/severity abuse**: notifications/message rate and
-   fake emergency/alert social engineering in the guard.
-5. **Live Snyk head-to-head**: still blocked on token + consent.
+1. **Live Snyk head-to-head**: still blocked on token + consent.
+2. **OAuth/CIMD metadata consistency**: PRM resource/issuer exact
+   match, CIMD client_id self-reference and secret publication,
+   challenge scope vs scopes_supported (research pass 2026-12-26).
+3. **Header/body routing mismatch + Origin** active probe, and
+   completion-metadata consistency (total/hasMore/duplicates).
 
 ## Advisory table growth (2026-12-25)
 
@@ -144,3 +180,68 @@ package to match; revisit only if the table gains a github
 ecosystem, and never map them onto a same-named registry package);
 chrome-devtools-mcp later GHSAs and the Dec 2026 reference-server
 GHSA batches (secondary sources only).
+
+## Error channel, reconciliation, schema refs, MRTR/cache (2026-12-26)
+
+Research pass ranked protocol-state surfaces competitors do not
+inspect. Encoded: guard error-object injection/secret/malformed
+(error text is model-visible; previously only -32042 was judged,
+and result+error responses plus unparseable fail-closed lines were
+forwarded); Server Card vs live handshake reconciliation
+(name/version/website/extensionsInfo/remotes, absence never a
+mismatch); schema $ref hardening beyond http(s) ($dynamicRef,
+file/relative/private refs, $id rebasing; fragment refs and https
+$id clean); MRTR requestState (unsigned security-field JSON,
+tampered retry state/keys, round cap) and cacheScope/ttlMs
+(public input_required or account-private content). Corpus
+351 -> 367, precision/recall/F1 1.000 on own labels. Skills/Events
+live collection and card reconciliation from the previous next-list
+are done; remaining candidates above.
+
+## Header/body routing, Origin, completion metadata (2026-12-26)
+
+Primary spec sources (2026-07-28 streamable HTTP + completion):
+every modern POST carries MCP-Protocol-Version equal to
+params._meta protocolVersion, Mcp-Method mirroring the JSON-RPC
+method, and Mcp-Name for tools/call, prompts/get, resources/read;
+mismatch must be HTTP 400 / -32020 so a gateway cannot authorise on
+one value while the server executes another. Origin must be
+validated on all connections (present+invalid => 403, the
+DNS-rebinding defence; missing Origin is not itself a violation).
+Modern transport has no sessions (Mcp-Session-Id removed) and GET
+must be 405. x-mcp-header may mirror only string/integer/boolean
+arguments reachable through properties, with valid unique header
+names; sensitive parameters must not be annotated because
+intermediaries read headers. Completion total/hasMore consistency
+(total < page, hasMore contradicting total) is semantically implied
+rather than a spelled-out MUST equation, so findings are worded as
+inconsistent metadata; hasMore with unknown total is valid and
+duplicate values are judged only when they dominate the page.
+Encoded as MCP-HTTP-ORIGIN, MCP-HTTP-HEADER-MISMATCH,
+MCP-HEADER-PARAM-SECRET/-INVALID and MCP-COMPLETION-METADATA.
+Corpus 367 -> 376, precision/recall/F1 1.000 on own labels.
+
+## Subscriptions + discover consistency (2026-12-26)
+
+Primary spec sources (draft/2026-07-28 subscriptions + versioning,
+SEP-2575 stateless lifecycle): subscriptions/listen carries a
+notifications filter (tools/prompts/resourcesListChanged,
+resourceSubscriptions URIs; only explicit true/listed URIs opt in);
+the server MUST send notifications/subscriptions/acknowledged first
+with the honoured subset, MUST NOT send unrequested types, and tags
+every notification with _meta subscriptionId = the listen request
+id. resources/updated may name a sub-resource of a subscribed URI.
+Progress/logging are request-scoped and do not belong on the listen
+stream. server/discover is mandatory modern, returns
+supportedVersions/capabilities/instructions plus required
+ttlMs/cacheScope, with serverInfo only in _meta; unsupported
+version is -32022 with data.supported, missing client capability
+-32021 with data.requiredCapabilities. Encoded as
+MCP-SUBSCRIPTION-FILTER, MCP-DISCOVER-CONSISTENCY, MCP-RESULT-TYPE
+and MCP-ERA-CONFUSION (server-initiated requests removed modern;
+dual-era initialize sessions exempt). Not encoded: subscription
+authorisation-oracle probing (acking URIs the caller cannot read)
+needs an active probe with a canary URI the operator owns; resultType
+absence is judged only on list/read/get-shaped results once a modern
+session is established, to avoid flagging extension results.
+Corpus 376 -> 390, precision/recall/F1 1.000 on own labels.

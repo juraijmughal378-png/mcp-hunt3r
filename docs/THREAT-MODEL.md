@@ -23,11 +23,21 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Registry-listing abuse (MCP04/MCP09) | offline dump scan (`registry`): deleted/deprecated entries, namespace impersonation, secret defaults, shell runtimes, duplicate shadowing, stale/rolled-back `isLatest`, tampered dump metadata |
 | Hostile HTTP responses | recorded-response replay (`replay`) + probe parser hardening: duplicate IDs, result+error, poisoned error/content text, mid-response list_changed |
 | Context over-sharing (MCP10) | context-exhaustion caps, semantic pollution, result size caps, sampling includeContext checks |
+| Listing shadowing / discovery identity | duplicate-entry, resource-URI and invalid-name rules; offline Server Card/catalog scan (namespace, secret defaults, private remotes, inline extensionsInfo); skills manifest/permission rules |
+| Event/webhook abuse | guard blocks webhook subscriptions to non-https/private hosts or weak secrets, drops instruction-bearing event payloads, caps progress/list_changed/updated floods |
 | Client-capability abuse | elicitation/sampling/roots rules offline and live in the guard proxy (decline / -32601 / filtered roots), capability-escalation and rate caps, MRTR and -32042 inspection |
 | Icon injection | SVG icon active-content scan (script/handlers/external refs), scriptable-scheme rejection |
 | Argument/flag injection (CWE-88) | guard dangerous-flag argument check |
 | Content-block smuggling | guard/replay extraction of every result shape (embedded resource/blob, resource_link, structuredContent, prompt messages, completion, _meta); MCP-CONTENT-LINK / -MIME-MISMATCH / -SIZE / -ANNOTATION, MCP-COMPLETION-ABUSE |
-| _meta / MCP Apps abuse | _meta poison + reserved-key spoofing scan; Apps resourceUri/CSP/permissions/visibility rules (MCP-APP-*) |
+| _meta / MCP Apps abuse | _meta poison + reserved-key spoofing scan; Apps resourceUri/CSP/permissions/visibility rules (MCP-APP-*); fetched ui:// HTML content scan (external loads, credential fields, navigation hijack) |
+| Identity / extension abuse | serverInfo scan + mid-session mutation block; reserved/look-alike extension ids; unnegotiated extension behaviour in the guard |
+| Error-channel injection | guard scans every error message/data like a result (MCP-GUARD-ERROR-*), blocks result+error responses, drops unparseable lines fail-closed |
+| Card-vs-live impersonation | `server-card --live` reconciliation of name/version/website/extensionsInfo/remotes against the handshake (MCP-SERVER-CARD-MISMATCH) |
+| Schema-ref dereference | $ref/$dynamicRef/$id judgement: file/relative/private/plain-HTTP refs flagged, fragment refs clean, never fetched |
+| Header/body routing + DNS rebinding | explicit probe: invalid-Origin must 403 (MCP-HTTP-ORIGIN); modern Mcp-Method/Mcp-Name/version header-body mismatch must 400/-32020 (MCP-HTTP-HEADER-MISMATCH); x-mcp-header credential mirroring (MCP-HEADER-PARAM-SECRET/-INVALID); completion total/hasMore consistency (MCP-COMPLETION-METADATA) |
+| Subscription push-channel abuse | guard enforces listen filter + ack-first subset, drops unrequested/mis-tagged notifications and progress/logging on the listen stream (MCP-SUBSCRIPTION-FILTER); replay same |
+| Discover/version confusion | supportedVersions/capabilities/cache-hint consistency, capability drift, -32022 vs discover, resultType discipline, modern era confusion (MCP-DISCOVER-CONSISTENCY / MCP-RESULT-TYPE / MCP-ERA-CONFUSION) |
+| MRTR state forgery / cache poisoning | unsigned security-field requestState, tampered retry state/keys, round cap (MCP-MRTR-STATE); public cacheScope on input_required/private content (MCP-CACHE-SCOPE) |
 
 ## Trust boundaries
 

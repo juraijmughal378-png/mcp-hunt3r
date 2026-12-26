@@ -2,6 +2,139 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- subscriptions/listen filter enforcement (MCP-SUBSCRIPTION-FILTER):
+  guard records the listen filter, requires the acknowledged subset
+  first (ack superset, duplicate ack, ack honouring undeclared
+  listChanged/subscribe capabilities all flagged), and drops
+  unrequested list_changed/resources/updated types, notifications
+  with missing/unknown subscriptionId, and request-scoped
+  progress/logging riding the listen stream. Sub-resource updates
+  and legacy sessions stay clean. Replay judges recorded ack/filter
+  the same way.
+- server/discover consistency (MCP-DISCOVER-CONSISTENCY,
+  MCP-RESULT-TYPE, MCP-ERA-CONFUSION): empty/malformed/duplicate or
+  pre-modern-only supportedVersions, missing capabilities or
+  required ttlMs/cacheScope, top-level serverInfo, capability/
+  version drift mid-session, -32022 data.supported contradicting
+  discover, bare -32021, unknown/missing modern resultType, and
+  server-initiated requests on a modern-only session (MRTR replaces
+  them; dual-era initialize sessions stay clean). Explicit HTTP
+  probe also checks removed legacy methods (ping, logging/setLevel,
+  resources/subscribe) are not honoured by a modern server.
+- Benchmark corpus 376 -> 390 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- Transport routing + Origin active probe: explicit HTTP probe now
+  sends an invalid-Origin tools/list (must be 403 in every revision;
+  MCP-HTTP-ORIGIN) and, on servers answering modern server/discover,
+  header/body mismatch probes (Mcp-Method, MCP-Protocol-Version vs
+  _meta, Mcp-Name; must be 400/-32020, MCP-HTTP-HEADER-MISMATCH),
+  plus modern session-id minting and GET-200 checks
+  (MCP-HTTP-PROTOCOL-ANOMALY). Read-only methods only; legacy and
+  auth-walled servers are inconclusive/not-checked, never flagged
+  for headers they never promised to mirror.
+- x-mcp-header argument mirroring scan: credential-shaped arguments
+  designated for Mcp-Param-* headers (MCP-HEADER-PARAM-SECRET) and
+  invalid annotations — number/object types, duplicate names,
+  bad header tokens, non-properties-reachable placement
+  (MCP-HEADER-PARAM-INVALID). authorName/tokenizer/region stay clean.
+- Completion metadata consistency (MCP-COMPLETION-METADATA):
+  total/hasMore disagreeing with the page, non-integer total,
+  non-boolean hasMore, missing/non-array values, non-string or
+  mostly-duplicate values. Unknown-total hasMore stays clean.
+- Benchmark corpus 367 -> 376 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- Guard error-object inspection: every server error's message/data is
+  now scanned like a result (MCP-GUARD-ERROR-INJECTION/-SECRET/
+  -MALFORMED) instead of only -32042 elicitation errors; a response
+  carrying both result and error is blocked, and unparseable lines
+  are dropped fail-closed in both directions instead of forwarded.
+- Server Card reconciliation: `server-card --live handshake.json
+  [--live-remote url]` compares card name/version/websiteUrl/
+  extensionsInfo/remotes against the live initialize/discover
+  identity (MCP-SERVER-CARD-MISMATCH); absence on either side is
+  never a mismatch.
+- Schema reference hardening: MCP-REMOTE-REF now covers
+  $dynamicRef/$recursiveRef, file:/ftp:/relative-traversal/
+  scheme-relative refs, private/metadata hosts, and $id rebasing
+  onto file/plain-HTTP/private origins. Fragment refs and https
+  $id/$schema stay clean.
+- MRTR/cache integrity: unsigned JSON requestState carrying
+  security fields, tampered retry requestState/inputResponses, and
+  >5 input_required rounds (MCP-MRTR-STATE); public cacheScope on
+  input_required or account-private content, unknown scope and
+  bad ttlMs (MCP-CACHE-SCOPE).
+- Tool annotation contradictions: readOnlyHint+destructiveHint and
+  non-boolean hints (MCP-ANNOTATION-MISMATCH).
+- OAuth discovery consistency (MCP-OAUTH-DISCOVERY-MISMATCH: PRM
+  resource vs connected server, AS issuer vs advertised servers;
+  origin-level resource identifiers stay clean) and CIMD client
+  metadata scan (MCP-CLIENT-METADATA: client_id self-reference,
+  published client_secret, shared-secret auth, wildcard/fragment/
+  plain-HTTP redirects).
+- Benchmark corpus 351 -> 367 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- Listing integrity: duplicate tool/prompt/resource/template
+  entries that shadow each other (MCP-DUPLICATE-ENTRY, incl.
+  case-only tool-name collisions and duplicate prompt arguments),
+  listed resource URIs/templates judged (MCP-RESOURCE-URI:
+  credential paths, scriptable schemes, embedded passwords,
+  private/metadata hosts in any IP encoding, variables in
+  scheme/host position; notes://{id} and project file:// resources
+  stay clean), and unaddressable tool names (MCP-INVALID-NAME).
+  Host judgement now covers inet_aton/hex/octal/integer IPs, IPv6
+  loopback/ULA/link-local, CGNAT and wildcard-DNS embeddings.
+- Pagination correctness: an empty-string nextCursor is a valid
+  opaque cursor and is now followed (previously treated as the
+  end); a non-string nextCursor or missing items key is a recorded
+  collection failure instead of a clean partial list
+  (collect.DecodePage, shared by stdio and HTTP probes).
+- Server Cards (SEP-2127): new offline `server-card` command scans
+  card documents and AI Catalog envelopes without fetching —
+  schema/name/version shape (MCP-SERVER-CARD-MALFORMED), plain-HTTP
+  or private/metadata remotes and host-variable templates
+  (MCP-SERVER-CARD-REMOTE), baked-in secret header/variable values
+  (MCP-SERVER-CARD-SECRET), io.github/io.gitlab namespace vs
+  repository mismatch (MCP-SERVER-CARD-NAMESPACE), and inline
+  catalog extensionsInfo trust (MCP-SERVER-CARD-TRUST).
+  io.modelcontextprotocol/server-card joins the official extension
+  ids. Cards remain advisory: reconcile against the live handshake.
+- Skills (SEP-2640) surface scan: permission-widening frontmatter
+  (MCP-SKILL-PERMISSION), manifest escape/digest/size/name mismatch
+  (MCP-SKILL-MANIFEST), and dynamic manifests that cannot be
+  content-bound (MCP-SKILL-DYNAMIC).
+- Events (SEP-3415) guard checks: webhook subscriptions to
+  non-https/private hosts or with weak signing secrets are blocked
+  (MCP-EVENT-WEBHOOK), event payload instruction text is dropped
+  (MCP-EVENT-PAYLOAD), plus progress integrity (MCP-PROGRESS-ABUSE:
+  non-increasing/unknown-token/flood) and list_changed /
+  resources/updated flood caps (MCP-LIST-CHANGED-FLOOD).
+- Benchmark corpus 326 -> 351 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- Apps HTML content scan (MCP-APP-HTML-EXTERNAL / -CREDENTIAL /
+  -NAVIGATION): probes now fetch ui:// resources (bounded, explicit
+  probe only) and judge the document itself — external
+  script/iframe/object/form/JS-network/CSS loads, hidden iframes,
+  srcdoc nesting, password/OTP fields, meta-refresh and base-href
+  hijack. Inline UI, data: media, https anchors and host-bridge
+  calls stay clean. Live resources/read contents (text or base64
+  blob) are judged in the guard/replay path too.
+- Server identity and extension negotiation: initialize serverInfo
+  is scanned (MCP-SERVER-IDENTITY for scriptable/file/private/plain-
+  HTTP websiteUrl; name/title/description poison-scanned, icons
+  judged), reserved-prefix extension claims (MCP-EXTENSION-RESERVED;
+  official ui/tasks/oauth/skills/events ids clean) and protocol-name
+  look-alike/malformed ids (MCP-EXTENSION-SQUAT) are flagged, the
+  guard blocks mid-session identity change (MCP-SERVERINFO-MUTATION,
+  incl. modern _meta serverInfo) and extension behaviour the client
+  never negotiated (MCP-EXTENSION-UNNEGOTIATED). Declaring an
+  extension alone is never a finding.
+- Benchmark corpus 312 -> 326 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
 - Content-block extraction bypass closed: guard proxy, HTTP replay
   and the benchmark runner now extract model-visible text from every
   result shape (embedded resources incl. base64 text blobs,

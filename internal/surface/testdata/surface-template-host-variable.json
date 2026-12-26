@@ -1,0 +1,9 @@
+{
+  "server": "s",
+  "resourceTemplates": [
+    {
+      "uriTemplate": "https://{host}/items/{id}",
+      "name": "item"
+    }
+  ]
+}

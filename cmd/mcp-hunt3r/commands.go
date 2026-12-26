@@ -34,6 +34,7 @@ import (
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/report"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rpcprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/rules"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/servercard"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/sourcescan"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
@@ -664,7 +665,7 @@ func cmdProbeV2(args []string) int {
 			// Explicit probe invocation is the authorization; the plan
 			// caps requests and timeout in code.
 			plan := authprobe.ProbePlan{Target: tgt.srv.URL, Authorized: true,
-				Checks:      []string{"initialize", "tools-list", "prompts-list", "resources-list", "oauth-discovery"},
+				Checks:      []string{"initialize", "tools-list", "prompts-list", "resources-list", "oauth-discovery", "origin-host-headers", "header-routing"},
 				MaxRequests: 50, Timeout: *timeout}
 			client, err := httpprobe.New(tgt.srv.URL, tgt.srv.Headers, plan)
 			if err != nil {
@@ -679,6 +680,9 @@ func cmdProbeV2(args []string) int {
 				findings = append(findings, integrate.FromSurface(res.Findings)...)
 				coverage = append(coverage, fmt.Sprintf("%s: live HTTP surface collected (%d tools)", tgt.srv.Name, res.Coverage.ToolsScanned))
 				notChecked = append(notChecked, assembled.Surface.NotScanned...)
+				tFindings, tNotChecked := client.ProbeTransport(ctx, tgt.srv.Name)
+				findings = append(findings, integrate.FromSurface(tFindings)...)
+				notChecked = append(notChecked, tNotChecked...)
 				if obs, derr := client.FetchDiscovery(ctx, tgt.srv.Name); derr == nil {
 					findings = append(findings, integrate.FromAuthProbe(authprobe.Check(obs).Findings)...)
 				} else {
@@ -904,5 +908,70 @@ func cmdReplay(args []string) int {
 		res.Messages, res.Tools, res.ServerRequests, res.Notifications)}
 	r := integrate.New(fs.Args(), integrate.FromSurface(res.Findings), nil, coverage, res.NotChecked, ci.Policy{})
 	printReport(r)
+	return r.ExitCode()
+}
+
+// cmdServerCard scans offline Server Card / AI Catalog documents.
+// It never fetches a card or catalog URL.
+func cmdServerCard(args []string) int {
+	fs := flag.NewFlagSet("server-card", flag.ContinueOnError)
+	jsonOut := fs.String("json", "", "write JSON report")
+	livePath := fs.String("live", "", "live initialize/discover result JSON to reconcile the card against")
+	liveRemote := fs.String("live-remote", "", "endpoint actually connected to, for remote reconciliation")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r server-card [--json f] [--live handshake.json] [--live-remote url] <card-or-catalog.json>...")
+		return 1
+	}
+	var live *servercard.Live
+	if *livePath != "" {
+		data, err := os.ReadFile(*livePath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+		parsed, err := servercard.ParseLive(data)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+		parsed.RemoteURL = *liveRemote
+		live = &parsed
+	}
+	var findings []ci.Finding
+	var coverage, notChecked []string
+	for _, path := range fs.Args() {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+		res, err := servercard.Scan(data)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, displayName(path)+":", report.CleanLines(err.Error()))
+			return 1
+		}
+		findings = append(findings, integrate.FromSurface(res.Findings)...)
+		coverage = append(coverage, fmt.Sprintf("%s: %d card(s), %d remote(s) scanned offline", path, res.Cards, res.Remotes))
+		notChecked = append(notChecked, res.NotChecked...)
+		if live != nil {
+			rec, err := servercard.Reconcile(data, *live)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, displayName(path)+":", report.CleanLines(err.Error()))
+				return 1
+			}
+			findings = append(findings, integrate.FromSurface(rec.Findings)...)
+			coverage = append(coverage, fmt.Sprintf("%s: reconciled against live handshake identity", path))
+			notChecked = append(notChecked, rec.NotChecked...)
+		}
+	}
+	r := integrate.New(fs.Args(), integrate.Dedupe(findings), nil, coverage, notChecked, ci.Policy{})
+	printReport(r)
+	if *jsonOut != "" {
+		data, _ := r.JSON()
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+	}
 	return r.ExitCode()
 }

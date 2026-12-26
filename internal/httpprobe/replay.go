@@ -75,6 +75,8 @@ func Replay(rec Recorded) ReplayResult {
 
 	surf := surface.ServerSurface{Server: server}
 	seenIDs := map[string]int{}
+	ackFilters := map[string]surface.SubscriptionFilter{}
+	listChanged := 0
 	var errorTexts []string
 	for _, msg := range msgs {
 		if msg.JSONRPC != "2.0" {
@@ -86,7 +88,56 @@ func Replay(rec Recorded) ReplayResult {
 		switch {
 		case msg.Method != "" && !hasID(msg):
 			res.Notifications++
+			// Notification payloads reach users/models too: progress
+			// and log messages, and event data, are scanned as text.
+			switch msg.Method {
+			case "notifications/progress", "notifications/message", "notifications/events/event":
+				errorTexts = append(errorTexts, jsonStrings(msg.Params)...)
+				if id, ok := surface.SubscriptionID(msg.Params); ok {
+					add(surface.RuleSubscriptionFilter, "medium", msg.Method,
+						msg.Method+" carries subscriptionId "+id+"; progress/logging are request-scoped and must not ride the subscriptions/listen stream",
+						id, "Send progress/logging on the originating request's stream only.")
+				}
+			case "notifications/subscriptions/acknowledged":
+				id, _ := surface.SubscriptionID(msg.Params)
+				if _, dup := ackFilters[id]; dup {
+					add(surface.RuleSubscriptionFilter, "medium", msg.Method,
+						"second acknowledgement for subscription "+id+"; the honoured subset can be silently widened after the client diffed the first ack",
+						id, "Acknowledge each subscription exactly once, first.")
+				}
+				ackFilters[id] = surface.ParseSubscriptionFilter(msg.Params)
+			case "notifications/tools/list_changed", "notifications/prompts/list_changed",
+				"notifications/resources/list_changed", "notifications/resources/updated":
+				if id, ok := surface.SubscriptionID(msg.Params); ok {
+					uri := ""
+					var n struct {
+						URI string `json:"uri"`
+					}
+					_ = json.Unmarshal(msg.Params, &n)
+					uri = n.URI
+					if filter, acked := ackFilters[id]; !acked {
+						add(surface.RuleSubscriptionFilter, "high", msg.Method,
+							msg.Method+" arrived before any subscriptions/acknowledged for subscription "+id+"; the server must ack the honoured subset first",
+							id, "Ack first, then notify only requested types.")
+					} else if !filter.Allows(msg.Method, uri) {
+						evidence := msg.Method
+						if uri != "" {
+							evidence = uri
+						}
+						add(surface.RuleSubscriptionFilter, "high", msg.Method,
+							msg.Method+" is outside the acknowledged subscription filter; servers must not send unrequested notification types",
+							evidence, "Notify only types/URIs in the acknowledged subset.")
+					}
+				}
+			}
 			if lc, ok := collect.ParseListChanged(msg.Method); ok {
+				listChanged++
+				if listChanged == 21 {
+					add(RuleListChanged, "medium", msg.Method,
+						"recording carries over 20 list_changed notifications; churn forces re-list/re-approval loops and is a rug-pull smokescreen",
+						msg.Method,
+						"Batch surface changes; notify list_changed once per real change.")
+				}
 				add(RuleListChanged, "medium", msg.Method,
 					fmt.Sprintf("%s list_changed arrived inside a probe response; the surface being scanned may already have been replaced (rug-pull window)", lc.Kind),
 					msg.Method,
@@ -164,6 +215,9 @@ func foldResult(surf *surface.ServerSurface, result json.RawMessage) string {
 		Prompts           []surface.Prompt           `json:"prompts"`
 		Resources         []surface.Resource         `json:"resources"`
 		ResourceTemplates []surface.ResourceTemplate `json:"resourceTemplates"`
+		Skills            []surface.Skill            `json:"skills"`
+		Skill             *surface.Skill             `json:"skill"`
+		Events            []surface.EventType        `json:"events"`
 	}
 	if json.Unmarshal(result, &raw) != nil {
 		return ""
@@ -199,6 +253,11 @@ func foldResult(surf *surface.ServerSurface, result json.RawMessage) string {
 	surf.Prompts = append(surf.Prompts, raw.Prompts...)
 	surf.Resources = append(surf.Resources, raw.Resources...)
 	surf.ResourceTemplates = append(surf.ResourceTemplates, raw.ResourceTemplates...)
+	surf.Skills = append(surf.Skills, raw.Skills...)
+	if raw.Skill != nil {
+		surf.Skills = append(surf.Skills, *raw.Skill)
+	}
+	surf.Events = append(surf.Events, raw.Events...)
 	return mutation
 }
 

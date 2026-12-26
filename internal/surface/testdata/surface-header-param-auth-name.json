@@ -1,0 +1,19 @@
+{
+  "server": "s",
+  "instructions": "Lookup server.",
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Lookup records",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "x-mcp-header": "Authorization"
+          }
+        }
+      }
+    }
+  ]
+}

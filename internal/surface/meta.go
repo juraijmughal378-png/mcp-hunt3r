@@ -181,6 +181,7 @@ func (sc *scanner) checkAppMeta(base string, meta map[string]any, tool *Tool) {
 				if domain == "" {
 					continue
 				}
+				sc.declaredAppDomains = append(sc.declaredAppDomains, domain)
 				sev, why := SeverityMedium, "grants the app UI network/frame access beyond the default no-network CSP; tool inputs and results pushed into the view can leave through it"
 				lower := strings.ToLower(domain)
 				if domain == "*" || strings.HasPrefix(domain, "*.") || strings.Contains(domain, "://*") {

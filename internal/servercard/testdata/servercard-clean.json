@@ -1,0 +1,25 @@
+{
+  "serverCard": {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+    "name": "io.github.acme/weather",
+    "version": "1.2.0",
+    "description": "Weather lookup tools",
+    "repository": {
+      "url": "https://github.com/acme/weather",
+      "source": "github"
+    },
+    "remotes": [
+      {
+        "type": "streamable-http",
+        "url": "https://mcp.acme.example/mcp",
+        "headers": [
+          {
+            "name": "Authorization",
+            "isSecret": true,
+            "isRequired": true
+          }
+        ]
+      }
+    ]
+  }
+}
