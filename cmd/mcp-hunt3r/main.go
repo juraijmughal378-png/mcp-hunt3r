@@ -51,6 +51,8 @@ func run(args []string) int {
 		return cmdReplay(args[1:])
 	case "server-card":
 		return cmdServerCard(args[1:])
+	case "sub-oracle":
+		return cmdSubOracle(args[1:])
 	case "pin":
 		return cmdPin(args[1:])
 	case "verify":
@@ -86,6 +88,7 @@ Usage:
   mcp-hunt3r inventory [--discover] [config.json...]   cross-config shadow-server inventory
   mcp-hunt3r replay <body-file>   scan a recorded streamable-HTTP response offline
   mcp-hunt3r server-card <card.json>...   scan offline Server Card / AI Catalog documents (never fetches)
+  mcp-hunt3r sub-oracle --url <url> --i-own-this-target ...   subscription authorisation-oracle probe (owned target, two fresh canaries)
   mcp-hunt3r discover        list known MCP config locations on this machine
   mcp-hunt3r version`)
 }

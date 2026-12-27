@@ -11,6 +11,10 @@ import (
 type Assembled struct {
 	Surface   surface.ServerSurface
 	Truncated []string
+	// ExtraFindings are protocol-level findings observed on the raw
+	// wire during collection (e.g. duplicate JSON keys) that the
+	// decoded surface can no longer represent.
+	ExtraFindings []surface.Finding
 }
 
 // Assemble builds a surface.ServerSurface from paginated probe
@@ -52,7 +56,21 @@ func Assemble(server, instructions string,
 
 // ScanAssembled collects-then-scans in one step for the probe path.
 func ScanAssembled(a Assembled) surface.Result {
-	return surface.Scan(a.Surface, surface.DefaultOptions())
+	res := surface.Scan(a.Surface, surface.DefaultOptions())
+	seen := map[string]bool{}
+	for _, f := range res.Findings {
+		seen[f.Fingerprint] = true
+	}
+	for _, f := range a.ExtraFindings {
+		if f.Server == "" {
+			f.Server = a.Surface.Server
+		}
+		if !seen[f.Fingerprint] {
+			seen[f.Fingerprint] = true
+			res.Findings = append(res.Findings, f)
+		}
+	}
+	return res
 }
 
 // ApplyInitialize folds the initialize result (serverInfo identity,

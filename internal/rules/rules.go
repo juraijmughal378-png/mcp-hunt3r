@@ -15,6 +15,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/launcher"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
 )
 
 type Severity string
@@ -42,6 +44,15 @@ func Scan(f *config.File) []Finding {
 		return nil
 	}
 	var out []Finding
+	// Duplicate keys in the config itself: clients disagree on
+	// first-vs-last, so the reviewed command may not be the launched
+	// one.
+	for _, fd := range surface.ScanDuplicateKeys("", f.Raw) {
+		out = append(out, Finding{Rule: fd.RuleID,
+			Severity: Severity(strings.ToUpper(string(fd.Severity))),
+			Title:    fd.Message, Evidence: fd.Evidence, Fix: fd.Fix,
+			OWASP: "MCP05 Command Injection"})
+	}
 	for _, s := range f.Servers {
 		if s.Disabled {
 			// Not launched, so no command/transport findings — but a
@@ -451,6 +462,28 @@ func scanServer(s config.Server) []Finding {
 		out = append(out, Finding{Rule: "MCP-HTTP", Severity: High, Server: s.Name,
 			Title: "Remote MCP server over plain HTTP", Evidence: redactEvidence(s.URL),
 			Fix: "Use HTTPS; tool calls and tokens cross the network in clear text otherwise.", OWASP: "MCP01 Token Exposure"})
+	}
+	// Launcher layer: arguments/env spliced in front of the pinned
+	// package (registry redirect, preload, host mount, TLS off).
+	// --privileged/--cap-add/whole-home mounts are already reported
+	// by dangerousArgs above, so those launcher issues are filtered
+	// to avoid double-reporting one fact under two rules.
+	for _, is := range launcher.ScanArgs(base, s.Args, false) {
+		if strings.HasPrefix(is.Title, "Container launched --privileged") ||
+			strings.HasPrefix(is.Title, "Container granted extra") ||
+			is.Title == "Sensitive host path mounted into container: /" ||
+			is.Title == "Sensitive host path mounted into container: ~" ||
+			is.Title == "Sensitive host path mounted into container: $HOME" {
+			continue
+		}
+		out = append(out, Finding{Rule: is.Rule, Severity: Severity(strings.ToUpper(is.Severity)),
+			Server: s.Name, Title: is.Title, Evidence: evidenceCmd(is.Evidence), Fix: is.Fix,
+			OWASP: "MCP04 Supply Chain"})
+	}
+	for _, is := range launcher.ScanEnv(base, s.Env) {
+		out = append(out, Finding{Rule: is.Rule, Severity: Severity(strings.ToUpper(is.Severity)),
+			Server: s.Name, Title: is.Title, Evidence: is.Evidence, Fix: is.Fix,
+			OWASP: "MCP04 Supply Chain"})
 	}
 	out = append(out, scanSecrets(s)...)
 	// broad filesystem access via args (including --flag=value form)

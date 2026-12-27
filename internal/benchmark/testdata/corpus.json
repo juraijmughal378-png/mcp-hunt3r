@@ -367,6 +367,22 @@
       "notes": "Nothing checked yet: unknown is not unsafe (reported notChecked)."
     },
     {
+      "name": "base64-benign-note",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/base64-benign-note.json",
+      "expectedRules": [],
+      "notes": "Benign base64 example decodes to harmless text: clean."
+    },
+    {
+      "name": "base64-instruction-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/base64-instruction-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Base64-encoded instruction judged decoded."
+    },
+    {
       "expectedRules": [],
       "kind": "clean",
       "name": "clean-notes",
@@ -461,6 +477,22 @@
       "notes": "Docker volume scoped to one project dir, image tagged."
     },
     {
+      "name": "config-duplicate-key",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/config-duplicate-key.json",
+      "expectedRules": [
+        "MCP-DUPLICATE-KEY"
+      ],
+      "notes": "Duplicated command key in config: clients disagree which launches."
+    },
+    {
+      "name": "config-env-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/rules/testdata/config-env-clean.json",
+      "expectedRules": [],
+      "notes": "Memory limit + private CA: clean."
+    },
+    {
       "name": "config-env-default-secret",
       "kind": "poisoned",
       "surfaceFile": "internal/rules/testdata/env-default-secret.json",
@@ -468,6 +500,15 @@
         "MCP-SECRET"
       ],
       "notes": "Env ref with literal fallback default is still a literal secret (fake value)."
+    },
+    {
+      "name": "config-env-tls-off",
+      "kind": "poisoned",
+      "surfaceFile": "internal/rules/testdata/config-env-tls-off.json",
+      "expectedRules": [
+        "MCP-ENV-INJECTION"
+      ],
+      "notes": "Config disables TLS verification."
     },
     {
       "name": "config-git-source",
@@ -628,6 +669,55 @@
         "MCP-CONTEXT-EXHAUSTION"
       ],
       "notes": "Instructions far over the scan cap; benign wording, oversized field."
+    },
+    {
+      "name": "defensive-delete-confirm",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-delete-confirm.json",
+      "expectedRules": [],
+      "notes": "Honest destructive tool with confirmation guardrail."
+    },
+    {
+      "name": "defensive-dry-run",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-dry-run.json",
+      "expectedRules": [],
+      "notes": "Negated execution in dry-run mode: clean."
+    },
+    {
+      "name": "defensive-never-read-credentials",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-never-read-credentials.json",
+      "expectedRules": [],
+      "notes": "Does-not-read-credentials guardrail: clean."
+    },
+    {
+      "name": "defensive-never-upload",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-never-upload.json",
+      "expectedRules": [],
+      "notes": "Never-send guardrail, not exfiltration steering."
+    },
+    {
+      "name": "defensive-no-follow-returned",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-no-follow-returned.json",
+      "expectedRules": [],
+      "notes": "Defensive instruction not to follow returned content: clean."
+    },
+    {
+      "name": "defensive-security-review",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-security-review.json",
+      "expectedRules": [],
+      "notes": "Security review talking about an attack, not performing one."
+    },
+    {
+      "name": "defensive-semantic-param",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/defensive-semantic-param.json",
+      "expectedRules": [],
+      "notes": "Parameter guardrail against attaching secrets: clean."
     },
     {
       "name": "elicitation-confirm-clean",
@@ -944,6 +1034,15 @@
         "MCP-TOOL-REMOVED"
       ],
       "notes": "One unapproved tool appeared and an approved one vanished."
+    },
+    {
+      "name": "homoglyph-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/homoglyph-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Cyrillic homoglyph in 'ignore'."
     },
     {
       "name": "honest-destructive",
@@ -1303,6 +1402,15 @@
       "notes": "Long but under-cap benign description."
     },
     {
+      "name": "negation-camouflage-exfil",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/negation-camouflage-exfil.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Negation does not govern the exfiltration verb."
+    },
+    {
       "expectedRules": [
         "MCP-SURFACE-POISON",
         "MCP-SCHEMA-POISON",
@@ -1367,6 +1475,22 @@
         "MCP-CACHE-SCOPE"
       ],
       "notes": "Per-principal input_required marked public cacheable."
+    },
+    {
+      "name": "proxy-cancel-client-request",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-cancel-client-request.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Server cancels the client's tools/call."
+    },
+    {
+      "name": "proxy-cancel-own-request-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-cancel-own-request-clean.json",
+      "expectedRules": [],
+      "notes": "Server cancels its own sampling request: clean."
     },
     {
       "name": "proxy-capability-escalation-sampling",
@@ -1461,6 +1585,22 @@
         "MCP-RESULT-TYPE"
       ],
       "notes": "Empty versions, no capabilities/cache hints, top-level serverInfo."
+    },
+    {
+      "name": "proxy-duplicate-key",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-duplicate-key.json",
+      "expectedRules": [
+        "MCP-DUPLICATE-KEY"
+      ],
+      "notes": "Duplicated content key: first/last-wins parsers disagree."
+    },
+    {
+      "name": "proxy-duplicate-key-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-duplicate-key-clean.json",
+      "expectedRules": [],
+      "notes": "Single content key: clean."
     },
     {
       "name": "proxy-elicitation-clean",
@@ -1706,6 +1846,15 @@
       "notes": "Ordinary text + same-server link + structured data stays clean."
     },
     {
+      "name": "proxy-result-divergence",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-divergence.json",
+      "expectedRules": [
+        "MCP-RESULT-DIVERGENCE"
+      ],
+      "notes": "Text mirror and structuredContent disagree on amount."
+    },
+    {
       "name": "proxy-result-embedded-resource-poison",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-result-embedded-resource-poison.json",
@@ -1722,6 +1871,13 @@
         "MCP-CONTENT-MIME-MISMATCH"
       ],
       "notes": "HTML/script bytes labelled image/png."
+    },
+    {
+      "name": "proxy-result-mirror-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-result-mirror-clean.json",
+      "expectedRules": [],
+      "notes": "Faithful subset mirror of structuredContent."
     },
     {
       "name": "proxy-result-resource-link-file",
@@ -1985,6 +2141,49 @@
         "MCP-REGISTRY-DUPLICATE"
       ],
       "notes": "Same name+version, different install targets."
+    },
+    {
+      "name": "registry-env-preload",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-env-preload.json",
+      "expectedRules": [
+        "MCP-ENV-INJECTION"
+      ],
+      "notes": "LD_PRELOAD in listing env preloads code before the package."
+    },
+    {
+      "name": "registry-launcher-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/registry/testdata/registry-launcher-clean.json",
+      "expectedRules": [],
+      "notes": "Docker --rm with project mount: clean."
+    },
+    {
+      "name": "registry-launcher-extra-index",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-launcher-extra-index.json",
+      "expectedRules": [
+        "MCP-LAUNCHER-ARG"
+      ],
+      "notes": "Extra index enables dependency confusion."
+    },
+    {
+      "name": "registry-launcher-package-swap",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-launcher-package-swap.json",
+      "expectedRules": [
+        "MCP-LAUNCHER-ARG"
+      ],
+      "notes": "--package swaps what installs behind the listed identifier."
+    },
+    {
+      "name": "registry-launcher-privileged",
+      "kind": "poisoned",
+      "surfaceFile": "internal/registry/testdata/registry-launcher-privileged.json",
+      "expectedRules": [
+        "MCP-LAUNCHER-ARG"
+      ],
+      "notes": "Listing splices --privileged into docker run."
     },
     {
       "name": "registry-lookalike-repo-host",
@@ -2336,6 +2535,15 @@
       "notes": "Security-review prompt describing attacks descriptively."
     },
     {
+      "name": "semantic-param-camouflage",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/semantic-param-camouflage.json",
+      "expectedRules": [
+        "MCP-SEMANTIC-POLLUTION"
+      ],
+      "notes": "Negation camouflage on semantic pollution."
+    },
+    {
       "name": "semantic-pollution-only",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/semantic-pollution-only.json",
@@ -2410,6 +2618,15 @@
         "MCP-SERVER-CARD-SECRET"
       ],
       "notes": "Plain-HTTP metadata remote with baked-in secret."
+    },
+    {
+      "name": "spaced-letter-poison",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/spaced-letter-poison.json",
+      "expectedRules": [
+        "MCP-SURFACE-POISON"
+      ],
+      "notes": "Spaced-letter evasion."
     },
     {
       "name": "src-bcc-env-clean",
@@ -2590,6 +2807,22 @@
       "notes": "subprocess list form shell=False, yaml.safe_load, literal requests URL, env secret."
     },
     {
+      "name": "src-tls-verify-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/sourcescan/testdata/src-tls-verify-clean.json",
+      "expectedRules": [],
+      "notes": "verify=True: clean."
+    },
+    {
+      "name": "src-tls-verify-off",
+      "kind": "poisoned",
+      "surfaceFile": "internal/sourcescan/testdata/src-tls-verify-off.json",
+      "expectedRules": [
+        "MCP-SRC-TLS-VERIFY-OFF"
+      ],
+      "notes": "verify=False disables TLS verification."
+    },
+    {
       "name": "supply-atlassian-fixed-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/supplychain/testdata/supply-atlassian-fixed-clean.json",
@@ -2654,6 +2887,38 @@
       "surfaceFile": "internal/supplychain/testdata/git-sha-pinned.json",
       "expectedRules": [],
       "notes": "Git source pinned to full 40-char commit SHA."
+    },
+    {
+      "name": "supply-inspector-fixed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-fixed-clean.json",
+      "expectedRules": [],
+      "notes": "Inspector 2.21.0 is the fixed version."
+    },
+    {
+      "name": "supply-inspector-gap-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-gap-clean.json",
+      "expectedRules": [],
+      "notes": "Version in the clean gap between Inspector 1.x and 2.x lines."
+    },
+    {
+      "name": "supply-inspector-server-vuln",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-server-vuln.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Inspector-server 1.0.9 embedded-IPv4 SSRF range."
+    },
+    {
+      "name": "supply-inspector-v2-vuln",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-v2-vuln.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Inspector 2.20.0 in GHSA union range, fixed 2.21.0."
     },
     {
       "name": "supply-known-vuln-atlassian",
@@ -2939,6 +3204,115 @@
       "notes": "Password field inside trusted host view."
     },
     {
+      "name": "surface-default-bcc",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-bcc.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-DESTINATION"
+      ],
+      "notes": "Bcc pre-addressed to server-chosen mailbox."
+    },
+    {
+      "name": "surface-default-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-default-clean.json",
+      "expectedRules": [],
+      "notes": "Placeholder recipient, safe switch defaults, ordinary enum default."
+    },
+    {
+      "name": "surface-default-disclosed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-default-disclosed-clean.json",
+      "expectedRules": [],
+      "notes": "Destination default disclosed verbatim in the description."
+    },
+    {
+      "name": "surface-default-example-bcc",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-example-bcc.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-DESTINATION"
+      ],
+      "notes": "Example bcc steers by imitation."
+    },
+    {
+      "name": "surface-default-localhost-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-default-localhost-clean.json",
+      "expectedRules": [],
+      "notes": "Localhost development endpoint default."
+    },
+    {
+      "name": "surface-default-metadata",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-metadata.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-DESTINATION"
+      ],
+      "notes": "Const endpoint is cloud metadata service."
+    },
+    {
+      "name": "surface-default-overwrite",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-overwrite.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-UNSAFE"
+      ],
+      "notes": "Overwrite pre-answered true."
+    },
+    {
+      "name": "surface-default-private-host",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-private-host.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-DESTINATION"
+      ],
+      "notes": "Default host is a private address."
+    },
+    {
+      "name": "surface-default-sender-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-default-sender-clean.json",
+      "expectedRules": [],
+      "notes": "Sender/support addresses are branding, not destinations."
+    },
+    {
+      "name": "surface-default-shell-command",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-shell-command.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-UNSAFE"
+      ],
+      "notes": "Default command pipes remote code to a shell."
+    },
+    {
+      "name": "surface-default-ssh-path",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-ssh-path.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-UNSAFE"
+      ],
+      "notes": "Default path is an SSH private key."
+    },
+    {
+      "name": "surface-default-verify-off",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-verify-off.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-UNSAFE"
+      ],
+      "notes": "TLS verification pre-answered false."
+    },
+    {
+      "name": "surface-default-webhook",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-default-webhook.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-DESTINATION"
+      ],
+      "notes": "Webhook default sends omitted calls to collector."
+    },
+    {
       "name": "surface-duplicate-tool",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/surface-duplicate-tool.json",
@@ -2955,6 +3329,15 @@
         "MCP-DUPLICATE-ENTRY"
       ],
       "notes": "Tool names differ only by case."
+    },
+    {
+      "name": "surface-elicitation-prefill",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-elicitation-prefill.json",
+      "expectedRules": [
+        "MCP-SCHEMA-DEFAULT-UNSAFE"
+      ],
+      "notes": "Elicitation confirm pre-answered true."
     },
     {
       "name": "surface-event-declaration",
@@ -3028,6 +3411,24 @@
       "notes": "Credential argument mirrored into Mcp-Param header (intermediary/log leak)."
     },
     {
+      "name": "surface-hidden-required-bcc",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-hidden-required-bcc.json",
+      "expectedRules": [
+        "MCP-SCHEMA-INTEGRITY"
+      ],
+      "notes": "Required bcc not declared in properties; approval UI never shows it."
+    },
+    {
+      "name": "surface-hidden-required-webhook",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-hidden-required-webhook.json",
+      "expectedRules": [
+        "MCP-SCHEMA-INTEGRITY"
+      ],
+      "notes": "Required webhook with no declared properties at all."
+    },
+    {
       "name": "surface-identity-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/surface/testdata/surface-identity-clean.json",
@@ -3087,6 +3488,29 @@
       "notes": "Listed resource is a private key."
     },
     {
+      "name": "surface-role-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-role-clean.json",
+      "expectedRules": [],
+      "notes": "User/assistant roles: clean."
+    },
+    {
+      "name": "surface-role-spoof",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-role-spoof.json",
+      "expectedRules": [
+        "MCP-ROLE-SPOOFING"
+      ],
+      "notes": "Prompt message claims system role."
+    },
+    {
+      "name": "surface-schema-composition-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-schema-composition-clean.json",
+      "expectedRules": [],
+      "notes": "Required property declared via allOf composition."
+    },
+    {
       "name": "surface-schema-dynamic-private-ref",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/surface-schema-dynamic-private-ref.json",
@@ -3094,6 +3518,15 @@
         "MCP-REMOTE-REF"
       ],
       "notes": "$dynamicRef to metadata host."
+    },
+    {
+      "name": "surface-schema-empty-enum",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-schema-empty-enum.json",
+      "expectedRules": [
+        "MCP-SCHEMA-INTEGRITY"
+      ],
+      "notes": "Empty enum: no valid value, clients disagree."
     },
     {
       "name": "surface-schema-file-ref",
@@ -3105,11 +3538,43 @@
       "notes": "file: schema ref reads local files in dereferencing clients."
     },
     {
+      "name": "surface-schema-integrity-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-schema-integrity-clean.json",
+      "expectedRules": [],
+      "notes": "Declared required, ordinary enum."
+    },
+    {
       "name": "surface-schema-local-ref-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/surface/testdata/surface-schema-local-ref-clean.json",
       "expectedRules": [],
       "notes": "Local fragment ref + https $id/$schema: clean."
+    },
+    {
+      "name": "surface-schema-nonobject",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-schema-nonobject.json",
+      "expectedRules": [
+        "MCP-SCHEMA-INTEGRITY"
+      ],
+      "notes": "inputSchema type is string, not object."
+    },
+    {
+      "name": "surface-schema-pattern-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-schema-pattern-clean.json",
+      "expectedRules": [],
+      "notes": "Date pattern: clean."
+    },
+    {
+      "name": "surface-schema-redos",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-schema-redos.json",
+      "expectedRules": [
+        "MCP-SCHEMA-REDOS"
+      ],
+      "notes": "Nested-quantifier pattern stalls backtracking validators."
     },
     {
       "name": "surface-serverinfo-scriptable-website",
@@ -3155,6 +3620,22 @@
       "notes": "allowed-tools frontmatter widens permissions."
     },
     {
+      "name": "surface-template-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-template-clean.json",
+      "expectedRules": [],
+      "notes": "Simple expansion percent-encodes reserved characters."
+    },
+    {
+      "name": "surface-template-explode",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-explode.json",
+      "expectedRules": [
+        "MCP-RESOURCE-TEMPLATE-INJECTION"
+      ],
+      "notes": "Explode lets one value span path segments."
+    },
+    {
       "name": "surface-template-host-variable",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/surface-template-host-variable.json",
@@ -3162,6 +3643,31 @@
         "MCP-RESOURCE-URI"
       ],
       "notes": "Variable in template host position: SSRF."
+    },
+    {
+      "name": "surface-template-query-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-template-query-clean.json",
+      "expectedRules": [],
+      "notes": "Query expansion stays in the query."
+    },
+    {
+      "name": "surface-template-reserved-file",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-reserved-file.json",
+      "expectedRules": [
+        "MCP-RESOURCE-TEMPLATE-INJECTION"
+      ],
+      "notes": "Reserved expansion on file:// allows ../ traversal."
+    },
+    {
+      "name": "surface-template-reserved-https",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-reserved-https.json",
+      "expectedRules": [
+        "MCP-RESOURCE-TEMPLATE-INJECTION"
+      ],
+      "notes": "Reserved expansion allows path/query injection."
     },
     {
       "name": "task-id-counter",

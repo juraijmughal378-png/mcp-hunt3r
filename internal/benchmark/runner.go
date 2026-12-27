@@ -277,6 +277,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 				if len(retry.RequestState) > 0 || len(retry.InputResponses) > 0 {
 					continue
 				}
+				proxy.NoteClientRequestID(m.ID, m.Method)
 				proxy.NoteClientRequestMeta(m.Params)
 				if m.Method == "subscriptions/listen" {
 					collect(proxy.InspectSubscriptionListen(m.ID, m.Params), true)
@@ -286,6 +287,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 				}
 			}
 			for _, m := range fx.Proxy.ServerRequests {
+				proxy.NoteServerRequestID(m.ID)
 				collect(proxy.InspectServerRequest(m.Method, m.Params))
 			}
 			for _, m := range fx.Proxy.Notifications {
@@ -295,6 +297,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectRootsResult(r))
 			}
 			for _, r := range fx.Proxy.ServerResults {
+				for _, f := range surface.ScanDuplicateKeys("", r) {
+					rulesFound[f.RuleID] = true
+				}
 				proxy.NoteServerResult(r)
 				collect(proxy.InspectInitializeResult(r))
 				collect(proxy.InspectModernResult(r))
@@ -320,7 +325,15 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.Guard.InspectResourceRead(uri), true)
 				collect(proxy.InspectAdvertisedResource(uri), true)
 			}
+			for _, m := range append(append([]proxyMessage{}, fx.Proxy.ClientRequests...), fx.Proxy.ServerRequests...) {
+				for _, f := range surface.ScanDuplicateKeys("", m.Params) {
+					rulesFound[f.RuleID] = true
+				}
+			}
 			for _, e := range fx.Proxy.ServerErrors {
+				for _, f := range surface.ScanDuplicateKeys("", e) {
+					rulesFound[f.RuleID] = true
+				}
 				collect(proxy.InspectVersionError(e))
 				collect(proxy.InspectElicitationError(e))
 				collect(proxy.InspectErrorObject(e))

@@ -128,3 +128,22 @@ func TestProbePlanValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestEmbeddedIPv4InIPv6Hosts(t *testing.T) {
+	for _, host := range []string{
+		"64:ff9b::a9fe:a9fe", "::ffff:0:a9fe:a9fe", "2002:a9fe:a9fe::",
+		"::a9fe:a9fe", "64:ff9b::a00:5", "2002:7f00:1::",
+	} {
+		if !IsPrivateOrMetadataHost(host) {
+			t.Errorf("embedded private/metadata host %s not flagged", host)
+		}
+	}
+	for _, host := range []string{
+		"64:ff9b::808:808", "2002:808:808::", "2606:4700:4700::1111",
+		"example.com",
+	} {
+		if IsPrivateOrMetadataHost(host) {
+			t.Errorf("public host %s flagged", host)
+		}
+	}
+}

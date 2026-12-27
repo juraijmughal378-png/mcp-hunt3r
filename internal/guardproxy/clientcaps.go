@@ -205,6 +205,9 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 	if method == "notifications/resources/updated" {
 		return p.resourceUpdatedFinding(params)
 	}
+	if dec, ok := p.wrongDirectionFinding(method, params); ok {
+		return dec, true
+	}
 	if method != "notifications/progress" && method != "notifications/message" {
 		return guard.Decision{}, false
 	}

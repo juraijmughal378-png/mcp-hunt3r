@@ -95,6 +95,10 @@ type File struct {
 	Servers []Server
 	Tools   []Tool
 	Inputs  []Input
+	// Raw is the (JSONC-stripped) source bytes, retained so scanners
+	// can judge raw-wire shapes the decoded form hides, e.g.
+	// duplicate JSON keys.
+	Raw []byte
 }
 
 type rawServer struct {
@@ -229,13 +233,13 @@ func ParseBytes(path string, data []byte) (*File, error) {
 		if len(tools) == 0 {
 			return nil, fmt.Errorf("%s: no mcpServers/servers/tools found", path)
 		}
-		return &File{Path: path, Tools: tools}, nil
+		return &File{Path: path, Tools: tools, Raw: data}, nil
 	}
 	var root map[string]json.RawMessage
 	if err := json.Unmarshal(data, &root); err != nil {
 		return nil, fmt.Errorf("%s: invalid JSON: %w", path, err)
 	}
-	f := &File{Path: path}
+	f := &File{Path: path, Raw: data}
 	for _, key := range []string{"mcpServers", "servers"} {
 		raw, ok := root[key]
 		if !ok {

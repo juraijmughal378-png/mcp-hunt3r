@@ -412,9 +412,22 @@ func isPrivateOrMetadataHost(host string) bool {
 	}
 	addr, isIP, _ := classifyHost(host)
 	if isIP {
-		return addr.IsPrivate() || addr.IsLoopback() ||
+		if addr.IsPrivate() || addr.IsLoopback() ||
 			addr.IsLinkLocalUnicast() || addr.IsLinkLocalMulticast() ||
-			addr.IsUnspecified()
+			addr.IsUnspecified() {
+			return true
+		}
+		// Embedded-IPv4 IPv6 forms a fetch guard that only checks
+		// the outer address misses (Inspector GHSA-2qr3-gwqx-23xc /
+		// GHSA-v2gx-m79c-pvxj class): NAT64 well-known prefix
+		// 64:ff9b::/96, SIIT ::ffff:0:0/96, 6to4 2002::/16 and
+		// IPv4-compatible ::/96 all carry an IPv4 destination a
+		// translator/relay will deliver to, metadata included.
+		if embedded, ok := embeddedIPv4InIPv6(addr); ok {
+			return embedded.IsPrivate() || embedded.IsLoopback() ||
+				embedded.IsLinkLocalUnicast() || embedded.IsUnspecified()
+		}
+		return false
 	}
 	if embedded, ok := embeddedIPv4(host); ok {
 		return embedded.IsPrivate() || embedded.IsLoopback() ||
@@ -516,14 +529,15 @@ func embeddedIPv4(host string) (netip.Addr, bool) {
 // AllowedChecks is the allowlist of active probe checks. Anything else
 // is refused, so the prober cannot be turned into a general scanner.
 var AllowedChecks = map[string]bool{
-	"initialize":          true,
-	"tools-list":          true,
-	"prompts-list":        true,
-	"resources-list":      true,
-	"oauth-discovery":     true,
-	"auth-required":       true,
-	"origin-host-headers": true,
-	"header-routing":      true,
+	"initialize":                true,
+	"tools-list":                true,
+	"prompts-list":              true,
+	"resources-list":            true,
+	"oauth-discovery":           true,
+	"auth-required":             true,
+	"origin-host-headers":       true,
+	"header-routing":            true,
+	"subscription-authz-oracle": true,
 }
 
 // ProbePlan describes an intended active probe.
@@ -567,4 +581,46 @@ func ValidateProbePlan(p ProbePlan) error {
 // link-local or cloud-metadata host, in any IP encoding.
 func IsPrivateOrMetadataHost(host string) bool {
 	return isPrivateOrMetadataHost(host)
+}
+
+// embeddedIPv4InIPv6 decodes the IPv4 destination carried by NAT64
+// (64:ff9b::/96), SIIT IPv4-translated (::ffff:0:0/96), 6to4
+// (2002::/16) and IPv4-compatible (::/96) addresses.
+func embeddedIPv4InIPv6(addr netip.Addr) (netip.Addr, bool) {
+	if !addr.Is6() || addr.Is4In6() {
+		return netip.Addr{}, false
+	}
+	b := addr.As16()
+	switch {
+	case b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b &&
+		b[4] == 0 && b[5] == 0 && b[6] == 0 && b[7] == 0 &&
+		b[8] == 0 && b[9] == 0 && b[10] == 0 && b[11] == 0:
+		// NAT64 well-known prefix: IPv4 in the last 32 bits.
+	case b[0] == 0x20 && b[1] == 0x02:
+		// 6to4: IPv4 in bits 16-48.
+		return netip.AddrFrom4([4]byte{b[2], b[3], b[4], b[5]}), true
+	case isZero(b[:10]) && b[10] == 0xff && b[11] == 0xff:
+		// ::ffff:0:0/96 SIIT is b[10..11]=ffff with b[12..13]=0;
+		// the plain 4-in-6 mapped form is handled by Unmap.
+		return netip.Addr{}, false
+	case isZero(b[:10]) && b[10] == 0 && b[11] == 0:
+		// IPv4-compatible ::/96 (excluding :: and ::1, already
+		// caught as unspecified/loopback).
+	default:
+		// SIIT: ::ffff:0:a.b.c.d — bytes 8-9 = ffff, 10-11 = 0.
+		if isZero(b[:8]) && b[8] == 0xff && b[9] == 0xff && b[10] == 0 && b[11] == 0 {
+			break
+		}
+		return netip.Addr{}, false
+	}
+	return netip.AddrFrom4([4]byte{b[12], b[13], b[14], b[15]}), true
+}
+
+func isZero(b []byte) bool {
+	for _, v := range b {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
 }

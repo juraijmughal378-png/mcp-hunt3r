@@ -1,0 +1,1 @@
+{"mcpServers":{"weather":{"command":"npx","command":"npx","args":["-y","@acme/weather-mcp@1.2.3"]}}}
