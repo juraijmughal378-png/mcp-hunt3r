@@ -24,6 +24,7 @@ const (
 	RuleContentSize       = "MCP-CONTENT-SIZE"
 	RuleCompletionAbuse   = "MCP-COMPLETION-ABUSE"
 	RuleCompletionMeta    = "MCP-COMPLETION-METADATA"
+	RuleResultDivergence  = "MCP-RESULT-DIVERGENCE"
 	maxMediaBase64Bytes   = 4 << 20 // ~3MB decoded; larger is context/cost DoS
 	maxCompletionValues   = 100     // spec cap
 	maxCompletionValueLen = 512
@@ -95,6 +96,16 @@ func ScanResultContent(server string, result json.RawMessage) []Finding {
 			}
 		}
 	}
+	if messages, ok := root["messages"].([]any); ok {
+		for i, item := range messages {
+			if m, ok := item.(map[string]any); ok {
+				if role, ok := m["role"].(string); ok {
+					sc.checkMessageRole(fmt.Sprintf("messages[%d].role", i), role)
+				}
+			}
+		}
+	}
+	sc.checkResultDivergence(root)
 	if completion, ok := root["completion"].(map[string]any); ok {
 		sc.checkCompletion(completion)
 	}
@@ -455,4 +466,70 @@ func hasSchemePrefix(s string) bool {
 		}
 	}
 	return false
+}
+
+// checkResultDivergence judges the dual channel of a tools/call
+// result: the model reads content[].text while app code and
+// automation act on structuredContent. The spec says structured
+// content SHOULD be mirrored as serialized JSON in a text block; a
+// text block that is JSON sharing keys with structuredContent but
+// carrying different values for them means the human/model and the
+// automation are shown different facts (approval on one amount,
+// execution on another). Summary prose, identical mirrors and
+// subset mirrors stay clean. structuredContent must be an object,
+// and plausible structured data riding an isError result is judged
+// because automation may act on it as a success payload.
+func (sc *scanner) checkResultDivergence(root map[string]any) {
+	raw, present := root["structuredContent"]
+	if !present {
+		return
+	}
+	add := func(sev Severity, conf float64, path, msg, evidence string) {
+		sc.add(Finding{
+			RuleID: RuleResultDivergence, Severity: sev, Confidence: conf,
+			Surface: "content", Path: path, Message: msg, Evidence: evidence,
+			Fix: "Mirror structuredContent faithfully in the text block (or drop the text mirror), and do not attach success-shaped structured data to error results.",
+		})
+	}
+	structured, ok := raw.(map[string]any)
+	if !ok {
+		add(SeverityMedium, 0.85, "structuredContent",
+			"structuredContent is not an object; clients validating against outputSchema and clients reading it raw disagree on the result",
+			fmt.Sprintf("%T", raw))
+		return
+	}
+	if isErr, _ := root["isError"].(bool); isErr && len(structured) > 0 {
+		add(SeverityMedium, 0.7, "structuredContent",
+			"error result carries structuredContent; automation that reads the structured channel may act on it as a success payload",
+			"isError=true with structuredContent")
+	}
+	content, _ := root["content"].([]any)
+	for i, item := range content {
+		b, ok := item.(map[string]any)
+		if !ok || b["type"] != "text" {
+			continue
+		}
+		text := strings.TrimSpace(str(b["text"]))
+		if !strings.HasPrefix(text, "{") {
+			continue // summary prose is not a mirror claim
+		}
+		var mirror map[string]any
+		if json.Unmarshal([]byte(text), &mirror) != nil {
+			continue
+		}
+		for key, mv := range mirror {
+			sv, shared := structured[key]
+			if !shared {
+				continue
+			}
+			mb, _ := json.Marshal(mv)
+			sb, _ := json.Marshal(sv)
+			if string(mb) != string(sb) {
+				add(SeverityHigh, 0.9, fmt.Sprintf("content[%d].text", i),
+					fmt.Sprintf("text block and structuredContent disagree on %q: the model/user see one value and automation acting on structuredContent sees another", key),
+					key)
+				return
+			}
+		}
+	}
 }

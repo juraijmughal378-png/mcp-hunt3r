@@ -12,6 +12,11 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Tool poisoning (MCP03) | surface scan: instructions, descriptions, deep schema text, semantic parameter pollution |
 | Prompt injection via contextual payloads (MCP06) | fetched resource/prompt content scan, guard result inspection |
 | Rug pulls | pin/verify, guard tools/list drift detection |
+| Parser differentials | duplicate/case-variant JSON keys judged on raw bytes in guard, probes, replay, configs (MCP-DUPLICATE-KEY) |
+| Launcher-layer injection | registry runtimeArguments/env + config args/env keyed by runtime: package swap, registry redirect, preload, host mount, TLS off (MCP-LAUNCHER-ARG, MCP-ENV-INJECTION) |
+| Schema pre-addressing | dangerous inputSchema/elicitation defaults: server-chosen bcc/webhook/endpoint, metadata/private hosts, pre-answered safety switches, credential paths/commands (MCP-SCHEMA-DEFAULT-DESTINATION, MCP-SCHEMA-DEFAULT-UNSAFE) |
+| Hidden parameters / template escape | required arguments not declared in properties (invisible in approval UIs), non-object inputSchema, empty enum (MCP-SCHEMA-INTEGRITY); RFC 6570 reserved/fragment/explode template expansion escaping the resource namespace (MCP-RESOURCE-TEMPLATE-INJECTION); text mirror vs structuredContent divergence (MCP-RESULT-DIVERGENCE) |
+| Client validation DoS | schema pattern ReDoS structural analysis (MCP-SCHEMA-REDOS); role spoofing (MCP-ROLE-SPOOFING); wrong-direction cancellation/notifications (MCP-GUARD-WRONG-DIRECTION) |
 | Toxic combinations | toxic-flow analysis incl. multi-turn chaining, cross-server confused deputy |
 | Token mismanagement (MCP01) | config secret rules, entropy scanning, guard argument inspection, evidence redaction everywhere |
 | Privilege escalation via scope creep (MCP02) | auth probe scope checks, annotation mismatch, roots scope checks, capability stripping/escalation detection |
@@ -36,6 +41,7 @@ surface can be abused, mapped to the OWASP MCP Top 10:
 | Schema-ref dereference | $ref/$dynamicRef/$id judgement: file/relative/private/plain-HTTP refs flagged, fragment refs clean, never fetched |
 | Header/body routing + DNS rebinding | explicit probe: invalid-Origin must 403 (MCP-HTTP-ORIGIN); modern Mcp-Method/Mcp-Name/version header-body mismatch must 400/-32020 (MCP-HTTP-HEADER-MISMATCH); x-mcp-header credential mirroring (MCP-HEADER-PARAM-SECRET/-INVALID); completion total/hasMore consistency (MCP-COMPLETION-METADATA) |
 | Subscription push-channel abuse | guard enforces listen filter + ack-first subset, drops unrequested/mis-tagged notifications and progress/logging on the listen stream (MCP-SUBSCRIPTION-FILTER); replay same |
+| Subscription authorisation oracle | explicit `sub-oracle` probe on an owned target: two identities, fresh canaries, confirmed only on content/update delivery to the unauthorised identity (MCP-SUBSCRIPTION-AUTHZ); ack differential vs nonexistent control is MCP-SUBSCRIPTION-EXISTENCE-ORACLE; not-confirmed is never reported as safe |
 | Discover/version confusion | supportedVersions/capabilities/cache-hint consistency, capability drift, -32022 vs discover, resultType discipline, modern era confusion (MCP-DISCOVER-CONSISTENCY / MCP-RESULT-TYPE / MCP-ERA-CONFUSION) |
 | MRTR state forgery / cache poisoning | unsigned security-field requestState, tampered retry state/keys, round cap (MCP-MRTR-STATE); public cacheScope on input_required/private content (MCP-CACHE-SCOPE) |
 

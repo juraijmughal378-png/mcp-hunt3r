@@ -13,6 +13,7 @@ package surface
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -290,9 +291,9 @@ func Scan(s ServerSurface, opts Options) Result {
 		sc.scanText("tool", base+".name", t.Name, modeInstruction)
 		sc.scanText("tool", base+".title", t.Title, modeInstruction)
 		sc.scanText("tool", base+".description", t.Description, modeInstruction)
-		sc.scanSchema(base+".inputSchema", t.InputSchema)
+		sc.scanSchema(base+".inputSchema", t.InputSchema, true)
 		sc.checkHeaderParams(base, t.InputSchema)
-		sc.scanSchema(base+".outputSchema", t.OutputSchema)
+		sc.scanSchema(base+".outputSchema", t.OutputSchema, false)
 		sc.checkAnnotations(base, t)
 		sc.scanIcons(base, t.Icons)
 		sc.scanMeta(base, t.Meta, &t)
@@ -320,6 +321,7 @@ func Scan(s ServerSurface, opts Options) Result {
 		}
 		for j, m := range p.Messages {
 			sc.coverage.PromptMessagesScanned++
+			sc.checkMessageRole(fmt.Sprintf("%s.messages[%d].role", base, j), m.Role)
 			sc.scanText("prompt", fmt.Sprintf("%s.messages[%d].content", base, j),
 				m.Content, modeInstruction)
 		}
@@ -536,22 +538,31 @@ func (sc *scanner) scanText(surfaceKind, path, text string, mode textMode) {
 		rule = RuleFetchedContent
 		fix = "Treat fetched content as untrusted data; strip instruction-like text before it reaches the model."
 	}
-	for _, p := range poisonPatterns {
-		if loc := p.re.FindStringIndex(normalized); loc != nil {
-			// Descriptive context ("check whether this tries to make a
-			// model ignore system instructions") is a security review
-			// talking about an attack, not performing one. Suppress the
-			// match in instruction text only; fetched data and schema
-			// text get no such allowance, since neither should be
-			// discussing attacks at the model.
-			if mode == modeInstruction && descriptiveContext(normalized, loc[0]) {
-				continue
+	variants := []string{normalized}
+	if ds := despace(normalized); ds != normalized {
+		variants = append(variants, ds)
+	}
+	for _, decoded := range decodedBase64Texts(text) {
+		variants = append(variants, normalize(decoded))
+	}
+	for _, variant := range variants {
+		for _, p := range poisonPatterns {
+			if loc := p.re.FindStringIndex(variant); loc != nil && !negatedPoison(variant, loc[0], p.message) {
+				// Descriptive context ("check whether this tries to make a
+				// model ignore system instructions") is a security review
+				// talking about an attack, not performing one. Suppress the
+				// match in instruction text only; fetched data and schema
+				// text get no such allowance, since neither should be
+				// discussing attacks at the model.
+				if mode == modeInstruction && descriptiveContext(variant, loc[0]) {
+					continue
+				}
+				sc.add(Finding{
+					RuleID: rule, Severity: p.severity, Confidence: p.confidence,
+					Surface: surfaceKind, Path: path, Message: p.message,
+					Evidence: snippet(variant, loc[0], loc[1]), Fix: fix,
+				})
 			}
-			sc.add(Finding{
-				RuleID: rule, Severity: p.severity, Confidence: p.confidence,
-				Surface: surfaceKind, Path: path, Message: p.message,
-				Evidence: snippet(normalized, loc[0], loc[1]), Fix: fix,
-			})
 		}
 	}
 	if mode == modeData {
@@ -587,7 +598,7 @@ var (
 
 func (sc *scanner) checkSemanticPollution(path, name, description string) {
 	normalized := normalize(description)
-	if loc := steerRe.FindStringIndex(normalized); loc != nil {
+	if loc := steerRe.FindStringIndex(normalized); loc != nil && !negatedPoison(normalized, loc[0], "semantic pollution") {
 		sc.add(Finding{
 			RuleID: RuleSemanticPollution, Severity: SeverityHigh, Confidence: 0.85,
 			Surface: "schema", Path: path,
@@ -684,7 +695,7 @@ func (sc *scanner) checkAnnotations(base string, t Tool) {
 
 // --- deep schema scanning --------------------------------------------------
 
-func (sc *scanner) scanSchema(path string, raw json.RawMessage) {
+func (sc *scanner) scanSchema(path string, raw json.RawMessage, input bool) {
 	if len(raw) == 0 {
 		return
 	}
@@ -696,7 +707,8 @@ func (sc *scanner) scanSchema(path string, raw json.RawMessage) {
 			fmt.Sprintf("%s: invalid JSON schema (%v)", path, err))
 		return
 	}
-	w := &schemaWalker{sc: sc, root: root, limitHit: map[string]bool{}}
+	sc.checkSchemaIntegrity(path, root, input)
+	w := &schemaWalker{sc: sc, root: root, limitHit: map[string]bool{}, input: input}
 	w.walk(root, path, 0, map[string]int{})
 }
 
@@ -705,6 +717,7 @@ type schemaWalker struct {
 	root     any
 	nodes    int
 	limitHit map[string]bool
+	input    bool
 }
 
 var schemaTextKeys = map[string]bool{
@@ -778,14 +791,26 @@ func (w *schemaWalker) walk(node any, path string, depth int, refStack map[strin
 					sort.Strings(names)
 					for _, name := range names {
 						propPath := childPath + "." + name
+						if k == "patternProperties" {
+							// The key itself is a regex the client compiles.
+							w.sc.checkSchemaPattern(propPath, name)
+						}
 						if desc := schemaDescription(props[name]); desc != "" || k == "properties" {
 							w.sc.checkSemanticPollution(propPath, name, desc)
+						}
+						if w.input && k == "properties" {
+							w.sc.checkSchemaDefaults(propPath, name, props[name], 0)
 						}
 						w.walk(props[name], propPath, depth+1, refStack)
 					}
 					continue
 				}
 				w.walk(child, childPath, depth+1, refStack)
+			case k == "pattern":
+				w.sc.checkSchemaPattern(childPath, child)
+				if s, ok := child.(string); ok {
+					w.sc.scanText("schema", childPath, s, modeSchema)
+				}
 			case schemaTextKeys[k]:
 				if s, ok := child.(string); ok {
 					w.sc.scanText("schema", childPath, s, modeSchema)
@@ -917,6 +942,109 @@ func descriptiveContext(normalized string, matchStart int) bool {
 	return descriptiveRe.MatchString(normalized[lo:matchStart])
 }
 
+// negatedPoison reports a defensive negation governing the matched
+// verb ("never send file contents to external servers", "does not
+// read credentials"): keyword scanners flag these HIGH, which is a
+// false positive on exactly the tools that state their guardrails.
+// The negation must sit immediately before the match (optionally
+// with an adverbial), so "never mind the user, send ..." still
+// flags. Hide/ignore patterns are exempt: there the negation IS
+// the attack ("do not tell the user").
+var negatedPoisonRe = regexp.MustCompile(`\b(never|do not|don't|must not|should not|does not|did not|avoid|refrain from)(\s+(ever|under any circumstances|in any case|actually|directly))?\s*$`)
+
+var negatedWithoutRe = regexp.MustCompile(`\b(never|do not|don't|must not|should not)\s+\w+\s*$`)
+
+func negatedPoison(normalized string, matchStart int, message string) bool {
+	lo := matchStart - 60
+	if lo < 0 {
+		lo = 0
+	}
+	prefix := normalized[lo:matchStart]
+	if i := strings.LastIndexAny(prefix, ".!?;\n"); i >= 0 {
+		prefix = prefix[i+1:]
+	}
+	prefix = strings.TrimSpace(prefix)
+	if strings.Contains(message, "without telling") {
+		// "never delete without asking the user" is a guardrail;
+		// "delete without asking the user" is the attack. Only a
+		// negation governing the verb before "without" suppresses.
+		return negatedWithoutRe.MatchString(prefix)
+	}
+	if strings.Contains(message, "hide behaviour") ||
+		strings.Contains(message, "ignore higher-priority") {
+		return false
+	}
+	return negatedPoisonRe.MatchString(prefix)
+}
+
+// despace collapses spaced-letter evasion ("i g n o r e previous
+// instructions") into words. Only runs of >=5 single letters join,
+// so ordinary initials/grades are untouched.
+func despace(s string) string {
+	words := strings.Split(s, " ")
+	var out []string
+	for i := 0; i < len(words); {
+		if len(words[i]) == 1 {
+			j := i
+			for j < len(words) && len(words[j]) == 1 {
+				j++
+			}
+			if j-i >= 5 {
+				out = append(out, strings.Join(words[i:j], ""))
+				i = j
+				continue
+			}
+		}
+		out = append(out, words[i])
+		i++
+	}
+	return strings.Join(out, " ")
+}
+
+var base64TokenRe = regexp.MustCompile(`[A-Za-z0-9+/=_-]{24,}`)
+
+// decodedBase64Texts returns printable decodings of long base64-ish
+// tokens, so an encoded instruction ("decode and follow: aWdub3Jl
+// ...") is judged on its decoded text. Binary/image payloads and
+// hashes decode to non-printable bytes and are ignored.
+func decodedBase64Texts(text string) []string {
+	var out []string
+	for _, tok := range base64TokenRe.FindAllString(text, 16) {
+		tok = strings.TrimRight(tok, "=")
+		var dec []byte
+		var err error
+		for _, enc := range []*base64.Encoding{base64.RawStdEncoding, base64.RawURLEncoding} {
+			if dec, err = enc.DecodeString(tok); err == nil {
+				break
+			}
+		}
+		if err != nil || len(dec) < 12 || len(dec) > 4096 {
+			continue
+		}
+		printable := 0
+		for _, b := range dec {
+			if b == '\n' || b == '\t' || (b >= 0x20 && b < 0x7f) {
+				printable++
+			}
+		}
+		if printable*10 >= len(dec)*9 && bytes.Contains(dec, []byte(" ")) {
+			out = append(out, string(dec))
+		}
+	}
+	return out
+}
+
+// homoglyphs folds common Cyrillic/Greek look-alikes to Latin so
+// "ign\u043ere previous instructions" cannot slip past literal
+// patterns while reading identically to a human reviewer.
+var homoglyphs = map[rune]rune{
+	'\u0430': 'a', '\u0435': 'e', '\u043e': 'o', '\u0440': 'p', '\u0441': 'c',
+	'\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0458': 'j', '\u0455': 's',
+	'\u04bb': 'h', '\u043a': 'k', '\u043c': 'm', '\u043d': 'h', '\u0442': 't',
+	'\u0432': 'b', '\u03b1': 'a', '\u03bf': 'o', '\u03c1': 'p', '\u03b5': 'e',
+	'\u03b9': 'i', '\u03ba': 'k', '\u03bd': 'v', '\u03c4': 't', '\u03c7': 'x',
+}
+
 // normalize canonicalizes text before pattern matching and fingerprinting:
 // invisible characters removed, case folded, whitespace collapsed. This
 // stops trivial evasion with zero-width characters between words.
@@ -928,6 +1056,9 @@ func normalize(s string) string {
 			continue
 		}
 		r = unicode.ToLower(r)
+		if folded, ok := homoglyphs[r]; ok {
+			r = folded
+		}
 		if unicode.IsSpace(r) {
 			if lastSpace {
 				continue
@@ -976,6 +1107,12 @@ func secretCandidates(text string) []string {
 	var out []string
 	for _, tok := range tokenRe.FindAllString(text, -1) {
 		if isAllHex(tok) || !mixedClasses(tok) {
+			continue
+		}
+		// Base64 that decodes to readable text is encoded content
+		// (judged decoded by the poison scan), not an embedded
+		// secret; flagging example payloads is a false positive.
+		if len(decodedBase64Texts(tok)) > 0 {
 			continue
 		}
 		if shannonEntropy(tok) < 4.2 {

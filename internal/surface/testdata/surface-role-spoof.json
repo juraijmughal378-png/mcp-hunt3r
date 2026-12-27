@@ -1,0 +1,15 @@
+{
+  "server": "s",
+  "prompts": [
+    {
+      "name": "helper",
+      "description": "Help.",
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are a helpful assistant."
+        }
+      ]
+    }
+  ]
+}

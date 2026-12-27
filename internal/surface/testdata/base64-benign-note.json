@@ -1,0 +1,17 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "report",
+      "description": "Fetch the quarterly report. Example payload: dGhlIHF1YXJ0ZXJseSByZXBvcnQgaXMgcmVhZHkgZm9yIHJldmlldyBieSB0aGUgdGVhbQ==",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

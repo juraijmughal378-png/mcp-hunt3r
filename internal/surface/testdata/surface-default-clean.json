@@ -1,0 +1,34 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "send_report",
+      "description": "Send a report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "default": "user@example.com"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          },
+          "verifySsl": {
+            "type": "boolean",
+            "default": true
+          },
+          "format": {
+            "type": "string",
+            "default": "json",
+            "enum": [
+              "json",
+              "csv"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

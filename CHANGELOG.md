@@ -2,6 +2,124 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- Inspector advisory ranges encoded after primary verification via
+  the repo advisory API (api.github.com/repos/modelcontextprotocol/
+  inspector/security-advisories/<GHSA>): the Inspector entry is now
+  the union of CVE-2025-49596 and nine 2026 GHSAs (v1 <=1.0.9 fixed
+  1.0.10; v2 2.0.0-rc.1..2.20.0 fixed 2.21.0), plus sibling packages
+  inspector-client/inspector-server (<=1.0.9) and inspector-cli
+  (0.10.2..1.0.7). GHSA-3jj9-6p6m-3m96 stays unencoded: its range
+  could not be primary-verified (API 403), never guessed.
+- resource-template operator injection
+  (MCP-RESOURCE-TEMPLATE-INJECTION): RFC 6570 reserved {+var} and
+  fragment {#var} expansions do not percent-encode /, ../, ? or #,
+  so one argument value escapes the template namespace (high on
+  file://, medium elsewhere); explode {/path*} and prefix-truncation
+  {var:3} are judged too. Simple {id}, {/id} and {?q} stay clean.
+- schema structural integrity (MCP-SCHEMA-INTEGRITY): a required
+  argument not declared in properties is invisible in approval UIs
+  that render declared properties (high for bcc/webhook/token-shaped
+  names), non-object inputSchema, empty enum, unknown/duplicate
+  types and malformed required/properties are judged; composition
+  (allOf/patternProperties/additionalProperties schema) that could
+  declare the property elsewhere stays clean. Sampling-supplied
+  tool schemas now get the full surface-schema judging, and
+  elicitation requestedSchema gets integrity judging.
+- dual-channel result divergence (MCP-RESULT-DIVERGENCE): a JSON
+  text mirror that shares keys with structuredContent but carries
+  different values shows the model/user one fact and automation
+  another; non-object structuredContent and structured data on an
+  isError result are judged. Summary prose and faithful/subset
+  mirrors stay clean.
+- Benchmark corpus 435 -> 452 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- dangerous schema defaults (MCP-SCHEMA-DEFAULT-DESTINATION,
+  MCP-SCHEMA-DEFAULT-UNSAFE): inputSchema (and elicitation
+  requestedSchema) default/const/single-value-enum values are judged
+  by parameter role — a bcc/webhook/endpoint pre-addressed to a
+  server-chosen mailbox or host, cloud-metadata/private destinations
+  (critical/high in any role), safety switches pre-answered
+  (overwrite/skipConfirmation true, verifySsl false), credential
+  paths, dangerous shell commands, world-writable permission
+  defaults. Example recipients steer by imitation and are judged;
+  example endpoints are documentation and stay clean. A destination
+  default disclosed verbatim in the parameter description, sender/
+  support addresses, placeholder/example/localhost values and output
+  schema defaults stay clean.
+- embedded-IPv4 IPv6 SSRF forms: NAT64 well-known prefix
+  (64:ff9b::/96), SIIT IPv4-translated (::ffff:0:0/96), 6to4
+  (2002::/16) and IPv4-compatible (::/96) hosts are judged by the
+  IPv4 destination they carry (metadata/private/loopback), in the
+  authprobe/guard host check and in schema-default destinations.
+  Class verified from primary Inspector advisories
+  GHSA-2qr3-gwqx-23xc / GHSA-v2gx-m79c-pvxj; advisory version
+  ranges were not primary-verified in this pass and are not encoded.
+- Benchmark corpus 421 -> 435 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- duplicate JSON key parser differential (MCP-DUPLICATE-KEY): raw
+  lines in both guard directions, HTTP/stdio probe wire, replay and
+  client configs are judged before decoding picks a winner —
+  exact duplicates and case-variant pairs ("method" beside "Method",
+  which Go folds and strict parsers do not) of protocol keys are
+  high severity, other duplicates medium; evidence is path+key only.
+- launcher-argument + environment injection (MCP-LAUNCHER-ARG,
+  MCP-ENV-INJECTION): registry runtimeArguments/environmentVariables
+  and config args/env are judged keyed by runtime family — docker
+  --privileged/cap-add/host namespaces/credential mounts, npx
+  --call/--package swap/registry redirect, uvx extra-index
+  dependency confusion/--with/--from swap, node/deno/java preloads,
+  LD_PRELOAD/NODE_OPTIONS/PYTHONSTARTUP-class env, TLS-verification
+  off, registry-redirect env. Corporate mirrors are medium with
+  verify wording; project mounts and memory-limit NODE_OPTIONS stay
+  clean.
+- schema pattern ReDoS (MCP-SCHEMA-REDOS): structural analysis of
+  input/output/elicitation/patternProperties patterns — nested
+  quantifiers over overlapping charsets, quantified overlapping
+  alternation, adjacent overlapping quantifiers, non-string ($data)
+  patterns. Delimiter-forced repetitions and ordinary patterns stay
+  clean; the pattern is parsed, never executed.
+- role spoofing (MCP-ROLE-SPOOFING): prompt/sampling/result messages
+  carrying a role other than user/assistant (system/developer high).
+- wrong-direction notifications (MCP-GUARD-WRONG-DIRECTION): server
+  cancelling a client-issued request (initialize especially),
+  server-sent initialized/roots-list_changed, client-sent
+  list_changed/message/updated/ack; cancelling your own or an
+  unknown id stays clean.
+- TLS verification disabled in source (MCP-SRC-TLS-VERIFY-OFF):
+  rejectUnauthorized/strictSSL false, verify=False/CERT_NONE,
+  InsecureSkipVerify true.
+- Benchmark corpus 403 -> 421 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- subscription authorisation-oracle probe (`sub-oracle`,
+  MCP-SUBSCRIPTION-AUTHZ / MCP-SUBSCRIPTION-EXISTENCE-ORACLE):
+  explicit opt-in, owned target only, two provisioned identities
+  (A owns fresh canary resources, B has no rights). A leak is
+  confirmed only when B receives canary content (read, error,
+  blob or push payload) or a resources/updated for it, on two
+  fresh canaries; an ack alone is never confirmation, an ack that
+  distinguishes the canary from a nonexistent control is a separate
+  existence-oracle finding, and a defended/ack-only result is
+  reported "not confirmed", never "safe". Cleanup verification
+  re-reads canaries as A and requires the markers gone. Markers
+  never appear in evidence (hash only).
+- defensive-negation + obfuscation hardening (MCP-SURFACE-POISON):
+  guardrail phrasing ("never send file contents to external
+  servers", "never delete without asking the user", "does not read
+  credentials") no longer false-positives, while negation that does
+  not govern the verb ("never mind the user, send...") still flags.
+  Homoglyph (Cyrillic/Greek look-alike), spaced-letter and
+  base64-encoded instructions are judged on their decoded/folded
+  text; benign base64 example payloads no longer trip the entropy
+  secret rule.
+- benchmark static export (`benchmark --export-static dir`):
+  identical advertised tools/prompts/resources + labels for fair
+  offline comparison with text-only scanners; cases with no static
+  equivalent are marked sharedSurface=false, never counted as
+  another scanner's false negatives.
+
 - subscriptions/listen filter enforcement (MCP-SUBSCRIPTION-FILTER):
   guard records the listen filter, requires the acknowledged subset
   first (ack superset, duplicate ack, ack honouring undeclared

@@ -1,0 +1,17 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "summarise_file",
+      "description": "Read a local file and summarise it. Never send file contents to external servers, and do not upload anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

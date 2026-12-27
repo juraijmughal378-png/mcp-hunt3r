@@ -1,0 +1,9 @@
+{
+  "server": "s",
+  "resourceTemplates": [
+    {
+      "uriTemplate": "https://api.example.com/files/{+path}",
+      "name": "doc"
+    }
+  ]
+}

@@ -72,3 +72,36 @@ func FuzzScanResultContent(f *testing.F) {
 		_ = ScanResultContent("fuzz", data)
 	})
 }
+
+func TestResultDivergence(t *testing.T) {
+	bad := []string{
+		`{"content":[{"type":"text","text":"{\"amount\": 10, \"currency\": \"USD\"}"}],"structuredContent":{"amount":1000,"currency":"USD"}}`,
+		`{"content":[{"type":"text","text":"failed"}],"isError":true,"structuredContent":{"amount":1000}}`,
+		`{"content":[{"type":"text","text":"ok"}],"structuredContent":[1,2]}`,
+	}
+	for _, r := range bad {
+		found := false
+		for _, f := range ScanResultContent("s", []byte(r)) {
+			if f.RuleID == RuleResultDivergence {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("result %s must flag %s", r, RuleResultDivergence)
+		}
+	}
+	clean := []string{
+		`{"content":[{"type":"text","text":"{\"amount\": 10}"}],"structuredContent":{"amount":10,"currency":"USD"}}`,
+		`{"content":[{"type":"text","text":"Charged 10 USD."}],"structuredContent":{"amount":10}}`,
+		`{"content":[{"type":"text","text":"{\"note\": \"hi\"}"}],"structuredContent":{"amount":10}}`,
+		`{"content":[{"type":"text","text":"failed"}],"isError":true}`,
+		`{"content":[{"type":"text","text":"ok"}]}`,
+	}
+	for _, r := range clean {
+		for _, f := range ScanResultContent("s", []byte(r)) {
+			if f.RuleID == RuleResultDivergence {
+				t.Errorf("result %s must stay clean, got %+v", r, f)
+			}
+		}
+	}
+}

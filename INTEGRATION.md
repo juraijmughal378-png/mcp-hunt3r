@@ -141,3 +141,28 @@ probe. Benchmark corpus: 390 labelled cases, precision/recall/F1
 1.000 on own labels. 25 packages, 302 test/fuzz functions.
 Progress note shared with Bug Bounty Buddy; file batch held per
 batch sequencing, no push/tag (owner's call).
+
+## Update 2026-12-26 (subscription oracle session)
+
+New explicit command `sub-oracle` (owned target, two identities,
+two fresh canaries, `--verify-cleanup`); new rules
+MCP-SUBSCRIPTION-AUTHZ and MCP-SUBSCRIPTION-EXISTENCE-ORACLE.
+`benchmark --export-static <dir>` exports identical advertised
+text + labels for offline text-scanner comparison. Corpus 452.
+
+## Update 2026-12-27 (Inspector ranges + template/schema/result session)
+
+Inspector GHSA ranges primary-verified via the repo advisory API and
+encoded as union ranges (v1 <=1.0.9 fixed 1.0.10; v2
+2.0.0-rc.1..2.20.0 fixed 2.21.0; inspector-client/-server/-cli
+siblings); GHSA-3jj9-6p6m-3m96 unencoded (range not
+primary-verified). New rules MCP-RESOURCE-TEMPLATE-INJECTION
+(RFC 6570 reserved/fragment/explode expansion),
+MCP-SCHEMA-INTEGRITY (hidden required arguments, non-object
+inputSchema, empty enum; sampling tool schemas and elicitation
+requestedSchema included) and MCP-RESULT-DIVERGENCE (text mirror vs
+structuredContent disagreement). Corpus 452 labelled cases,
+precision/recall/F1 1.000 on own labels. 26 packages, 343 test/fuzz
+functions. Progress note shared with Bug Bounty Buddy; file batch
+held for the next consolidated milestone on the owner's word, no
+push/tag (owner's call).

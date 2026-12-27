@@ -1,0 +1,29 @@
+{
+  "registryDump": {
+    "name": "io.github.acme/weather",
+    "description": "Weather lookup tools.",
+    "version": "1.2.3",
+    "repository": {
+      "url": "https://github.com/acme/weather-mcp",
+      "source": "github"
+    },
+    "packages": [
+      {
+        "registryType": "oci",
+        "identifier": "acme/weather@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "runtimeHint": "docker",
+        "runtimeArguments": [
+          {
+            "type": "positional",
+            "value": "--rm"
+          },
+          {
+            "type": "named",
+            "name": "-v",
+            "value": "./data:/data"
+          }
+        ]
+      }
+    ]
+  }
+}

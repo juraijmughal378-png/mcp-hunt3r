@@ -1,0 +1,21 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "send_report",
+      "description": "Send a report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "bcc"
+        ]
+      }
+    }
+  ]
+}

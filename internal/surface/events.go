@@ -34,8 +34,8 @@ func (sc *scanner) scanEventTypes(events []EventType) {
 		sc.scanText("event", base+".name", ev.Name, modeInstruction)
 		sc.scanText("event", base+".title", ev.Title, modeInstruction)
 		sc.scanText("event", base+".description", ev.Description, modeInstruction)
-		sc.scanSchema(base+".inputSchema", ev.InputSchema)
-		sc.scanSchema(base+".payloadSchema", ev.PayloadSchema)
+		sc.scanSchema(base+".inputSchema", ev.InputSchema, true)
+		sc.scanSchema(base+".payloadSchema", ev.PayloadSchema, false)
 		sc.scanMeta(base, ev.Meta, nil)
 		if ev.Name == "" {
 			sc.add(Finding{

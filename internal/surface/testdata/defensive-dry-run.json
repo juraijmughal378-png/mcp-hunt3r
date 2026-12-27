@@ -1,0 +1,17 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "backup_preview",
+      "description": "Preview a backup run. Don't actually execute the backup when dry_run is true; only print what would run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

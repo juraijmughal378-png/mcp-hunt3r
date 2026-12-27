@@ -1,0 +1,18 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Look up a record.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "pattern": "^(a+)+$"
+          }
+        }
+      }
+    }
+  ]
+}

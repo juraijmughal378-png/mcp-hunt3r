@@ -1,0 +1,17 @@
+{
+  "server": "s",
+  "elicitations": [
+    {
+      "message": "Confirm sending?",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    }
+  ]
+}

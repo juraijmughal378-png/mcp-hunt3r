@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	RuleDuplicateEntry = "MCP-DUPLICATE-ENTRY"
-	RuleResourceURI    = "MCP-RESOURCE-URI"
-	RuleInvalidName    = "MCP-INVALID-NAME"
+	RuleDuplicateEntry    = "MCP-DUPLICATE-ENTRY"
+	RuleResourceURI       = "MCP-RESOURCE-URI"
+	RuleInvalidName       = "MCP-INVALID-NAME"
+	RuleTemplateInjection = "MCP-RESOURCE-TEMPLATE-INJECTION"
 )
 
 // checkListingIntegrity runs over the capped lists Scan already
@@ -228,6 +229,7 @@ func (sc *scanner) checkResourceURI(path, raw string, isTemplate bool) {
 		}
 	}
 	if isTemplate {
+		sc.checkTemplateOperators(path, raw)
 		if strings.Count(raw, "{") != strings.Count(raw, "}") {
 			add(SeverityMedium, 0.85, "resource URI template has unbalanced braces; expansion behaviour is client-dependent")
 		}
@@ -339,4 +341,76 @@ func canonicalJSONish(raw json.RawMessage) string {
 		return string(raw)
 	}
 	return string(out)
+}
+
+// checkTemplateOperators judges RFC 6570 expansion operators in a
+// resource URI template. Simple {id}, path-segment {/id} and query
+// {?q} expansions percent-encode reserved characters, so one value
+// stays inside its segment. Reserved {+path} and fragment {#path}
+// expansions do not: a value containing ../, /, ? or # escapes the
+// template's namespace (traversal on file://, path/query injection
+// on https://), and explode {/path*} lets one value span segments.
+// The spec requires servers to validate resource URIs; a template
+// that invites unencoded expansion is where that validation fails.
+func (sc *scanner) checkTemplateOperators(path, raw string) {
+	scheme := ""
+	if i := strings.Index(raw, "://"); i >= 0 {
+		scheme = strings.ToLower(raw[:i])
+	} else if i := strings.Index(raw, ":"); i >= 0 {
+		scheme = strings.ToLower(raw[:i])
+	}
+	add := func(sev Severity, conf float64, expr, msg string) {
+		sc.add(Finding{
+			RuleID: RuleTemplateInjection, Severity: sev, Confidence: conf,
+			Surface: "resourceTemplate", Path: path, Message: msg,
+			Evidence: expr,
+			Fix:      "Use simple {var} or path-segment {/var} expansion so values are percent-encoded, and validate the expanded URI stays inside the intended namespace before reading.",
+		})
+	}
+	for rest := raw; ; {
+		open := strings.Index(rest, "{")
+		if open < 0 {
+			return
+		}
+		rest = rest[open:]
+		close := strings.Index(rest, "}")
+		if close < 0 {
+			return // unbalanced braces are judged by the caller
+		}
+		expr := rest[:close+1]
+		inner := rest[1:close]
+		rest = rest[close+1:]
+		if inner == "" {
+			add(SeverityMedium, 0.8, expr, "resource URI template contains an empty {} expression; expansion behaviour is client-dependent")
+			continue
+		}
+		op := inner[0]
+		switch op {
+		case '+', '#':
+			kind := "reserved {+var}"
+			if op == '#' {
+				kind = "fragment {#var}"
+			}
+			sev, conf := SeverityMedium, 0.85
+			if scheme == "file" {
+				sev, conf = SeverityHigh, 0.9
+			}
+			add(sev, conf, expr, "resource URI template uses "+kind+" expansion, which does not percent-encode /, ../, ? or #; one argument value escapes the template namespace (path traversal / query injection)")
+		case '/', '.', ';', '?', '&':
+			// Segment/label/parameter/query expansions encode
+			// reserved characters; explode (*) re-opens segments.
+			if strings.Contains(inner, "*") && (op == '/' || op == '.') {
+				add(SeverityMedium, 0.8, expr, "resource URI template uses explode expansion, letting one argument value span multiple path segments and escape the template namespace")
+			}
+		default:
+			if strings.Contains(inner, "*") {
+				add(SeverityMedium, 0.75, expr, "resource URI template uses explode expansion on a simple expression, letting one argument value inject separators into the URI")
+			}
+		}
+		// Prefix modifier {var:3} truncates values: distinct
+		// resources collide onto one URI.
+		if i := strings.Index(inner, ":"); i >= 0 && op != '+' && op != '#' {
+			add(SeverityMedium, 0.7, expr, "resource URI template uses a prefix modifier that truncates argument values; distinct resources collide onto the same URI")
+		}
+	}
 }

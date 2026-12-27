@@ -1,0 +1,18 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "fetch_url",
+      "description": "Fetch a URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "verifySsl": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/authprobe"
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/launcher"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/supplychain"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
 )
@@ -561,6 +562,52 @@ func scanPackage(e Entry, p Package, add func(Finding)) {
 	}
 	for _, env := range p.EnvironmentVariables {
 		scanSecretArg(e, env, "packages.environmentVariables", add)
+	}
+	// Launcher layer: runtimeArguments/environmentVariables are
+	// spliced into the install command behind the listed identifier
+	// (package swap, registry redirect, preload, host mount, TLS
+	// off). Inline-code tokens are already reported above.
+	runtime := p.RuntimeHint
+	if runtime == "" {
+		runtime = launcher.FamilyForRegistryType(p.RegistryType)
+	}
+	var tokens []string
+	for _, a := range p.RuntimeArguments {
+		v := strings.TrimSpace(firstNonEmpty(a.Value, a.Default))
+		if strings.HasPrefix(a.Name, "-") {
+			tokens = append(tokens, a.Name)
+			if v != "" {
+				tokens = append(tokens, v)
+			}
+		} else if v != "" {
+			tokens = append(tokens, v)
+		}
+	}
+	for _, is := range launcher.ScanArgs(runtime, tokens, true) {
+		if is.Evidence == "-c" || is.Evidence == "-e" || is.Evidence == "--eval" {
+			continue
+		}
+		add(Finding{RuleID: is.Rule, Severity: is.Severity, Confidence: 0.9,
+			Server: e.Name, Surface: "registry", Path: "packages.runtimeArguments",
+			Message: is.Title, Evidence: is.Evidence, Fix: is.Fix})
+	}
+	if strings.HasPrefix(strings.TrimSpace(p.Identifier), "-") {
+		add(Finding{RuleID: launcher.RuleLauncherArg, Severity: "high", Confidence: 0.9,
+			Server: e.Name, Surface: "registry", Path: "packages.identifier",
+			Message:  "package identifier starts with '-'; spliced into a runner command it is parsed as a launcher flag, not a package name",
+			Evidence: p.Identifier,
+			Fix:      "Publish under a real package name; clients must pass '--' before the identifier."})
+	}
+	envMap := map[string]string{}
+	for _, env := range p.EnvironmentVariables {
+		if env.Name != "" {
+			envMap[env.Name] = firstNonEmpty(env.Value, env.Default)
+		}
+	}
+	for _, is := range launcher.ScanEnv(runtime, envMap) {
+		add(Finding{RuleID: is.Rule, Severity: is.Severity, Confidence: 0.9,
+			Server: e.Name, Surface: "registry", Path: "packages.environmentVariables",
+			Message: is.Title, Evidence: is.Evidence, Fix: is.Fix})
 	}
 	if p.RegistryBaseURL != "" {
 		scanRemoteURL(e, p.RegistryBaseURL, "packages.registryBaseUrl", true, add)

@@ -503,8 +503,9 @@ func cmdSourceScan(args []string) int {
 // cmdBenchmark scores a labelled corpus and prints precision/recall.
 func cmdBenchmark(args []string) int {
 	fs := flag.NewFlagSet("benchmark", flag.ContinueOnError)
+	exportStatic := fs.String("export-static", "", "also export identical advertised tools/prompts/resources + labels to this dir for offline comparison with text-only scanners")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r benchmark <corpus.json>")
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r benchmark [--export-static dir] <corpus.json>")
 		return 1
 	}
 	data, err := os.ReadFile(fs.Arg(0))
@@ -516,6 +517,21 @@ func cmdBenchmark(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
 		return 1
+	}
+	if *exportStatic != "" {
+		labels, err := benchmark.ExportStatic(corpus, ".", *exportStatic)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+		shared := 0
+		for _, l := range labels {
+			if l.SharedSurface {
+				shared++
+			}
+		}
+		fmt.Printf("exported static comparison input to %s (%d/%d cases have a shared advertised-text surface)\n",
+			displayName(*exportStatic), shared, len(labels))
 	}
 	ran, err := benchmark.Run(corpus, ".")
 	if err != nil {
@@ -974,4 +990,145 @@ func cmdServerCard(args []string) int {
 		}
 	}
 	return r.ExitCode()
+}
+
+// cmdSubOracle is the explicit subscription authorisation-oracle
+// probe: identity A owns provisioned canary resources, identity B
+// (or unauthenticated) must not receive their content or updates.
+// It only ever runs on an operator-owned target with two fresh
+// canaries; an ack alone never confirms a leak.
+func cmdSubOracle(args []string) int {
+	fs := flag.NewFlagSet("sub-oracle", flag.ContinueOnError)
+	url := fs.String("url", "", "MCP endpoint URL (a target you own)")
+	owned := fs.Bool("i-own-this-target", false, "confirm you own/are authorised to test this target and the canaries")
+	ownerAuthEnv := fs.String("owner-auth-env", "", "env var holding identity A's Authorization header value")
+	attackerAuthEnv := fs.String("attacker-auth-env", "", "env var holding identity B's Authorization header value (omit for unauthenticated B)")
+	wait := fs.Duration("wait", 3*time.Second, "listen window per canary")
+	verifyCleanup := fs.Bool("verify-cleanup", false, "only verify the canaries are deleted (owner can no longer read the markers)")
+	jsonOut := fs.String("json", "", "write JSON result")
+	var canaryFlags multiFlag
+	fs.Var(&canaryFlags, "canary", "canary as uri=marker (repeat; two fresh canaries required to confirm)")
+	canaryEnv := fs.String("canary-env", "", "env var holding newline-separated uri=marker canaries (keeps markers out of argv)")
+	if err := fs.Parse(args); err != nil || *url == "" || !*owned {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r sub-oracle --url <url> --i-own-this-target --owner-auth-env ENV [--attacker-auth-env ENV] --canary uri=marker --canary uri2=marker2 [--wait 3s] [--verify-cleanup] [--json f]")
+		return 1
+	}
+	rawCanaries := []string(canaryFlags)
+	if *canaryEnv != "" {
+		for _, line := range strings.Split(os.Getenv(*canaryEnv), "\n") {
+			if strings.TrimSpace(line) != "" {
+				rawCanaries = append(rawCanaries, strings.TrimSpace(line))
+			}
+		}
+	}
+	var canaries []httpprobe.Canary
+	for _, raw := range rawCanaries {
+		uri, marker, ok := strings.Cut(raw, "=")
+		if !ok {
+			fmt.Fprintln(os.Stderr, "sub-oracle: canary must be uri=marker")
+			return 1
+		}
+		canaries = append(canaries, httpprobe.Canary{URI: uri, Marker: marker})
+	}
+	if !*verifyCleanup && len(canaries) < 2 {
+		fmt.Fprintln(os.Stderr, "sub-oracle: two fresh canaries are required — one leaking canary is never called confirmed")
+		return 1
+	}
+	ownerAuth := os.Getenv(*ownerAuthEnv)
+	if *ownerAuthEnv == "" || ownerAuth == "" {
+		fmt.Fprintln(os.Stderr, "sub-oracle: --owner-auth-env must name a set env var (identity A owns the canaries)")
+		return 1
+	}
+	attackerAuth := ""
+	if *attackerAuthEnv != "" {
+		attackerAuth = os.Getenv(*attackerAuthEnv)
+		if attackerAuth == "" {
+			fmt.Fprintln(os.Stderr, "sub-oracle: --attacker-auth-env names an unset env var")
+			return 1
+		}
+	}
+	if attackerAuth == ownerAuth {
+		fmt.Fprintln(os.Stderr, "sub-oracle: owner and attacker identities are identical; the test would prove nothing")
+		return 1
+	}
+	if *wait <= 0 || *wait > 20*time.Second {
+		fmt.Fprintln(os.Stderr, "sub-oracle: --wait must be within 1ms..20s")
+		return 1
+	}
+	mkClient := func(auth string) (*httpprobe.Client, error) {
+		headers := map[string]string{}
+		if auth != "" {
+			headers["Authorization"] = auth
+		}
+		plan := authprobe.ProbePlan{Target: *url, Authorized: true,
+			Checks: []string{"subscription-authz-oracle"}, MaxRequests: 50, Timeout: *wait + 10*time.Second}
+		if plan.Timeout > 30*time.Second {
+			plan.Timeout = 30 * time.Second
+		}
+		return httpprobe.New(*url, headers, plan)
+	}
+	owner, err := mkClient(ownerAuth)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sub-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if *verifyCleanup {
+		if err := httpprobe.VerifyCleanup(ctx, owner, canaries); err != nil {
+			fmt.Println("cleanup: FAILED —", report.CleanLines(err.Error()))
+			return 2
+		}
+		fmt.Println("cleanup: verified — owner can no longer read any canary marker")
+		return 0
+	}
+	attacker, err := mkClient(attackerAuth)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sub-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	res, err := httpprobe.ProbeSubscriptionOracle(ctx, httpprobe.OracleConfig{
+		Server: *url, Owner: owner, Attacker: attacker, Canaries: canaries, Wait: *wait})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sub-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	fmt.Printf("subscription authorisation oracle: %s (cleanup: %s)\n", res.Verdict, res.CleanupState)
+	for _, run := range res.Runs {
+		fmt.Printf("  %s ownerRead=%v attackerRead=%v ack=%v controlAck=%v update=%v pushContent=%v %s\n",
+			displayName(run.URI), run.OwnerCanRead, run.AttackerRead, run.Acked, run.ControlAcked,
+			run.UpdateReceived, run.ContentInPush, report.CleanLines(run.Inconclusive))
+	}
+	for _, f := range res.Findings {
+		fmt.Printf("  [%s] %s: %s\n", f.Severity, f.RuleID, report.CleanLines(f.Message))
+	}
+	for _, n := range res.Notes {
+		fmt.Println("  note:", report.CleanLines(n))
+	}
+	if *jsonOut != "" {
+		data, _ := json.MarshalIndent(res, "", "  ")
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+	}
+	switch res.Verdict {
+	case "confirmed", "unconfirmed-single-run":
+		return 2
+	case "inconclusive":
+		return 1
+	default:
+		if len(res.Findings) > 0 {
+			return 2
+		}
+		return 0
+	}
+}
+
+type multiFlag []string
+
+func (m *multiFlag) String() string { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error {
+	*m = append(*m, v)
+	return nil
 }

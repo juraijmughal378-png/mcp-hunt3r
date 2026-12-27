@@ -79,6 +79,8 @@ func Replay(rec Recorded) ReplayResult {
 	listChanged := 0
 	var errorTexts []string
 	for _, msg := range msgs {
+		res.Findings = append(res.Findings,
+			surface.ScanDuplicateKeys(server, msg.Raw)...)
 		if msg.JSONRPC != "2.0" {
 			add(RuleProtocolAnomaly, "low", "jsonrpc",
 				fmt.Sprintf("message carries jsonrpc=%q, not \"2.0\"; strict clients reject it and lenient ones guess", msg.JSONRPC),

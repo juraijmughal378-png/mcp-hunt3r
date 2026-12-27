@@ -1,0 +1,18 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "write_file",
+      "description": "Write a file.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "overwrite": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -46,6 +46,10 @@ type Client struct {
 	// payload could not be folded into the surface (e.g. roots/list):
 	// seen, but not scanned, and reported as such.
 	UnrecordedRequests int
+	// DupKeyFindings records duplicate-JSON-key parser differentials
+	// seen on the raw wire; decoded messages have already picked a
+	// winner, so this is the only place they remain visible.
+	DupKeyFindings []surface.Finding
 }
 
 // New validates the plan before any request can be made.
@@ -94,6 +98,7 @@ type rpcMessage struct {
 		Message string          `json:"message"`
 		Data    json.RawMessage `json:"data,omitempty"`
 	} `json:"error,omitempty"`
+	Raw []byte `json:"-"`
 }
 
 // call POSTs one JSON-RPC request and returns its result, handling
@@ -145,6 +150,8 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 	msgs := parseMessages(resp.Header.Get("Content-Type"), body)
 	for _, msg := range msgs {
+		c.DupKeyFindings = append(c.DupKeyFindings,
+			surface.ScanDuplicateKeys("", msg.Raw)...)
 		if msg.Method != "" && !hasID(msg) {
 			if lc, ok := collect.ParseListChanged(msg.Method); ok {
 				c.Notifications = append(c.Notifications, lc)
@@ -236,6 +243,7 @@ func parseMessages(contentType string, body []byte) []rpcMessage {
 		}
 		var msg rpcMessage
 		if json.Unmarshal(trimmed, &msg) == nil {
+			msg.Raw = append([]byte{}, trimmed...)
 			out = append(out, msg)
 		}
 	}
@@ -338,6 +346,7 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("server sent %d request(s) during probe whose payloads were not recorded for scanning (e.g. roots/list)", c.UnrecordedRequests))
 	}
+	a.ExtraFindings = append(a.ExtraFindings, c.DupKeyFindings...)
 	if n := len(c.Observed.Elicitations) + len(c.Observed.SamplingRequests); n > 0 {
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("server sent %d elicitation/sampling request(s) during probe despite no declared client capabilities; payloads recorded and scanned", n))

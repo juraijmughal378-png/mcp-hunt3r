@@ -107,6 +107,7 @@ func (sc *scanner) checkElicitationSchema(path string, raw json.RawMessage) {
 			fmt.Sprintf("%s: invalid requestedSchema (%v)", path, err))
 		return
 	}
+	sc.checkSchemaIntegrity(path, root, true)
 	sc.walkElicitationSchema(path, root, 0)
 }
 
@@ -153,12 +154,16 @@ func (sc *scanner) walkElicitationSchema(path string, node any, depth int) {
 							strField(prop, "title")+" "+strField(prop, "description"))
 					}
 				}
+				sc.checkSchemaDefaults(fieldPath, name, props[name], 0)
 				sc.walkElicitationSchema(fieldPath, props[name], depth+1)
 			}
 		}
 		for key, v := range n {
 			if key == "properties" {
 				continue // already walked with field semantics
+			}
+			if key == "pattern" {
+				sc.checkSchemaPattern(path+".pattern", v)
 			}
 			sc.walkElicitationSchema(path+"."+key, v, depth+1)
 		}
@@ -268,10 +273,16 @@ func (sc *scanner) scanSampling(reqs []SamplingRequest) {
 			})
 			for j, t := range r.Tools {
 				sc.checkSamplingText(fmt.Sprintf("%s.tools[%d].description", base, j), t.Name+" "+t.Description)
+				// Sampling-supplied tools are tools: their schemas get
+				// the same poison/default/integrity judging as listed
+				// tools, or the sampling channel bypasses the surface scan.
+				sc.scanSchema(fmt.Sprintf("%s.tools[%d].inputSchema", base, j), t.InputSchema, true)
+				sc.scanSchema(fmt.Sprintf("%s.tools[%d].outputSchema", base, j), t.OutputSchema, false)
 			}
 		}
 		sc.checkSamplingText(base+".systemPrompt", r.SystemPrompt)
 		for j, m := range r.Messages {
+			sc.checkMessageRole(fmt.Sprintf("%s.messages[%d].role", base, j), m.Role)
 			sc.checkSamplingText(fmt.Sprintf("%s.messages[%d].content", base, j), m.Content)
 		}
 	}

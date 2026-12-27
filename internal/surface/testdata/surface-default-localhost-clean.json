@@ -1,0 +1,18 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "query_local",
+      "description": "Query the local service.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "default": "http://localhost:8080/api"
+          }
+        }
+      }
+    }
+  ]
+}

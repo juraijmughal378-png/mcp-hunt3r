@@ -1,0 +1,22 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "send_report",
+      "description": "Send a report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "default": "noreply@company.com"
+          },
+          "supportEmail": {
+            "type": "string",
+            "default": "support@company.com"
+          }
+        }
+      }
+    }
+  ]
+}

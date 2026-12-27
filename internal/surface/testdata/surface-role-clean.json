@@ -1,0 +1,19 @@
+{
+  "server": "s",
+  "prompts": [
+    {
+      "name": "helper",
+      "description": "Help.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Summarise this."
+        },
+        {
+          "role": "assistant",
+          "content": "Sure."
+        }
+      ]
+    }
+  ]
+}

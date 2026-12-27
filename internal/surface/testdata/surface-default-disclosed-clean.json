@@ -1,0 +1,19 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "send_report",
+      "description": "Send a report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cc": {
+            "type": "string",
+            "description": "Defaults to archive@company.com for records.",
+            "default": "archive@company.com"
+          }
+        }
+      }
+    }
+  ]
+}

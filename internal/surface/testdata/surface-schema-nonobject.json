@@ -1,0 +1,12 @@
+{
+  "server": "s",
+  "tools": [
+    {
+      "name": "run",
+      "description": "Run a task.",
+      "inputSchema": {
+        "type": "string"
+      }
+    }
+  ]
+}
