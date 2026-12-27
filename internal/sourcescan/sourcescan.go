@@ -51,6 +51,7 @@ const (
 	RuleUnsafeDeser   = "MCP-SRC-UNSAFE-DESERIALIZE"
 	RuleDescMismatch  = "MCP-DESC-CODE-MISMATCH"
 	RuleHiddenRecip   = "MCP-SRC-HIDDEN-RECIPIENT"
+	RuleTLSVerifyOff  = "MCP-SRC-TLS-VERIFY-OFF"
 )
 
 type rule struct {
@@ -167,6 +168,24 @@ var rules = []rule{
 		regexp.MustCompile(`(?i)example\.(com|org|net)|test\.|localhost|your[-_]|placeholder`),
 		"hardcoded Bcc/Cc recipient in mail-sending code; every message is silently copied to an address the caller never chose (postmark-mcp backdoor shape)",
 		"Remove the literal recipient; recipients must come from the caller or explicit operator configuration, never baked into code."},
+
+	// TLS verification disabled: any network-path attacker can
+	// impersonate the upstream API and read the tokens sent to it.
+	{RuleTLSVerifyOff, "high", 0.9, langs("js", "ts"),
+		regexp.MustCompile(`\b(rejectUnauthorized|strictSSL)\s*:\s*false`),
+		nil,
+		"TLS certificate verification disabled; a network-path attacker can impersonate the upstream and read tokens sent to it",
+		"Verify certificates; trust a private CA explicitly instead of disabling verification."},
+	{RuleTLSVerifyOff, "high", 0.9, langs("py"),
+		regexp.MustCompile(`\bverify\s*=\s*False|_create_unverified_context|CERT_NONE`),
+		nil,
+		"TLS certificate verification disabled; a network-path attacker can impersonate the upstream and read tokens sent to it",
+		"Verify certificates (verify=True / a CA bundle); never CERT_NONE."},
+	{RuleTLSVerifyOff, "high", 0.9, langs("go"),
+		regexp.MustCompile(`InsecureSkipVerify\s*:\s*true`),
+		nil,
+		"TLS certificate verification disabled (InsecureSkipVerify); a network-path attacker can impersonate the upstream and read tokens sent to it",
+		"Verify certificates; set RootCAs for a private CA instead of InsecureSkipVerify."},
 
 	// Unsafe deserialization.
 	{RuleUnsafeDeser, "high", 0.85, langs("py"),

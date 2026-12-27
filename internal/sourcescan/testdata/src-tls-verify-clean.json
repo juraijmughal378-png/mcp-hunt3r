@@ -1,0 +1,8 @@
+{
+  "sourceFiles": [
+    {
+      "path": "server.py",
+      "content": "import requests\nsession = requests.Session()\nsession.verify = True\n"
+    }
+  ]
+}

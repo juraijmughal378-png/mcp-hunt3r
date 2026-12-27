@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\"amount\": 10}"
+          }
+        ],
+        "structuredContent": {
+          "amount": 1000
+        }
+      }
+    ]
+  }
+}

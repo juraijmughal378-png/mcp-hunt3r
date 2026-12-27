@@ -1,0 +1,12 @@
+{
+  "packages": [
+    {
+      "server": "insp",
+      "ecosystem": "npm",
+      "name": "@modelcontextprotocol/inspector",
+      "version": "2.20.0",
+      "integrity": "sha512-FAKE",
+      "provenance": true
+    }
+  ]
+}

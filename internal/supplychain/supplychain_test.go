@@ -144,7 +144,7 @@ func TestKnownVulnerableVersions(t *testing.T) {
 	}
 	clean := []Package{
 		{Server: "r", Ecosystem: "npm", Name: "mcp-remote", Version: "0.1.16", Integrity: "sha512-x"},
-		{Server: "i", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "0.14.1", Integrity: "sha512-x"},
+		{Server: "i", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "1.0.10", Integrity: "sha512-x"},
 		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "2025.8.21", Integrity: "sha512-x"},
 		// Later 2.x line must not be caught by the 2025.x range.
 		{Server: "f", Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem", Version: "2.4.1", Integrity: "sha512-x"},

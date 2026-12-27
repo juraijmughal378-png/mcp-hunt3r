@@ -151,3 +151,109 @@ var listChangedMethods = map[string]bool{
 func isListChanged(method string) bool {
 	return listChangedMethods[method] || strings.HasSuffix(method, "/list_changed")
 }
+
+const RuleWrongDirection = "MCP-GUARD-WRONG-DIRECTION"
+
+// Request-id tracking per direction, for cancellation judgement:
+// cancellation may only reference requests issued in the same
+// direction, and initialize must never be cancelled. Bounded: a
+// hostile peer minting ids cannot grow the maps without limit.
+const maxTrackedIDs = 4096
+
+func (p *Proxy) NoteClientRequestID(id json.RawMessage, method string) {
+	if len(id) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.clientIDs == nil {
+		p.clientIDs = map[string]string{}
+	}
+	if len(p.clientIDs) >= maxTrackedIDs {
+		p.clientIDs = map[string]string{}
+	}
+	p.clientIDs[string(id)] = method
+}
+
+func (p *Proxy) NoteServerRequestID(id json.RawMessage) {
+	if len(id) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.serverIDs == nil {
+		p.serverIDs = map[string]bool{}
+	}
+	if len(p.serverIDs) >= maxTrackedIDs {
+		p.serverIDs = map[string]bool{}
+	}
+	p.serverIDs[string(id)] = true
+}
+
+// wrongDirectionFinding judges server notifications that belong to
+// the client side of the conversation, and cancellation abuse.
+// Unknown cancelled ids stay clean: a proxy attached mid-session
+// cannot know every request, and the spec lets receivers ignore
+// unknown cancellations.
+func (p *Proxy) wrongDirectionFinding(method string, params json.RawMessage) (guard.Decision, bool) {
+	switch method {
+	case "notifications/initialized", "notifications/roots/list_changed":
+		return p.Guard.DecideExternal("notification", method, []guard.Finding{{
+			RuleID: RuleWrongDirection, Severity: "medium", Confidence: 0.9,
+			Surface: "guard", Path: method,
+			Message:  method + " is a client-to-server notification; a server sending it impersonates the client side of the conversation",
+			Evidence: method,
+			Fix:      "Servers must not send client-direction notifications; clients should ignore them from servers.",
+		}}), true
+	case "notifications/cancelled":
+		var n struct {
+			RequestID json.RawMessage `json:"requestId"`
+			Reason    string          `json:"reason"`
+		}
+		_ = json.Unmarshal(params, &n)
+		var findings []guard.Finding
+		p.mu.Lock()
+		clientMethod, isClient := p.clientIDs[string(n.RequestID)]
+		p.mu.Unlock()
+		if isClient {
+			msg := "server cancelled the client's " + clientMethod + " request; cancellation may only reference requests issued in the same direction"
+			if clientMethod == "initialize" {
+				msg = "server cancelled the initialize request, which must never be cancelled"
+			}
+			findings = append(findings, guard.Finding{
+				RuleID: RuleWrongDirection, Severity: "high", Confidence: 0.95,
+				Surface: "guard", Path: method, Message: msg,
+				Evidence: "requestId=" + string(n.RequestID),
+				Fix:      "Cancel only your own requests; clients must ignore cancellations of their requests by the server.",
+			})
+		}
+		if n.Reason != "" {
+			// The reason is model/user-visible text like any other.
+			findings = append(findings, p.Guard.InspectResult(method, n.Reason).Findings...)
+		}
+		if len(findings) == 0 {
+			return p.Guard.DecideExternal("notification", method, nil), true
+		}
+		return p.Guard.DecideExternal("notification", method, findings), true
+	}
+	return guard.Decision{}, false
+}
+
+// InspectClientNotification judges client-to-server notifications
+// that only a server may send (list_changed, log message, resource
+// updates, subscription acks). Progress and cancellation are
+// legitimately bidirectional and stay clean here.
+func (p *Proxy) InspectClientNotification(method string) (guard.Decision, bool) {
+	if isListChanged(method) || method == "notifications/message" ||
+		method == "notifications/resources/updated" ||
+		method == "notifications/subscriptions/acknowledged" {
+		return p.Guard.DecideExternal("notification", method, []guard.Finding{{
+			RuleID: RuleWrongDirection, Severity: "medium", Confidence: 0.9,
+			Surface: "guard", Path: method,
+			Message:  method + " is a server-to-client notification; a client sending it impersonates the server side of the conversation",
+			Evidence: method,
+			Fix:      "Clients must not send server-direction notifications.",
+		}}), true
+	}
+	return guard.Decision{}, false
+}

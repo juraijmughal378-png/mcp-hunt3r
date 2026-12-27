@@ -82,6 +82,8 @@ type Proxy struct {
 	advertisedTemplates []string
 	// subscriptions/listen filters by listen-request id, declared
 	// server capabilities, discover versions and era signals.
+	clientIDs        map[string]string
+	serverIDs        map[string]bool
 	subs             map[string]*subState
 	serverCaps       map[string]bool
 	serverCapsSeen   bool
@@ -114,10 +116,29 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 			blocked++
 			return writeError(reply, nil, "blocked by mcp-hunt3r guard: unparseable client message (fail-closed)")
 		}
+		if dec, ok := p.InspectDuplicateKeys(line); ok {
+			p.reportClientCap("duplicate keys (client)", dec.Findings)
+			if !dec.Allow {
+				blocked++
+				// The id itself may be the duplicated key; answer
+				// with null rather than guessing which id is real.
+				return writeError(reply, nil, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+		}
 		if json.Unmarshal(line, &msg) == nil {
 			if msg.Method != "" && len(msg.ID) > 0 {
+				p.NoteClientRequestID(msg.ID, msg.Method)
 				p.NoteClientRequest(msg.Params)
 				p.NoteClientRequestMeta(msg.Params)
+			}
+			if msg.Method != "" && len(msg.ID) == 0 {
+				if dec, ok := p.InspectClientNotification(msg.Method); ok {
+					p.reportClientCap("wrong-direction (client)", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						return nil
+					}
+				}
 			}
 			// MRTR retry integrity is additive: a retry is usually a
 			// repeated tools/call and must still pass InspectCall below.
@@ -208,6 +229,16 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			}
 			return writeLine(out, line)
 		}
+		if dec, ok := p.InspectDuplicateKeys(line); ok {
+			p.reportClientCap("duplicate keys (server)", dec.Findings)
+			if !dec.Allow {
+				blocked++
+				if len(msg.ID) > 0 && msg.Method == "" {
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+				return nil // request/notification: drop, never forward ambiguous bytes
+			}
+		}
 		// Server-initiated request or notification.
 		if msg.Method != "" {
 			if len(msg.ID) == 0 {
@@ -217,6 +248,7 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				}
 				return writeLine(out, line)
 			}
+			p.NoteServerRequestID(msg.ID)
 			if dec, ok := p.InspectServerRequest(msg.Method, msg.Params); ok {
 				p.reportClientCap(msg.Method, dec.Findings)
 				if !dec.Allow {
@@ -474,4 +506,15 @@ func AppendAudit(path string, entries []guard.AuditEntry) error {
 		}
 	}
 	return nil
+}
+
+// InspectDuplicateKeys judges one raw line for duplicate (or
+// case-variant) JSON object keys before any decoded form picks a
+// winner. ok=false means the line is clean.
+func (p *Proxy) InspectDuplicateKeys(line []byte) (guard.Decision, bool) {
+	findings := surface.ScanDuplicateKeys("", line)
+	if len(findings) == 0 {
+		return guard.Decision{}, false
+	}
+	return p.Guard.DecideExternal("duplicate keys", "", toGuardFindings(findings)), true
 }

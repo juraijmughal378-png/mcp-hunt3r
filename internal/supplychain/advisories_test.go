@@ -20,7 +20,7 @@ func TestAdvisoryMatchingNearMisses(t *testing.T) {
 	clean := []Package{
 		{Server: "s", Ecosystem: "npm", Name: "mcp-remote", Version: "0.1.16"},
 		{Server: "s", Ecosystem: "npm", Name: "mcp-remote", Version: "0.2.0"},
-		{Server: "s", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "0.14.1"},
+		{Server: "s", Ecosystem: "npm", Name: "@modelcontextprotocol/inspector", Version: "1.0.10"},
 		{Server: "s", Ecosystem: "npm", Name: "postmark-mcp", Version: "1.0.15"},
 		{Server: "s", Ecosystem: "pypi", Name: "mcp-remote", Version: "0.1.15"},
 		{Server: "s", Ecosystem: "npm", Name: "mcp-remote", Version: "latest"},
@@ -60,6 +60,45 @@ func TestAdvisoriesSecondPass(t *testing.T) {
 			"test", func(f Finding) { got = append(got, f) })
 		if (len(got) > 0) != c.want {
 			t.Errorf("%s %s@%s: flagged=%v want %v", c.eco, c.name, c.version, len(got) > 0, c.want)
+		}
+	}
+}
+
+// Inspector GHSA batch (2026-12-27, primary repo-advisory API):
+// union v1/v2 ranges, sibling packages, the clean gap between
+// lines, and prerelease boundaries. GHSA-3jj9-6p6m-3m96 stays
+// unencoded (range not primary-verified), so no case pins it.
+func TestInspectorAdvisories2026(t *testing.T) {
+	cases := []struct {
+		name, version string
+		want          bool
+	}{
+		{"@modelcontextprotocol/inspector", "0.14.1", true}, // fixed for CVE-2025-49596, still in GHSA union
+		{"@modelcontextprotocol/inspector", "1.0.9", true},
+		{"@modelcontextprotocol/inspector", "1.0.10", false},
+		{"@modelcontextprotocol/inspector", "1.5.0", false}, // gap between lines
+		{"@modelcontextprotocol/inspector", "2.0.0-rc.1", true},
+		{"@modelcontextprotocol/inspector", "2.20.0", true},
+		{"@modelcontextprotocol/inspector", "2.21.0", false},
+		{"@modelcontextprotocol/inspector", "2.21.0-rc.1", true}, // prerelease of fix is not the fix
+		{"@modelcontextprotocol/inspector-client", "1.0.9", true},
+		{"@modelcontextprotocol/inspector-client", "1.0.10", false},
+		{"@modelcontextprotocol/inspector-server", "1.0.9", true},
+		{"@modelcontextprotocol/inspector-server", "1.0.10", false},
+		{"@modelcontextprotocol/inspector-cli", "0.10.1", false},
+		{"@modelcontextprotocol/inspector-cli", "0.10.2", true},
+		{"@modelcontextprotocol/inspector-cli", "1.0.7", true},
+		{"@modelcontextprotocol/inspector-cli", "1.0.8", false},
+	}
+	for _, c := range cases {
+		var got []Finding
+		checkAdvisories(Package{Ecosystem: "npm", Name: c.name, Version: c.version},
+			"test", func(f Finding) { got = append(got, f) })
+		if (len(got) > 0) != c.want {
+			t.Errorf("%s@%s: flagged=%v want %v", c.name, c.version, len(got) > 0, c.want)
+		}
+		if len(got) > 1 {
+			t.Errorf("%s@%s: %d findings, union entry must fire once", c.name, c.version, len(got))
 		}
 	}
 }

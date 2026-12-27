@@ -54,6 +54,9 @@ type Client struct {
 	// payload could not be folded into the surface (e.g. roots/list):
 	// seen, but not scanned, and reported as such.
 	UnrecordedRequests int
+	// DupKeyFindings records duplicate-JSON-key parser differentials
+	// on the raw wire (see surface.ScanDuplicateKeys).
+	DupKeyFindings []surface.Finding
 	// Init is the parsed initialize result (identity/extensions).
 	Init surface.InitializeResult
 }
@@ -99,6 +102,8 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	done := make(chan outcome, 1)
 	go func() {
 		for c.in.Scan() {
+			c.DupKeyFindings = append(c.DupKeyFindings,
+				surface.ScanDuplicateKeys("", c.in.Bytes())...)
 			var msg message
 			if json.Unmarshal(c.in.Bytes(), &msg) != nil {
 				continue
@@ -255,6 +260,7 @@ func (c *Client) Collect(ctx context.Context, server string, limits collect.Limi
 		a.Surface.NotScanned = append(a.Surface.NotScanned,
 			fmt.Sprintf("list_changed signal during probe (%s): surface may have changed mid-scan, re-probe before trusting", n.Kind))
 	}
+	a.ExtraFindings = append(a.ExtraFindings, c.DupKeyFindings...)
 	a.Surface.Elicitations = append(a.Surface.Elicitations, c.Observed.Elicitations...)
 	a.Surface.SamplingRequests = append(a.Surface.SamplingRequests, c.Observed.SamplingRequests...)
 	if c.UnrecordedRequests > 0 {

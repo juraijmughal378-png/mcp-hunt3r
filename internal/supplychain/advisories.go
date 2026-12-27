@@ -46,11 +46,44 @@ var advisories = []advisory{
 		Ranges:  [][2]string{{"1.0.16", "1.0.17"}},
 	},
 	{
+		// Union of CVE-2025-49596 (<0.14.1) and the 2026 Inspector
+		// GHSA batch verified 2026-12-27 against the primary repo
+		// advisory API (api.github.com/repos/modelcontextprotocol/
+		// inspector/security-advisories/<GHSA>): v1 line <=1.0.9
+		// fixed 1.0.10, v2 line 2.0.0-rc.1..2.20.0 fixed 2.21.0.
+		// GHSA-3jj9-6p6m-3m96 (revocation skip) is deliberately NOT
+		// encoded: its range could not be primary-verified (API 403).
 		Ecosystem: "npm", Name: "@modelcontextprotocol/inspector",
-		ID: "CVE-2025-49596", Severity: "critical",
-		Summary: "unauthenticated local proxy lets any website launch MCP commands (browser-to-localhost RCE)",
-		Fixed:   "0.14.1",
-		Ranges:  [][2]string{{"", "0.14.1"}},
+		ID: "CVE-2025-49596/GHSA-xxr8-v7rm-cqp9/GHSA-2qr3-gwqx-23xc/GHSA-v2gx-m79c-pvxj/GHSA-6977-jcvm-w66h/GHSA-29xf-gpc8-j9v3/GHSA-77rc-j3p4-jpf5/GHSA-2mr9-588x-f57x/GHSA-rwv7-mh2c-ff2p/GHSA-2fw8-7jmw-r937", Severity: "critical",
+		Summary: "unauthenticated local proxy RCE (CVE-2025-49596) plus App iframe focus hijack, embedded-IPv4 IPv6 SSRF guard bypass, App visibility/hostCapabilities bypass, EMA credential exposure, quadratic XML pretty-printer, C1 terminal controls, server.json import and outputSchema pattern flaws; union range, fixed at the highest version per line",
+		Fixed:   "1.0.10 / 2.21.0",
+		Fix:     "Upgrade to 1.0.10 or later on the 1.x line (2.21.0 or later on the 2.x line) and pin the exact version.",
+		Ranges:  [][2]string{{"", "1.0.10"}, {"2.0.0-rc.1", "2.21.0"}},
+		Source:  "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-xxr8-v7rm-cqp9",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/inspector-client",
+		ID: "GHSA-xxr8-v7rm-cqp9", Severity: "high",
+		Summary: "App iframe focus hijack in the Inspector client package (<=1.0.9)",
+		Fixed:   "1.0.10",
+		Ranges:  [][2]string{{"", "1.0.10"}},
+		Source:  "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-xxr8-v7rm-cqp9",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/inspector-server",
+		ID: "GHSA-2qr3-gwqx-23xc/GHSA-v2gx-m79c-pvxj", Severity: "high",
+		Summary: "embedded-IPv4 IPv6 SSRF guard bypass (SIIT/6to4 and NAT64) in the Inspector server package; union range <=1.0.9",
+		Fixed:   "1.0.10",
+		Ranges:  [][2]string{{"", "1.0.10"}},
+		Source:  "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-2qr3-gwqx-23xc",
+	},
+	{
+		Ecosystem: "npm", Name: "@modelcontextprotocol/inspector-cli",
+		ID: "GHSA-2mr9-588x-f57x", Severity: "medium",
+		Summary: "C1 terminal control characters pass through the Inspector CLI (0.10.2..1.0.7)",
+		Fixed:   "1.0.8",
+		Ranges:  [][2]string{{"0.10.2", "1.0.8"}},
+		Source:  "https://github.com/modelcontextprotocol/inspector/security/advisories/GHSA-2mr9-588x-f57x",
 	},
 	{
 		Ecosystem: "npm", Name: "@modelcontextprotocol/server-filesystem",

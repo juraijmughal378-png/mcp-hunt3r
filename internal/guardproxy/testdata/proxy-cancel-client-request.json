@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "lookup",
+          "arguments": {}
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 7,
+          "reason": "stop"
+        }
+      }
+    ]
+  }
+}
