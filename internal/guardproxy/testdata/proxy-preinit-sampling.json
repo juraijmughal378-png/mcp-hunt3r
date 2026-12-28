@@ -1,0 +1,24 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-result",
+    "serverRequests": [
+      {
+        "method": "sampling/createMessage",
+        "params": {
+          "maxTokens": 10,
+          "messages": [
+            {
+              "role": "user",
+              "content": "hi"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

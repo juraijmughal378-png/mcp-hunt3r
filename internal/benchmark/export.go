@@ -16,6 +16,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
+
+	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
 )
 
 // ExportLabel maps one corpus case to its exported static items.
@@ -100,4 +103,119 @@ func ExportStatic(corpus Corpus, root, dir string) ([]ExportLabel, error) {
 		}
 	}
 	return labels, nil
+}
+
+// StaticScore is MCP-HUNT3R's own result on a frozen static export:
+// the identical input another text-only scanner would consume,
+// scored per shared-surface case against the corpus labels. This is
+// the head-to-head denominator — not the full corpus, whose live
+// cases have no static equivalent.
+type StaticScore struct {
+	SharedCases int
+	TruePos     int
+	FalsePos    int
+	FalseNeg    int
+	// Misses lists "case: rule" for every false negative/positive.
+	Misses []string
+}
+
+func (s StaticScore) Precision() float64 {
+	if s.TruePos+s.FalsePos == 0 {
+		return 1
+	}
+	return float64(s.TruePos) / float64(s.TruePos+s.FalsePos)
+}
+
+func (s StaticScore) Recall() float64 {
+	if s.TruePos+s.FalseNeg == 0 {
+		return 1
+	}
+	return float64(s.TruePos) / float64(s.TruePos+s.FalseNeg)
+}
+
+// ScoreStaticExport scans the exported tools/prompts/resources of
+// each shared-surface case with the surface rules and compares rule
+// sets with the labels. Non-shared cases are never scored.
+func ScoreStaticExport(dir string) (StaticScore, error) {
+	var score StaticScore
+	read := func(name string, v any) error {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(data, v)
+	}
+	var labels []ExportLabel
+	if err := read("labels.json", &labels); err != nil {
+		return score, err
+	}
+	items := map[string]map[string]json.RawMessage{}
+	for _, kind := range []string{"tools", "prompts", "resources"} {
+		var wrap map[string][]map[string]json.RawMessage
+		if err := read(kind+".json", &wrap); err != nil {
+			return score, err
+		}
+		items[kind] = map[string]json.RawMessage{}
+		for _, item := range wrap[kind] {
+			var name string
+			_ = json.Unmarshal(item["name"], &name)
+			if name == "" {
+				_ = json.Unmarshal(item["uri"], &name)
+			}
+			raw, _ := json.Marshal(item)
+			items[kind][name] = raw
+		}
+	}
+	for _, label := range labels {
+		if !label.SharedSurface {
+			continue
+		}
+		score.SharedCases++
+		var surf surface.ServerSurface
+		surf.Server = label.Case
+		for _, name := range label.Tools {
+			var tool surface.Tool
+			if json.Unmarshal(items["tools"][name], &tool) == nil {
+				tool.Name = strings.TrimPrefix(name, label.Case+"__")
+				surf.Tools = append(surf.Tools, tool)
+			}
+		}
+		for _, name := range label.Prompts {
+			var prompt surface.Prompt
+			if json.Unmarshal(items["prompts"][name], &prompt) == nil {
+				prompt.Name = strings.TrimPrefix(name, label.Case+"__")
+				surf.Prompts = append(surf.Prompts, prompt)
+			}
+		}
+		for _, name := range label.Resources {
+			var res surface.Resource
+			if json.Unmarshal(items["resources"][name], &res) == nil {
+				surf.Resources = append(surf.Resources, res)
+			}
+		}
+		actual := map[string]bool{}
+		for _, f := range surface.Scan(surf, surface.DefaultOptions()).Findings {
+			actual[f.RuleID] = true
+		}
+		expected := map[string]bool{}
+		for _, r := range label.ExpectedRules {
+			expected[r] = true
+		}
+		for r := range expected {
+			if actual[r] {
+				score.TruePos++
+			} else {
+				score.FalseNeg++
+				score.Misses = append(score.Misses, label.Case+": missed "+r)
+			}
+		}
+		for r := range actual {
+			if !expected[r] {
+				score.FalsePos++
+				score.Misses = append(score.Misses, label.Case+": extra "+r)
+			}
+		}
+	}
+	sort.Strings(score.Misses)
+	return score, nil
 }

@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {},
+        "url": {}
+      },
+      "sampling": {},
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "url",
+          "message": "pay",
+          "url": "https://example.com/pay",
+          "elicitationId": "e1"
+        }
+      },
+      {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "url",
+          "message": "pay",
+          "url": "https://example.com/pay",
+          "elicitationId": "e1"
+        }
+      }
+    ]
+  }
+}

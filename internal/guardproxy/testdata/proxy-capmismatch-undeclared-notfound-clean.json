@@ -1,0 +1,30 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 6,
+        "method": "resources/list",
+        "params": {}
+      }
+    ],
+    "serverResults": [
+      {
+        "serverInfo": {
+          "name": "srv",
+          "version": "1.0.0"
+        },
+        "protocolVersion": "2025-11-25",
+        "capabilities": {
+          "tools": {}
+        }
+      }
+    ],
+    "serverErrors": [
+      {
+        "id": 6,
+        "code": -32601,
+        "message": "method not found"
+      }
+    ]
+  }
+}

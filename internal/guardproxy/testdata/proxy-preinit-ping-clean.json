@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-result",
+    "serverRequests": [
+      {
+        "method": "ping",
+        "params": {}
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "ping",
+        "params": {}
+      }
+    ]
+  }
+}

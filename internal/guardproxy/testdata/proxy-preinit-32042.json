@@ -1,0 +1,31 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-initialized",
+    "serverErrors": [
+      {
+        "code": -32042,
+        "message": "elicit",
+        "data": {
+          "elicitations": [
+            {
+              "message": "Confirm.",
+              "requestedSchema": {
+                "type": "object",
+                "properties": {
+                  "colour": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

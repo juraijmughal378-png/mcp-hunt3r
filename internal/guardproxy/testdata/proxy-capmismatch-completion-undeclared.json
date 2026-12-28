@@ -1,0 +1,25 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "serverInfo": {
+          "name": "srv",
+          "version": "1.0.0"
+        },
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "tools": {}
+        }
+      },
+      {
+        "completion": {
+          "values": [
+            "alpha"
+          ],
+          "hasMore": false,
+          "total": 1
+        }
+      }
+    ]
+  }
+}

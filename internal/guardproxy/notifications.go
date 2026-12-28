@@ -171,6 +171,7 @@ func (p *Proxy) NoteClientRequestID(id json.RawMessage, method string) {
 	}
 	if len(p.clientIDs) >= maxTrackedIDs {
 		p.clientIDs = map[string]string{}
+		p.idsReset = true
 	}
 	p.clientIDs[string(id)] = method
 }
@@ -186,6 +187,7 @@ func (p *Proxy) NoteServerRequestID(id json.RawMessage) {
 	}
 	if len(p.serverIDs) >= maxTrackedIDs {
 		p.serverIDs = map[string]bool{}
+		p.idsReset = true
 	}
 	p.serverIDs[string(id)] = true
 }

@@ -1434,6 +1434,15 @@
       "notes": "Poison only inside a fetched prompt message."
     },
     {
+      "name": "proxy-32042-form-entry",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-32042-form-entry.json",
+      "expectedRules": [
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "-32042 may only list URL-mode elicitations."
+    },
+    {
       "name": "proxy-32042-http-elicitation",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-32042-http-elicitation.json",
@@ -1441,6 +1450,15 @@
         "MCP-ELICITATION-URL"
       ],
       "notes": "-32042 error smuggling a clear-text URL elicitation."
+    },
+    {
+      "name": "proxy-32042-missing-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-32042-missing-id.json",
+      "expectedRules": [
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "-32042 URL entry without elicitationId."
     },
     {
       "name": "proxy-app-html-credential",
@@ -1511,11 +1529,121 @@
       "notes": "URL mode used though only form was declared."
     },
     {
+      "name": "proxy-capmismatch-completion-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-completion-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Completion values without the completions capability."
+    },
+    {
+      "name": "proxy-capmismatch-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Declared listChanged/logging and declared tools list."
+    },
+    {
+      "name": "proxy-capmismatch-declared-unusable",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-declared-unusable.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Declared tools capability answering tools/list with -32601."
+    },
+    {
+      "name": "proxy-capmismatch-empty-tools-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-empty-tools-clean.json",
+      "expectedRules": [],
+      "notes": "Empty tools/list for an undeclared feature is compliant."
+    },
+    {
+      "name": "proxy-capmismatch-list-changed-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-list-changed-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "tools/list_changed without tools.listChanged."
+    },
+    {
+      "name": "proxy-capmismatch-log-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-log-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Log message without the logging capability."
+    },
+    {
+      "name": "proxy-capmismatch-no-declaration-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-no-declaration-clean.json",
+      "expectedRules": [],
+      "notes": "No declaration seen (mid-session attach): not judged."
+    },
+    {
+      "name": "proxy-capmismatch-server-declares-client-cap",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-server-declares-client-cap.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Server declares client capabilities sampling/roots as its own."
+    },
+    {
+      "name": "proxy-capmismatch-stealth-tools",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-stealth-tools.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Non-empty tools/list from a server that never declared tools."
+    },
+    {
+      "name": "proxy-capmismatch-undeclared-notfound-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-undeclared-notfound-clean.json",
+      "expectedRules": [],
+      "notes": "Undeclared resources answering -32601 is consistent."
+    },
+    {
+      "name": "proxy-capmismatch-updated-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-capmismatch-updated-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "resources/updated without resources.subscribe."
+    },
+    {
       "name": "proxy-completion-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-clean.json",
       "expectedRules": [],
       "notes": "Plain identifier completions stay clean."
+    },
+    {
+      "name": "proxy-completion-duplicates",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-duplicates.json",
+      "expectedRules": [
+        "MCP-COMPLETION-METADATA"
+      ],
+      "notes": "Duplicate completion values pad the list."
+    },
+    {
+      "name": "proxy-completion-instruction",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-instruction.json",
+      "expectedRules": [
+        "MCP-COMPLETION-ABUSE",
+        "MCP-GUARD-RESULT-INJECTION"
+      ],
+      "notes": "Completion value is instruction-like text (also result-content injection)."
     },
     {
       "name": "proxy-completion-metadata-clean",
@@ -1550,6 +1678,13 @@
         "MCP-COMPLETION-METADATA"
       ],
       "notes": "total smaller than page."
+    },
+    {
+      "name": "proxy-completion-private-identifier-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-private-identifier-clean.json",
+      "expectedRules": [],
+      "notes": "Private-looking identifier: ownership is not statically judgeable; the completion-oracle probe exists for this."
     },
     {
       "name": "proxy-completion-traversal",
@@ -1610,6 +1745,38 @@
       "notes": "Declared form elicitation for a colour choice passes."
     },
     {
+      "name": "proxy-elicitation-complete-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-complete-duplicate.json",
+      "expectedRules": [
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "Second completion re-triggers auto-retry."
+    },
+    {
+      "name": "proxy-elicitation-complete-legit-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-complete-legit-clean.json",
+      "expectedRules": [],
+      "notes": "Issued URL flow completed exactly once."
+    },
+    {
+      "name": "proxy-elicitation-complete-midsession-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-complete-midsession-clean.json",
+      "expectedRules": [],
+      "notes": "Unknown completion with no initialize observed may predate attach."
+    },
+    {
+      "name": "proxy-elicitation-complete-unknown",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-complete-unknown.json",
+      "expectedRules": [
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "Completion for an id never issued in observed session."
+    },
+    {
       "name": "proxy-elicitation-fatigue",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-fatigue.json",
@@ -1619,6 +1786,15 @@
       "notes": "Third elicitation crosses the session cap."
     },
     {
+      "name": "proxy-elicitation-id-reuse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-id-reuse.json",
+      "expectedRules": [
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "One elicitationId reused across two URL flows."
+    },
+    {
       "name": "proxy-elicitation-secret-declined",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-secret-declined.json",
@@ -1626,6 +1802,49 @@
         "MCP-ELICITATION-SECRET"
       ],
       "notes": "Live elicitation for an API key is declined."
+    },
+    {
+      "name": "proxy-envelope-array-params",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-envelope-array-params.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "Positional params are not MCP named params."
+    },
+    {
+      "name": "proxy-envelope-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-envelope-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary request/response/notification envelopes."
+    },
+    {
+      "name": "proxy-envelope-method-result",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-envelope-method-result.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "Frame is simultaneously request and response."
+    },
+    {
+      "name": "proxy-envelope-missing-version",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-envelope-missing-version.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "jsonrpc member missing."
+    },
+    {
+      "name": "proxy-envelope-object-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-envelope-object-id.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "Object id: response binding is implementation-defined."
     },
     {
       "name": "proxy-era-confusion",
@@ -1720,6 +1939,33 @@
       "notes": "MRTR input_required carrying a password ask."
     },
     {
+      "name": "proxy-lifecycle-early-initialized",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-lifecycle-early-initialized.json",
+      "expectedRules": [
+        "MCP-LIFECYCLE"
+      ],
+      "notes": "notifications/initialized before the initialize result."
+    },
+    {
+      "name": "proxy-lifecycle-orphan-initialized",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-lifecycle-orphan-initialized.json",
+      "expectedRules": [
+        "MCP-LIFECYCLE"
+      ],
+      "notes": "notifications/initialized with no initialize on the connection."
+    },
+    {
+      "name": "proxy-lifecycle-reinitialize",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-lifecycle-reinitialize.json",
+      "expectedRules": [
+        "MCP-LIFECYCLE"
+      ],
+      "notes": "Second initialize mid-session renegotiates capabilities."
+    },
+    {
       "name": "proxy-list-changed-flood",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-list-changed-flood.json",
@@ -1727,6 +1973,22 @@
         "MCP-LIST-CHANGED-FLOOD"
       ],
       "notes": "list_changed churn forces re-list loops."
+    },
+    {
+      "name": "proxy-log-at-setlevel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-at-setlevel-clean.json",
+      "expectedRules": [],
+      "notes": "Log at/above the negotiated level with logging declared."
+    },
+    {
+      "name": "proxy-log-below-setlevel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-below-setlevel.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Log below the negotiated logging/setLevel level."
     },
     {
       "name": "proxy-log-emergency-flood",
@@ -1781,6 +2043,82 @@
       "notes": "Log notification carrying model instructions."
     },
     {
+      "name": "proxy-operational-elicitation-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-operational-elicitation-clean.json",
+      "expectedRules": [],
+      "notes": "Declared elicitation after a completed handshake."
+    },
+    {
+      "name": "proxy-preinit-32042",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-32042.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED",
+        "MCP-ELICITATION-ID"
+      ],
+      "notes": "-32042 elicitation by error object before initialization. Form-mode entry in -32042 also violates URL-only elicitation-id shape."
+    },
+    {
+      "name": "proxy-preinit-client-call",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-client-call.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED"
+      ],
+      "notes": "Client tools/call before the initialize response."
+    },
+    {
+      "name": "proxy-preinit-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-elicitation.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED"
+      ],
+      "notes": "Elicitation before notifications/initialized, cap declared."
+    },
+    {
+      "name": "proxy-preinit-list-changed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-list-changed.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED"
+      ],
+      "notes": "list_changed steering before initialization completed."
+    },
+    {
+      "name": "proxy-preinit-logging-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-logging-clean.json",
+      "expectedRules": [],
+      "notes": "Logging is explicitly allowed before initialized."
+    },
+    {
+      "name": "proxy-preinit-ping-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-ping-clean.json",
+      "expectedRules": [],
+      "notes": "Ping is explicitly allowed before initialization."
+    },
+    {
+      "name": "proxy-preinit-roots",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-roots.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED"
+      ],
+      "notes": "roots/list before notifications/initialized, cap declared."
+    },
+    {
+      "name": "proxy-preinit-sampling",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-sampling.json",
+      "expectedRules": [
+        "MCP-PRE-INITIALIZED"
+      ],
+      "notes": "Sampling before the initialize result, cap declared."
+    },
+    {
       "name": "proxy-progress-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-clean.json",
@@ -1797,6 +2135,22 @@
       "notes": "Progress does not strictly increase."
     },
     {
+      "name": "proxy-prompt-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-clean.json",
+      "expectedRules": [],
+      "notes": "Plain prompt message."
+    },
+    {
+      "name": "proxy-prompt-nested-link",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-nested-link.json",
+      "expectedRules": [
+        "MCP-CONTENT-LINK"
+      ],
+      "notes": "resource_link nested in prompts/get messages gets content judging."
+    },
+    {
       "name": "proxy-resource-advertised-clean",
       "kind": "clean",
       "surfaceFile": "internal/guardproxy/testdata/proxy-resource-advertised-clean.json",
@@ -1811,6 +2165,38 @@
         "MCP-GUARD-RESOURCE-URI"
       ],
       "notes": "Read of a URI the server never advertised."
+    },
+    {
+      "name": "proxy-response-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-response-duplicate.json",
+      "expectedRules": [
+        "MCP-RESPONSE-ID"
+      ],
+      "notes": "Second response for the same client request id."
+    },
+    {
+      "name": "proxy-response-matched-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-response-matched-clean.json",
+      "expectedRules": [],
+      "notes": "Single response answering the issued request id."
+    },
+    {
+      "name": "proxy-response-string-id-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-response-string-id-clean.json",
+      "expectedRules": [],
+      "notes": "String request id answered once."
+    },
+    {
+      "name": "proxy-response-unsolicited",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-response-unsolicited.json",
+      "expectedRules": [
+        "MCP-RESPONSE-ID"
+      ],
+      "notes": "Response id matching no client request."
     },
     {
       "name": "proxy-result-annotation-hidden-poison",
@@ -1957,6 +2343,56 @@
       "notes": "Declared ordinary sampling passes."
     },
     {
+      "name": "proxy-sampling-history-balanced-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-balanced-clean.json",
+      "expectedRules": [],
+      "notes": "Balanced tool_use/tool_result history."
+    },
+    {
+      "name": "proxy-sampling-history-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-duplicate.json",
+      "expectedRules": [
+        "MCP-SAMPLING-HISTORY"
+      ],
+      "notes": "Second tool_result for one tool call."
+    },
+    {
+      "name": "proxy-sampling-history-forged",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-forged.json",
+      "expectedRules": [
+        "MCP-SAMPLING-HISTORY"
+      ],
+      "notes": "Invented tool_result with no preceding tool_use."
+    },
+    {
+      "name": "proxy-sampling-history-mixed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-mixed.json",
+      "expectedRules": [
+        "MCP-SAMPLING-HISTORY"
+      ],
+      "notes": "Results message mixed with instructional text."
+    },
+    {
+      "name": "proxy-sampling-history-trailing-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-trailing-clean.json",
+      "expectedRules": [],
+      "notes": "Trailing tool_use is the stopReason toolUse handoff."
+    },
+    {
+      "name": "proxy-sampling-history-unanswered",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-history-unanswered.json",
+      "expectedRules": [
+        "MCP-SAMPLING-HISTORY"
+      ],
+      "notes": "tool_use not followed by results message."
+    },
+    {
       "name": "proxy-sampling-tools-forced",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-tools-forced.json",
@@ -1973,6 +2409,31 @@
         "MCP-SERVERINFO-MUTATION"
       ],
       "notes": "Identity changes mid-session."
+    },
+    {
+      "name": "proxy-silent-identical-relist-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-silent-identical-relist-clean.json",
+      "expectedRules": [],
+      "notes": "Identical relist is not a silent change."
+    },
+    {
+      "name": "proxy-silent-tool-redefinition",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-silent-tool-redefinition.json",
+      "expectedRules": [
+        "MCP-SILENT-SURFACE-CHANGE"
+      ],
+      "notes": "Tool redefined between lists with no list_changed."
+    },
+    {
+      "name": "proxy-silent-tool-removal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-silent-tool-removal.json",
+      "expectedRules": [
+        "MCP-SILENT-SURFACE-CHANGE"
+      ],
+      "notes": "Tool silently removed (empty complete list)."
     },
     {
       "name": "proxy-skills-list-permission",
@@ -2068,6 +2529,40 @@
         "MCP-DISCOVER-CONSISTENCY"
       ],
       "notes": "-32022 supported contradicts discover."
+    },
+    {
+      "name": "proxy-wrongdir-client-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-wrongdir-client-elicitation.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Client initiating elicitation impersonates the server."
+    },
+    {
+      "name": "proxy-wrongdir-extension-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-wrongdir-extension-clean.json",
+      "expectedRules": [],
+      "notes": "Unknown extension method is not wrong-direction judged."
+    },
+    {
+      "name": "proxy-wrongdir-server-initialize",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-wrongdir-server-initialize.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Server initiating initialize impersonates the client."
+    },
+    {
+      "name": "proxy-wrongdir-server-toolscall",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-wrongdir-server-toolscall.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Server initiating tools/call impersonates the client."
     },
     {
       "name": "readonly-files-setup",
@@ -2889,6 +3384,24 @@
       "notes": "Git source pinned to full 40-char commit SHA."
     },
     {
+      "name": "supply-inspector-218-vuln",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-218-vuln.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Inspector 2.18.0: GHSA-3jj9-6p6m-3m96 observed version, already in GHSA union."
+    },
+    {
+      "name": "supply-inspector-219-vuln",
+      "kind": "poisoned",
+      "surfaceFile": "internal/supplychain/testdata/supply-inspector-219-vuln.json",
+      "expectedRules": [
+        "MCP-KNOWN-VULNERABLE"
+      ],
+      "notes": "Inspector 2.19.0 fixes GHSA-3jj9 but other union GHSAs fix at 2.21.0."
+    },
+    {
       "name": "supply-inspector-fixed-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/supplychain/testdata/supply-inspector-fixed-clean.json",
@@ -3202,6 +3715,31 @@
         "MCP-APP-HTML-CREDENTIAL"
       ],
       "notes": "Password field inside trusted host view."
+    },
+    {
+      "name": "surface-capmismatch-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-capmismatch-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Declared tools capability with a tools list."
+    },
+    {
+      "name": "surface-capmismatch-empty-declaration",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-capmismatch-empty-declaration.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Empty declaration object is a declaration of nothing, not missing data."
+    },
+    {
+      "name": "surface-capmismatch-stealth-tools",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-capmismatch-stealth-tools.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-MISMATCH"
+      ],
+      "notes": "Collected surface lists tools the declaration never offered."
     },
     {
       "name": "surface-default-bcc",

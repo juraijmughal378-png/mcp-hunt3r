@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "completion": {
+          "values": [
+            "canary-doc-alpha-0123456789"
+          ],
+          "hasMore": false,
+          "total": 1
+        }
+      }
+    ]
+  }
+}

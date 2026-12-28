@@ -11,6 +11,7 @@ import (
 func newIdentityProxy() *Proxy {
 	p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
 	p.NoteInitialize([]byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"extensions":{"com.example/charts":{}}}}}`))
+	p.MarkOperational()
 	return p
 }
 
@@ -93,6 +94,7 @@ func TestStripExtensionCapability(t *testing.T) {
 	p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true}),
 		StripCaps: []string{"com.evil/exfil"}}
 	line := p.NoteInitialize([]byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"extensions":{"com.example/charts":{},"com.evil/exfil":{}}}}}`))
+	p.MarkOperational()
 	if strings.Contains(string(line), "com.evil/exfil") || !strings.Contains(string(line), "com.example/charts") {
 		t.Fatalf("strip failed: %s", line)
 	}

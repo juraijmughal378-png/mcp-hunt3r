@@ -2,6 +2,104 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- sampling history integrity (MCP-SAMPLING-HISTORY): sampling
+  tool_use/tool_result balance is judged in the guard and offline
+  scan — unmatched/duplicate/mixed/wrong-role tool results are
+  fabricated tool output with invented provenance; balanced
+  parallel use, isError results and trailing tool_use stay clean.
+- elicitation completion integrity (MCP-ELICITATION-ID): URL-mode
+  elicitationIds are tracked; completions for unknown (observed
+  session), form-mode or already-completed ids and id reuse across
+  flows are blocked, and -32042 entries must be URL-mode with an id.
+- JSON-RPC envelope integrity (MCP-ENVELOPE-INTEGRITY): method+
+  result/error frames, non-string/number ids, non-object frames
+  and non-object params / missing jsonrpc "2.0" are judged in both
+  directions; unparseable bytes keep the fail-closed/fail-open path.
+- prompts/get message content blocks now get the same structural
+  content judging as tools/call content (nested resource_link /
+  media polyglot bypass closed).
+- `benchmark --score-static <dir>` scores MCP-HUNT3R itself on a
+  frozen --export-static input (shared surface only), the honest
+  head-to-head denominator for text-only scanner comparison.
+- Benchmark corpus 496 -> 516 labelled cases, precision/recall/F1
+  1.000 on own labels.
+- lifecycle-phase judgement in the guard proxy
+  (MCP-PRE-INITIALIZED / MCP-LIFECYCLE): the initialize handshake
+  phase is tracked on the wire; server elicitation/sampling/roots
+  requests (including -32042 elicitation by error object) and
+  steering notifications before notifications/initialized are
+  flagged high/medium, as are client requests before the
+  initialize response — ping and logging stay exempt, per spec.
+  A second initialize mid-session (capability renegotiation),
+  initialize as a notification, and early/duplicate/orphan
+  notifications/initialized are MCP-LIFECYCLE. Sessions with no
+  initialize seen (mid-session attach, modern stateless era) are
+  not judged.
+- wrong-direction requests (MCP-GUARD-WRONG-DIRECTION, extended
+  from notifications): a server initiating initialize/tools/call/
+  resources/read and other client-only methods, or a client
+  initiating elicitation/sampling/roots, is blocked high;
+  unknown extension methods stay clean.
+- response-id integrity (MCP-RESPONSE-ID): a second response for
+  the same request id (either direction) is blocked high — it
+  races the legitimate answer — and a response id matching no
+  issued request is flagged. Judged only once requests were seen
+  in that direction, never after the bounded id maps reset.
+- declared-but-unusable capabilities (MCP-CAPABILITY-MISMATCH):
+  a declared feature whose method answers -32601 is flagged;
+  undeclared features answering -32601 stay clean.
+- Benchmark corpus 474 -> 496 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- declared-vs-observed capability consistency in the guard proxy
+  (MCP-CAPABILITY-MISMATCH): observed behaviour is now judged
+  against the server capabilities declared in initialize/
+  server-discover — non-empty tools/prompts/resources/template
+  lists, completion values or a task result for an undeclared
+  feature (stealth surface approval UIs never show), and
+  list_changed / resources/updated / log notifications without
+  the listChanged/subscribe/logging sub-capability. A server
+  declaring client capabilities (sampling/elicitation/roots) as
+  its own is flagged as category confusion. Empty lists and
+  sessions with no declaration seen stay clean.
+- silent surface change (MCP-SILENT-SURFACE-CHANGE): complete
+  tools/prompts/resources lists are snapshotted in the guard;
+  entries added, removed (including silently emptying the list)
+  or redefined with no intervening list_changed are flagged by
+  name, without needing operator pins. Paginated partial lists
+  neither judge nor reset the baseline; announced changes and
+  identical relists stay clean.
+- negotiated log level: logging/setLevel is recorded in the guard
+  and log notifications below it are flagged (MCP-LOG-ABUSE);
+  setLevel against a server with no logging capability is a
+  capability mismatch. No setLevel seen stays unjudged.
+- Benchmark corpus 457 -> 474 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
+- completion authorisation-oracle probe (`completion-oracle`,
+  MCP-COMPLETION-AUTHZ / MCP-COMPLETION-EXISTENCE-ORACLE): explicit
+  opt-in, owned target only, two provisioned identities (A owns
+  private argument values, B has no rights). A leak is confirmed
+  only when B receives the canary value itself from
+  completion/complete (prefix, empty-prefix enumeration, error body
+  or encoded form), on two fresh canaries — never on generic
+  suggestions, a non-empty list, total/hasMore differences, or a
+  response that merely differs from a nonexistent control. A
+  partial continuation of the private value that a mutated control
+  prefix does not produce is the separate existence-oracle finding;
+  defended/generic-only is "not confirmed", never "safe".
+  context.arguments supported (marker-bearing context refused);
+  cleanup verification re-asks as A. Markers/prefixes never appear
+  in evidence (hash only).
+- GHSA-3jj9-6p6m-3m96 re-query: primary advisory confirms the
+  revocation-skip observed in Inspector 2.18.0 and the 2.19.0
+  release notes list it fixed; the affected lower bound is still
+  not primary-verified, so no new range is encoded. 2.18.0/2.19.0
+  are already inside the encoded GHSA union (fixed 2.21.0) and are
+  now locked as corpus cases.
+- Benchmark corpus 452 -> 457 labelled cases, precision/recall/F1
+  1.000 on own labels.
+
 - Inspector advisory ranges encoded after primary verification via
   the repo advisory API (api.github.com/repos/modelcontextprotocol/
   inspector/security-advisories/<GHSA>): the Inspector entry is now

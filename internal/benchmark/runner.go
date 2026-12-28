@@ -54,7 +54,13 @@ type guardFixture struct {
 // inspected through the same proxy code path as the stdio guard.
 type proxyFixture struct {
 	Proxy struct {
-		Capabilities        json.RawMessage   `json:"capabilities,omitempty"`
+		Capabilities json.RawMessage `json:"capabilities,omitempty"`
+		// Lifecycle: "" = handshake completed (capabilities stand for
+		// an operational session); "awaiting-result" /
+		// "awaiting-initialized" = server traffic arrives before
+		// notifications/initialized; "none" = no initialize seen.
+		Lifecycle           string            `json:"lifecycle,omitempty"`
+		ClientNotifications []proxyMessage    `json:"clientNotifications,omitempty"`
 		StripCaps           []string          `json:"stripCaps,omitempty"`
 		DeclaredRoots       []surface.Root    `json:"declaredRoots,omitempty"`
 		MaxElicitations     int               `json:"maxElicitations,omitempty"`
@@ -65,7 +71,10 @@ type proxyFixture struct {
 		ClientResults       []json.RawMessage `json:"clientResults,omitempty"`
 		ServerResults       []json.RawMessage `json:"serverResults,omitempty"`
 		ServerErrors        []json.RawMessage `json:"serverErrors,omitempty"`
+		ServerResponseIDs   []json.RawMessage `json:"serverResponseIds,omitempty"`
 		ClientResourceReads []string          `json:"clientResourceReads,omitempty"`
+		ServerEnvelopes     []json.RawMessage `json:"serverEnvelopes,omitempty"`
+		ClientEnvelopes     []json.RawMessage `json:"clientEnvelopes,omitempty"`
 	} `json:"proxy"`
 }
 
@@ -257,6 +266,13 @@ func Run(c Corpus, root string) (Corpus, error) {
 					"params": map[string]json.RawMessage{"capabilities": fx.Proxy.Capabilities},
 				})
 				proxy.NoteInitialize(init)
+				switch fx.Proxy.Lifecycle {
+				case "awaiting-result":
+				case "awaiting-initialized":
+					proxy.NoteInitializeResult(json.RawMessage(`{"protocolVersion":"2025-11-25","capabilities":{}}`))
+				default:
+					proxy.MarkOperational()
+				}
 			}
 			collect := func(dec guard.Decision, ok bool) {
 				if ok {
@@ -279,12 +295,22 @@ func Run(c Corpus, root string) (Corpus, error) {
 				}
 				proxy.NoteClientRequestID(m.ID, m.Method)
 				proxy.NoteClientRequestMeta(m.Params)
+				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
+				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
 				if m.Method == "subscriptions/listen" {
 					collect(proxy.InspectSubscriptionListen(m.ID, m.Params), true)
+				}
+				if m.Method == "logging/setLevel" {
+					collect(proxy.NoteClientLogLevel(m.Params))
 				}
 				if m.Method == "events/subscribe" {
 					collect(proxy.InspectEventSubscribe(m.Params), true)
 				}
+			}
+			// Declaration first, whatever envelope order: observed
+			// behaviour is judged against declared capabilities.
+			for _, r := range fx.Proxy.ServerResults {
+				proxy.NoteServerCapabilities(r)
 			}
 			for _, m := range fx.Proxy.ServerRequests {
 				proxy.NoteServerRequestID(m.ID)
@@ -292,6 +318,10 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, m := range fx.Proxy.Notifications {
 				collect(proxy.InspectNotification(m.Method, m.Params))
+			}
+			for _, m := range fx.Proxy.ClientNotifications {
+				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
+				collect(proxy.InspectClientNotification(m.Method))
 			}
 			for _, r := range fx.Proxy.ClientResults {
 				collect(proxy.InspectRootsResult(r))
@@ -305,6 +335,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectModernResult(r))
 				collect(proxy.InspectInputRequired(r))
 				collect(proxy.InspectTaskResult(r))
+				collect(proxy.InspectCapabilityMismatchResult(r))
+				collect(proxy.InspectSurfaceSnapshot(r))
 				collect(proxy.InspectExtensionListResult(r))
 				collect(proxy.InspectResultMeta(r))
 				// The live proxy also runs every server result through
@@ -330,10 +362,24 @@ func Run(c Corpus, root string) (Corpus, error) {
 					rulesFound[f.RuleID] = true
 				}
 			}
+			for _, e := range fx.Proxy.ServerEnvelopes {
+				collect(proxy.InspectEnvelope(e, "server"))
+			}
+			for _, e := range fx.Proxy.ClientEnvelopes {
+				collect(proxy.InspectEnvelope(e, "client"))
+			}
+			for _, id := range fx.Proxy.ServerResponseIDs {
+				collect(proxy.InspectServerResponseID(id))
+			}
 			for _, e := range fx.Proxy.ServerErrors {
 				for _, f := range surface.ScanDuplicateKeys("", e) {
 					rulesFound[f.RuleID] = true
 				}
+				var errID struct {
+					ID json.RawMessage `json:"id"`
+				}
+				_ = json.Unmarshal(e, &errID)
+				collect(proxy.InspectMethodNotFound(errID.ID, e))
 				collect(proxy.InspectVersionError(e))
 				collect(proxy.InspectElicitationError(e))
 				collect(proxy.InspectErrorObject(e))

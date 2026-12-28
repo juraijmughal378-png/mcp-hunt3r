@@ -1,0 +1,26 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-initialized",
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "message": "Confirm.",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "colour": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

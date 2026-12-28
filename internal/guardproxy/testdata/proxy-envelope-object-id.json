@@ -1,0 +1,13 @@
+{
+  "proxy": {
+    "clientEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": {
+          "x": 1
+        },
+        "method": "ping"
+      }
+    ]
+  }
+}

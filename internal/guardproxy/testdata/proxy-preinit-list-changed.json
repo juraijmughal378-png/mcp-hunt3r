@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-initialized",
+    "notifications": [
+      {
+        "method": "notifications/tools/list_changed",
+        "params": {}
+      }
+    ]
+  }
+}

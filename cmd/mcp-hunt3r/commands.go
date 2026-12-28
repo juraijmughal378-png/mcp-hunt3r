@@ -504,9 +504,24 @@ func cmdSourceScan(args []string) int {
 func cmdBenchmark(args []string) int {
 	fs := flag.NewFlagSet("benchmark", flag.ContinueOnError)
 	exportStatic := fs.String("export-static", "", "also export identical advertised tools/prompts/resources + labels to this dir for offline comparison with text-only scanners")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r benchmark [--export-static dir] <corpus.json>")
+	scoreStatic := fs.String("score-static", "", "score MCP-HUNT3R itself on a frozen --export-static dir (shared surface only) and exit")
+	if err := fs.Parse(args); err != nil || (fs.NArg() != 1 && *scoreStatic == "") {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r benchmark [--export-static dir] <corpus.json> | benchmark --score-static dir")
 		return 1
+	}
+	if *scoreStatic != "" {
+		score, err := benchmark.ScoreStaticExport(*scoreStatic)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+		fmt.Printf("static export %s: %d shared case(s), precision %.3f recall %.3f (tp %d fp %d fn %d)\n",
+			displayName(*scoreStatic), score.SharedCases, score.Precision(), score.Recall(),
+			score.TruePos, score.FalsePos, score.FalseNeg)
+		for _, m := range score.Misses {
+			fmt.Println("  " + displayName(m))
+		}
+		return 0
 	}
 	data, err := os.ReadFile(fs.Arg(0))
 	if err != nil {
@@ -1098,6 +1113,146 @@ func cmdSubOracle(args []string) int {
 		fmt.Printf("  %s ownerRead=%v attackerRead=%v ack=%v controlAck=%v update=%v pushContent=%v %s\n",
 			displayName(run.URI), run.OwnerCanRead, run.AttackerRead, run.Acked, run.ControlAcked,
 			run.UpdateReceived, run.ContentInPush, report.CleanLines(run.Inconclusive))
+	}
+	for _, f := range res.Findings {
+		fmt.Printf("  [%s] %s: %s\n", f.Severity, f.RuleID, report.CleanLines(f.Message))
+	}
+	for _, n := range res.Notes {
+		fmt.Println("  note:", report.CleanLines(n))
+	}
+	if *jsonOut != "" {
+		data, _ := json.MarshalIndent(res, "", "  ")
+		if err := os.WriteFile(*jsonOut, append(data, '\n'), 0o600); err != nil {
+			fmt.Fprintln(os.Stderr, report.CleanLines(err.Error()))
+			return 1
+		}
+	}
+	switch res.Verdict {
+	case "confirmed", "unconfirmed-single-run":
+		return 2
+	case "inconclusive":
+		return 1
+	default:
+		if len(res.Findings) > 0 {
+			return 2
+		}
+		return 0
+	}
+}
+
+// cmdCompletionOracle is the explicit completion authorisation-
+// oracle probe: identity A owns private argument values, identity
+// B (or unauthenticated) must not be offered them by
+// completion/complete. Generic suggestions never confirm a leak;
+// only B receiving the canary value itself does, on two fresh
+// canaries.
+func cmdCompletionOracle(args []string) int {
+	fs := flag.NewFlagSet("completion-oracle", flag.ContinueOnError)
+	url := fs.String("url", "", "MCP endpoint URL (a target you own)")
+	owned := fs.Bool("i-own-this-target", false, "confirm you own/are authorised to test this target and the canaries")
+	ownerAuthEnv := fs.String("owner-auth-env", "", "env var holding identity A's Authorization header value")
+	attackerAuthEnv := fs.String("attacker-auth-env", "", "env var holding identity B's Authorization header value (omit for unauthenticated B)")
+	refType := fs.String("ref-type", "ref/prompt", "ref/prompt or ref/resource")
+	refName := fs.String("ref-name", "", "prompt name, or resource URI / URI template")
+	argument := fs.String("argument", "", "argument name whose values are completed")
+	verifyCleanup := fs.Bool("verify-cleanup", false, "only verify the canary values are deleted (owner no longer offered the markers)")
+	jsonOut := fs.String("json", "", "write JSON result")
+	var canaryFlags multiFlag
+	fs.Var(&canaryFlags, "canary", "canary as marker or marker|prefix (repeat; two fresh canaries required to confirm)")
+	canaryEnv := fs.String("canary-env", "", "env var holding newline-separated marker[|prefix] canaries (keeps markers out of argv)")
+	var contextFlags multiFlag
+	fs.Var(&contextFlags, "context", "context.arguments entry as name=value (repeat; sent for both identities)")
+	if err := fs.Parse(args); err != nil || *url == "" || !*owned || *refName == "" || *argument == "" {
+		fmt.Fprintln(os.Stderr, "usage: mcp-hunt3r completion-oracle --url <url> --i-own-this-target --owner-auth-env ENV [--attacker-auth-env ENV] --ref-type ref/prompt|ref/resource --ref-name NAME --argument ARG --canary marker[|prefix] --canary marker2[|prefix2] [--verify-cleanup] [--json f]")
+		return 1
+	}
+	rawCanaries := []string(canaryFlags)
+	if *canaryEnv != "" {
+		for _, line := range strings.Split(os.Getenv(*canaryEnv), "\n") {
+			if strings.TrimSpace(line) != "" {
+				rawCanaries = append(rawCanaries, strings.TrimSpace(line))
+			}
+		}
+	}
+	contextArgs := map[string]string{}
+	for _, raw := range contextFlags {
+		k, v, ok := strings.Cut(raw, "=")
+		if !ok || k == "" {
+			fmt.Fprintln(os.Stderr, "completion-oracle: --context must be name=value")
+			return 1
+		}
+		contextArgs[k] = v
+	}
+	var canaries []httpprobe.CompletionCanary
+	for _, raw := range rawCanaries {
+		marker, prefix, _ := strings.Cut(raw, "|")
+		canaries = append(canaries, httpprobe.CompletionCanary{
+			RefType: *refType, RefName: *refName, Argument: *argument,
+			Marker: marker, Prefix: prefix, Context: contextArgs})
+	}
+	if !*verifyCleanup && len(canaries) < 2 {
+		fmt.Fprintln(os.Stderr, "completion-oracle: two fresh canaries are required — one leaking canary is never called confirmed")
+		return 1
+	}
+	ownerAuth := os.Getenv(*ownerAuthEnv)
+	if *ownerAuthEnv == "" || ownerAuth == "" {
+		fmt.Fprintln(os.Stderr, "completion-oracle: --owner-auth-env must name a set env var (identity A owns the canaries)")
+		return 1
+	}
+	attackerAuth := ""
+	if *attackerAuthEnv != "" {
+		attackerAuth = os.Getenv(*attackerAuthEnv)
+		if attackerAuth == "" {
+			fmt.Fprintln(os.Stderr, "completion-oracle: --attacker-auth-env names an unset env var")
+			return 1
+		}
+	}
+	if attackerAuth == ownerAuth {
+		fmt.Fprintln(os.Stderr, "completion-oracle: owner and attacker identities are identical; the test would prove nothing")
+		return 1
+	}
+	mkClient := func(auth string) (*httpprobe.Client, error) {
+		headers := map[string]string{}
+		if auth != "" {
+			headers["Authorization"] = auth
+		}
+		plan := authprobe.ProbePlan{Target: *url, Authorized: true,
+			Checks: []string{"completion-authz-oracle"}, MaxRequests: 50, Timeout: 15 * time.Second}
+		return httpprobe.New(*url, headers, plan)
+	}
+	owner, err := mkClient(ownerAuth)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "completion-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if *verifyCleanup {
+		if err := httpprobe.VerifyCompletionCleanup(ctx, owner, canaries); err != nil {
+			fmt.Println("cleanup: FAILED —", report.CleanLines(err.Error()))
+			return 2
+		}
+		fmt.Println("cleanup: verified — owner is no longer offered any canary marker")
+		return 0
+	}
+	attacker, err := mkClient(attackerAuth)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "completion-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	res, err := httpprobe.ProbeCompletionOracle(ctx, httpprobe.CompletionOracleConfig{
+		Server: *url, Owner: owner, Attacker: attacker, Canaries: canaries})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "completion-oracle:", report.CleanLines(err.Error()))
+		return 1
+	}
+	fmt.Printf("completion authorisation oracle: %s (cleanup: %s)\n", res.Verdict, res.CleanupState)
+	for _, run := range res.Runs {
+		fmt.Printf("  %s/%s ownerReceives=%v attackerPrefix=%v attackerEmpty=%v attackerError=%v genericOnly=%v partial=%v controlPartial=%v values=%d controlValues=%d %s\n",
+			displayName(run.RefName), displayName(run.Argument), run.OwnerReceives,
+			run.AttackerPrefix, run.AttackerEmpty, run.AttackerError, run.GenericOnly,
+			run.PartialLeak, run.ControlPartial, run.AttackerValues, run.ControlValues,
+			report.CleanLines(run.Inconclusive))
 	}
 	for _, f := range res.Findings {
 		fmt.Printf("  [%s] %s: %s\n", f.Severity, f.RuleID, report.CleanLines(f.Message))

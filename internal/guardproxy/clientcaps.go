@@ -38,25 +38,21 @@ type ClientCaps struct {
 // InspectServerRequest inspects one server->client request. handled is
 // false for methods the proxy does not inspect (ping, unknown).
 func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
-	if era := p.eraFindings(method); len(era) > 0 {
-		dec, handled := p.inspectKnownServerRequest(method, params)
-		if !handled {
-			return p.Guard.DecideExternal("era", method, era), true
-		}
-		return p.Guard.DecideExternal("era", method, append(dec.Findings, era...)), true
+	// Lifecycle, era and extension-meta findings are additive: none
+	// may mask the method-specific inspection or each other.
+	var extra []guard.Finding
+	extra = append(extra, p.serverRequestLifecycleFindings(method)...)
+	extra = append(extra, p.wrongDirectionRequestFindings(method)...)
+	extra = append(extra, p.eraFindings(method)...)
+	extra = append(extra, p.extensionMetaFindings(method, params)...)
+	dec, handled := p.inspectKnownServerRequest(method, params)
+	if len(extra) == 0 {
+		return dec, handled
 	}
-	if extra := p.extensionMetaFindings(method, params); len(extra) > 0 {
-		// Still run the method-specific inspection below when it is a
-		// known method; unknown extension methods are handled here.
-		switch method {
-		case "elicitation/create", "sampling/createMessage", "roots/list":
-			dec, _ := p.inspectKnownServerRequest(method, params)
-			return p.Guard.DecideExternal("extension", method, append(dec.Findings, extra...)), true
-		default:
-			return p.Guard.DecideExternal("extension", method, extra), true
-		}
+	if !handled {
+		return p.Guard.DecideExternal("server request", method, extra), true
 	}
-	return p.inspectKnownServerRequest(method, params)
+	return p.Guard.DecideExternal("server request", method, append(dec.Findings, extra...)), true
 }
 
 func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
@@ -67,6 +63,7 @@ func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage)
 			return p.unparseable(method, err), true
 		}
 		findings := scanSurface(surface.ServerSurface{Elicitations: []surface.ElicitationRequest{req}})
+		findings = append(findings, p.noteElicitationIssued(req, false)...)
 		findings = append(findings, p.capFindings(method, req.Mode, "", false)...)
 		findings = append(findings, p.rateFinding("elicitation")...)
 		return p.Guard.DecideExternal("elicitation", method, findings), true
@@ -162,6 +159,12 @@ func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision,
 		return guard.Decision{}, false
 	}
 	findings := scanSurface(surface.ServerSurface{Elicitations: e.Data.Elicitations})
+	for _, req := range e.Data.Elicitations {
+		findings = append(findings, p.noteElicitationIssued(req, true)...)
+	}
+	// A -32042 before initialization is elicitation by error object:
+	// same pre-initialization judgement as elicitation/create.
+	findings = append(findings, p.serverRequestLifecycleFindings("elicitation/create")...)
 	return p.Guard.DecideExternal("elicitation", "error -32042", findings), true
 }
 
@@ -169,7 +172,10 @@ func (p *Proxy) InspectElicitationError(errObj json.RawMessage) (guard.Decision,
 // reach the model or the user (progress message, log data). There is
 // no response to send for a notification: blocked means dropped.
 func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guard.Decision, bool) {
+	p.noteListChangedNotification(method)
 	var extra []guard.Finding
+	extra = append(extra, p.serverNotificationLifecycleFindings(method)...)
+	extra = append(extra, p.capabilityMismatchNotification(method)...)
 	extra = append(extra, p.extensionMetaFindings(method, params)...)
 	subFindings, subHandled := p.subscriptionFindings(method, params)
 	extra = append(extra, subFindings...)
@@ -195,6 +201,9 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 		}
 		findings := scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})
 		return p.Guard.DecideExternal("task", method, findings), true
+	}
+	if method == "notifications/elicitation/complete" {
+		return p.inspectElicitationComplete(params)
 	}
 	if method == "notifications/events/event" {
 		return p.inspectEventNotification(params)
@@ -228,7 +237,8 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 	if method == "notifications/message" {
 		var level string
 		_ = json.Unmarshal(fields["level"], &level)
-		if extra := p.logFinding(level); len(extra) > 0 {
+		extra := append(p.logFinding(level), p.logLevelFinding(level)...)
+		if len(extra) > 0 {
 			dec = p.Guard.DecideExternal("log", method, append(dec.Findings, extra...))
 		}
 	}
@@ -382,6 +392,9 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 	p.mu.Lock()
 	p.caps = cc
 	p.legacySeen = true
+	if p.initPhase == phaseUnknown {
+		p.initPhase = phaseAwaitingResult
+	}
 	p.mu.Unlock()
 	if len(p.StripCaps) == 0 || len(caps) == 0 {
 		return line

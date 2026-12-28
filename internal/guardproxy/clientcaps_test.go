@@ -53,6 +53,7 @@ func TestCapabilityEscalationAndStripping(t *testing.T) {
 	p.StripCaps = []string{"sampling"}
 	init := []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"sampling":{},"roots":{},"elicitation":{"form":{}}}}}`)
 	forwarded := string(p.NoteInitialize(init))
+	p.MarkOperational() // handshake completed; this test judges caps, not phase
 	if strings.Contains(forwarded, "sampling") || !strings.Contains(forwarded, "roots") {
 		t.Fatalf("strip failed: %s", forwarded)
 	}

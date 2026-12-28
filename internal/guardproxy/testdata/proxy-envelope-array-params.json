@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "ping",
+        "params": [
+          1,
+          2
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "proxy": {
+    "serverErrors": [
+      {
+        "code": -32042,
+        "message": "auth",
+        "data": {
+          "elicitations": [
+            {
+              "mode": "form",
+              "message": "name?",
+              "requestedSchema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": "a",
+        "method": "tools/list",
+        "params": {}
+      }
+    ],
+    "serverResponseIds": [
+      "a"
+    ]
+  }
+}

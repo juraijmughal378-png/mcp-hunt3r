@@ -1,0 +1,10 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "id": 1,
+        "method": "ping"
+      }
+    ]
+  }
+}

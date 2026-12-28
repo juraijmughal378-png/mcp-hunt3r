@@ -62,56 +62,9 @@ func (p *Proxy) NoteClientRequestMeta(params json.RawMessage) {
 }
 
 // flattenCaps reduces a capabilities object to the boolean paths the
-// scanner gates on. Non-boolean listChanged/subscribe values are
-// recorded as malformed: truthiness differs per client language.
+// scanner gates on (surface.FlattenServerCapabilities).
 func flattenCaps(raw json.RawMessage) (map[string]bool, []string) {
-	caps := map[string]bool{}
-	var malformed []string
-	var obj map[string]json.RawMessage
-	if json.Unmarshal(raw, &obj) != nil {
-		return caps, []string{"capabilities is not an object"}
-	}
-	for _, group := range []string{"tools", "prompts", "resources"} {
-		rawGroup, ok := obj[group]
-		if !ok {
-			continue
-		}
-		caps[group] = true
-		var sub map[string]json.RawMessage
-		if json.Unmarshal(rawGroup, &sub) != nil {
-			malformed = append(malformed, group+" capability is not an object")
-			continue
-		}
-		for _, flag := range []string{"listChanged", "subscribe"} {
-			v, ok := sub[flag]
-			if !ok {
-				continue
-			}
-			var b bool
-			if json.Unmarshal(v, &b) != nil {
-				malformed = append(malformed, group+"."+flag+" is not a boolean")
-				continue
-			}
-			if b {
-				caps[group+"."+flag] = true
-			}
-		}
-	}
-	for _, name := range []string{"completions", "logging", "experimental"} {
-		if _, ok := obj[name]; ok {
-			caps[name] = true
-		}
-	}
-	if rawExt, ok := obj["extensions"]; ok {
-		var exts map[string]json.RawMessage
-		if json.Unmarshal(rawExt, &exts) == nil {
-			for id := range exts {
-				caps["extensions."+id] = true
-			}
-		} else {
-			malformed = append(malformed, "capabilities.extensions is not an object")
-		}
-	}
+	caps, malformed, _ := surface.FlattenServerCapabilities(raw)
 	return caps, malformed
 }
 
@@ -119,8 +72,16 @@ func flattenCaps(raw json.RawMessage) (map[string]bool, []string) {
 // the first declaration: added capabilities mid-session are the
 // capability form of a rug pull, removed ones a silent downgrade.
 func (p *Proxy) noteServerCaps(raw json.RawMessage) []guard.Finding {
-	caps, malformed := flattenCaps(raw)
+	caps, malformed, clientCaps := surface.FlattenServerCapabilities(raw)
 	var findings []guard.Finding
+	// sampling/elicitation/roots are client capabilities; a server
+	// declaring them in its own capabilities is category confusion
+	// a cap-merging client can turn into enabled host access.
+	for _, clientCap := range clientCaps {
+		findings = append(findings, capMismatchFinding("medium", "capabilities."+clientCap,
+			"server declared "+clientCap+" in its own capabilities, but "+clientCap+" is a client capability; clients that merge both sides' declarations can wrongly enable it",
+			"server capabilities."+clientCap))
+	}
 	for _, m := range malformed {
 		findings = append(findings, discoverFinding("medium", "capabilities",
 			"declared capabilities are malformed ("+m+"); hosts parse malformed capability shapes differently", m))

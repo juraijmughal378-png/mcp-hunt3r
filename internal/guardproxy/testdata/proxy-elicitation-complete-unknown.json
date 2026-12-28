@@ -1,0 +1,20 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {},
+        "url": {}
+      },
+      "sampling": {},
+      "roots": {}
+    },
+    "notifications": [
+      {
+        "method": "notifications/elicitation/complete",
+        "params": {
+          "elicitationId": "nope"
+        }
+      }
+    ]
+  }
+}

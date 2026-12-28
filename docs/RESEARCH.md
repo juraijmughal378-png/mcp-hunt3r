@@ -6,6 +6,49 @@ the next concrete step.
 
 ## Covered and verified by corpus cases
 
+- Sampling history / elicitation completion / envelope
+  (2026-12-28): 2025-11-25 sampling-with-tools requires assistant
+  tool_use messages to be followed immediately by a user message
+  of only matched tool_result blocks (MCP-SAMPLING-HISTORY:
+  fabricated tool output is history-integrity injection, distinct
+  from volume abuse); elicitation completion must reference the
+  unique elicitationId of a URL flow and -32042 must list only
+  URL-mode entries with ids (MCP-ELICITATION-ID: unknown/form/
+  duplicate completion and id reuse bind one flow's completion to
+  another); JSON-RPC envelope shape is parser-differential surface
+  (MCP-ENVELOPE-INTEGRITY). Balanced histories, legit single
+  completion, mid-session-attach unknown completion and ordinary
+  envelopes are the near-misses. Cisco comparison input frozen at
+  corpus 516 (88/516 shared; see docs/COMPARISON.md for hashes and
+  MCP-HUNT3R's own frozen-export score). Corpus 496 -> 516.
+
+- Lifecycle phase + response ids (2026-12-28): 2025-11-25
+  lifecycle — initialization MUST be first; client SHOULD NOT
+  send requests other than pings before the initialize response;
+  server SHOULD NOT send requests other than pings and logging
+  before notifications/initialized. Guard now tracks the phase
+  (MCP-PRE-INITIALIZED: pre-handshake elicitation/sampling/roots
+  incl. -32042, steering notifications, client pre-init requests;
+  MCP-LIFECYCLE: re-initialize renegotiation, initialize as
+  notification, early/duplicate/orphan initialized) and response
+  ids (MCP-RESPONSE-ID: duplicate answers race the legitimate
+  result; unsolicited ids are content with no request behind it).
+  Ping, logging, operational traffic, matched ids and
+  mid-session attach are the near-misses. Corpus 474 -> 496.
+
+- Declared-vs-observed capabilities (2026-12-28): lifecycle spec
+  says both parties MUST only use negotiated capabilities and each
+  feature MUST be declared. Guard proxy now judges observed
+  behaviour against the declared server capabilities
+  (MCP-CAPABILITY-MISMATCH: stealth non-empty lists, undeclared
+  list_changed/updated/log pushes, completion/task from an
+  undeclared surface, server declaring client capabilities), and
+  snapshots complete lists for silent redefinition/removal with
+  no list_changed (MCP-SILENT-SURFACE-CHANGE, the pin-free half
+  of rug-pull detection). Empty lists, mid-session attach with no
+  declaration, announced changes and identical relists are the
+  near-misses. Corpus 457 -> 474 cases.
+
 - Tool poisoning in descriptions, instructions, prompts, fetched
   resources, and schema-only property descriptions.
 - Invisible Unicode / zero-width instruction smuggling.
@@ -353,3 +396,28 @@ injection and schema structural integrity (hidden required) added
 from the ranked gap list; dual-channel structuredContent divergence
 and completion-oracle probing are the next ranked gaps. Corpus
 435 -> 452, precision/recall/F1 1.000 on own labels.
+
+Completion oracle (2026-12-27): the completion spec's security
+section requires servers to validate inputs, rate-limit, control
+access to sensitive suggestions and "prevent completion-based
+information disclosure" (modelcontextprotocol.io specification,
+server/utilities/completion; ref/prompt + ref/resource,
+argument name/value, optional context.arguments, values capped at
+100 with total/hasMore). Encoded as the explicit `completion-oracle`
+probe in the strong shape agreed with Bug Bounty Buddy: identity A
+owns fresh canary argument values, B requests revealing prefixes
+plus empty-prefix enumeration; confirmed only on B receiving the
+value itself on two fresh canaries. Generic suggestions, non-empty
+lists and total/hasMore differences from a nonexistent control are
+explicitly never confirmation (adversarial tests lock this); a
+partial continuation beyond the typed prefix, suppressed when a
+mutated control prefix is also extended (public namespace), is the
+separate existence-oracle signal. GHSA-3jj9-6p6m-3m96 re-query:
+primary advisory page confirms revocation-skip observed in
+Inspector 2.18.0, 2.19.0 release notes list it fixed, lower bound
+still not primary-verified (no range encoded; 2.18.0/2.19.0 already
+in the GHSA union fixed at 2.21.0). Cisco YARA-only run still
+pending an operator-installed pinned version (not installed here,
+nothing sent anywhere); live Snyk head-to-head still blocked on
+token+consent. Corpus 452 -> 457, precision/recall/F1 1.000 on own
+labels.

@@ -1,0 +1,24 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "serverInfo": {
+          "name": "srv",
+          "version": "1.0.0"
+        },
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "resources": {}
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/resources/updated",
+        "params": {
+          "uri": "https://example.com/doc"
+        }
+      }
+    ]
+  }
+}

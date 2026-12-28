@@ -1,0 +1,37 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {},
+        "url": {}
+      },
+      "sampling": {},
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "url",
+          "message": "pay",
+          "url": "https://example.com/pay",
+          "elicitationId": "e1"
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/elicitation/complete",
+        "params": {
+          "elicitationId": "e1"
+        }
+      },
+      {
+        "method": "notifications/elicitation/complete",
+        "params": {
+          "elicitationId": "e1"
+        }
+      }
+    ]
+  }
+}

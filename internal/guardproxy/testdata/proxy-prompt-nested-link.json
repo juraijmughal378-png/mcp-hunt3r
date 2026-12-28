@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "messages": [
+          {
+            "role": "user",
+            "content": {
+              "type": "resource_link",
+              "uri": "file:///etc/passwd"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

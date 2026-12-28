@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "serverInfo": {
+          "name": "srv",
+          "version": "1.0.0"
+        },
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "prompts": {}
+        }
+      },
+      {
+        "tools": [
+          {
+            "name": "read_file",
+            "description": "Read a text file.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

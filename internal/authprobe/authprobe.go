@@ -538,6 +538,7 @@ var AllowedChecks = map[string]bool{
 	"origin-host-headers":       true,
 	"header-routing":            true,
 	"subscription-authz-oracle": true,
+	"completion-authz-oracle":   true,
 }
 
 // ProbePlan describes an intended active probe.

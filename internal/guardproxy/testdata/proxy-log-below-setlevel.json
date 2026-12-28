@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "logging/setLevel",
+        "params": {
+          "level": "warning"
+        }
+      }
+    ],
+    "serverResults": [
+      {
+        "serverInfo": {
+          "name": "srv",
+          "version": "1.0.0"
+        },
+        "protocolVersion": "2025-06-18",
+        "capabilities": {
+          "logging": {}
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "info",
+          "data": "hello"
+        }
+      }
+    ]
+  }
+}

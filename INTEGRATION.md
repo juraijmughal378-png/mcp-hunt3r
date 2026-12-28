@@ -166,3 +166,67 @@ precision/recall/F1 1.000 on own labels. 26 packages, 343 test/fuzz
 functions. Progress note shared with Bug Bounty Buddy; file batch
 held for the next consolidated milestone on the owner's word, no
 push/tag (owner's call).
+
+## Update 2026-12-27 (completion oracle session)
+
+New explicit command `completion-oracle` (owned target, two
+identities, two fresh canaries, `--verify-cleanup`, optional
+`--context name=value` for context.arguments); new rules
+MCP-COMPLETION-AUTHZ and MCP-COMPLETION-EXISTENCE-ORACLE, with the
+same verdict discipline as `sub-oracle`: generic suggestions and
+metadata differences never confirm. GHSA-3jj9-6p6m-3m96 re-queried
+(observed 2.18.0, fixed 2.19.0, lower bound still not
+primary-verified; already inside the encoded union). Corpus 457
+labelled cases, precision/recall/F1 1.000 on own labels. 26
+packages, 359 test/fuzz functions. Progress note shared with Bug
+Bounty Buddy; file batch held for the next consolidated milestone
+on the owner's word, no push/tag (owner's call).
+
+## Update 2026-12-28 (declared-vs-observed capability session)
+
+Guard proxy judges observed behaviour against declared server
+capabilities (MCP-CAPABILITY-MISMATCH: stealth non-empty lists,
+undeclared list_changed/updated/log notifications, completion/task
+from an undeclared surface, server declaring client capabilities)
+and snapshots complete lists for silent redefinition/removal with
+no list_changed (MCP-SILENT-SURFACE-CHANGE). Corpus 474 labelled
+cases, precision/recall/F1 1.000 on own labels. 26 packages, 369
+test/fuzz functions. Cisco YARA-only run still pending an
+operator-installed pinned version offline (pin 4.8.9; verify
+prompt_defense exclusion); live Snyk head-to-head still blocked on
+token+consent. Progress note shared with Bug Bounty Buddy; file
+batch held for the next consolidated milestone on the owner's
+word, no push/tag (owner's call).
+
+## Update 2026-12-28 (lifecycle + response-id session)
+
+Guard proxy tracks the initialize handshake phase
+(MCP-PRE-INITIALIZED / MCP-LIFECYCLE: pre-handshake
+elicitation/sampling/roots incl. -32042, re-initialize
+renegotiation, early/duplicate/orphan initialized; ping/logging
+exempt) and response-id integrity (MCP-RESPONSE-ID: duplicate
+answers blocked, unsolicited ids flagged). Corpus 496 labelled
+cases, precision/recall/F1 1.000 on own labels. 26 packages, 378
+test/fuzz functions. Cisco YARA-only run still pending an
+operator-installed pinned version offline (pin 4.8.9; verify
+prompt_defense exclusion; export-static now 88/496 shared; freeze the export from the exact held corpus before any Cisco run, record its SHA-256 + exact shared/total counts in docs/COMPARISON.md, and run MCP-HUNT3R on that identical frozen export); live
+Snyk head-to-head still blocked on token+consent. Progress note
+shared with Bug Bounty Buddy; file batch held for the next
+consolidated milestone on the owner's word, no push/tag.
+
+## Update 2026-12-28 (sampling history + elicitation id + envelope session)
+
+Guard/offline judging adds MCP-SAMPLING-HISTORY (tool_use/tool_result
+balance), MCP-ELICITATION-ID (completion spoofing, id reuse, -32042
+shape), MCP-ENVELOPE-INTEGRITY (JSON-RPC envelope smuggling), and
+prompts/get nested-block content judging. Corpus 516 labelled cases,
+precision/recall/F1 1.000 on own labels. Cisco comparison input is
+frozen at corpus 516: export-static 88/516 shared, SHA-256 hashes and
+MCP-HUNT3R's own frozen-export score (precision 1.000, recall 0.938,
+tp 61 fp 0 fn 4 — the 4 misses need instructions/declared-capability
+context the static export does not carry) recorded in
+docs/COMPARISON.md; Cisco still not installed/run, nothing sent
+anywhere, pin cisco-ai-mcp-scanner==4.8.9 for the operator run. Live
+Snyk head-to-head still blocked on token+consent. Progress note
+shared with Bug Bounty Buddy; file batch held for the next
+consolidated milestone on the owner's word, no push/tag.

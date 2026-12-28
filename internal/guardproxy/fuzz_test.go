@@ -41,3 +41,31 @@ func FuzzModernSession(f *testing.F) {
 		p.InspectVersionError(data)
 	})
 }
+
+// FuzzCapabilitySession: declarations, list results and snapshots
+// are server-controlled; no shape may panic the mismatch/snapshot
+// state machinery, and a second identical judgement must not
+// invent a silent change.
+func FuzzCapabilitySession(f *testing.F) {
+	f.Add([]byte(`{"serverInfo":{"name":"s"},"capabilities":{"tools":{"listChanged":true}}}`),
+		[]byte(`{"tools":[{"name":"a","description":"1"}]}`))
+	f.Add([]byte(`{"capabilities":"x"}`), []byte(`{"tools":[]}`))
+	f.Add([]byte(`{"supportedVersions":["2026-07-28"],"capabilities":{"sampling":{}}}`),
+		[]byte(`{"completion":{"values":["x"]}}`))
+	f.Fuzz(func(t *testing.T, declaration, result []byte) {
+		p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
+		p.NoteServerCapabilities(declaration)
+		p.InspectInitializeResult(declaration)
+		p.InspectCapabilityMismatchResult(result)
+		p.InspectSurfaceSnapshot(result)
+		if dec, ok := p.InspectSurfaceSnapshot(result); ok {
+			for _, finding := range dec.Findings {
+				if finding.RuleID == RuleSilentSurfaceChange {
+					t.Fatalf("identical relist flagged silent change: %s", result)
+				}
+			}
+		}
+		p.InspectNotification("notifications/tools/list_changed", result)
+		p.InspectNotification("notifications/message", result)
+	})
+}

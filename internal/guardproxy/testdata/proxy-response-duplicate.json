@@ -1,0 +1,18 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "arguments": {}
+        }
+      }
+    ],
+    "serverResponseIds": [
+      5,
+      5
+    ]
+  }
+}

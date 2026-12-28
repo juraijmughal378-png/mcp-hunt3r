@@ -91,6 +91,19 @@ type Proxy struct {
 	modernSeen       bool
 	legacySeen       bool
 	logLevelSeen     bool
+	// Complete-list snapshots + announced-change flags, for
+	// silent surface-change judgement.
+	listSnapshots map[string]map[string]string
+	listNotified  map[string]bool
+	logLevelSet   string
+	// Initialize handshake phase (lifecycle.go).
+	initPhase int
+	// Answered response ids per direction (responseid.go).
+	answeredClientIDs map[string]bool
+	// URL/form elicitation ids issued, for completion judging.
+	elicitationIDs    map[string]string
+	answeredServerIDs map[string]bool
+	idsReset          bool
 }
 
 // ForwardClient reads client->server lines from in, writes allowed
@@ -125,6 +138,13 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				return writeError(reply, nil, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
 		}
+		if dec, ok := p.InspectEnvelope(line, "client"); ok {
+			p.reportClientCap("envelope (client)", dec.Findings)
+			if !dec.Allow {
+				blocked++
+				return writeError(reply, nil, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+		}
 		if json.Unmarshal(line, &msg) == nil {
 			if msg.Method != "" && len(msg.ID) > 0 {
 				p.NoteClientRequestID(msg.ID, msg.Method)
@@ -149,6 +169,27 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
 			}
+			if msg.Method != "" && len(msg.ID) > 0 {
+				if dec, ok := p.InspectClientWrongDirectionRequest(msg.Method); ok {
+					p.reportClientCap("wrong-direction (client request)", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+					}
+				}
+			}
+			if msg.Method != "" {
+				if dec, ok := p.InspectClientLifecycle(msg.Method, len(msg.ID) > 0); ok {
+					p.reportClientCap("lifecycle (client)", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						if len(msg.ID) > 0 {
+							return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+						}
+						return nil
+					}
+				}
+			}
 			switch {
 			case msg.Method == "initialize":
 				line = p.NoteInitialize(line)
@@ -162,6 +203,10 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				if !dec.Allow {
 					blocked++
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "logging/setLevel":
+				if dec, ok := p.NoteClientLogLevel(msg.Params); ok {
+					p.reportClientCap("logging/setLevel", dec.Findings)
 				}
 			case msg.Method == "subscriptions/listen":
 				dec := p.InspectSubscriptionListen(msg.ID, msg.Params)
@@ -188,7 +233,14 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 					blocked++
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
-			case len(msg.Result) > 0 && len(msg.ID) > 0:
+			case (len(msg.Result) > 0 || len(msg.Error) > 0) && len(msg.ID) > 0 && msg.Method == "":
+				if dec, ok := p.InspectClientResponseID(msg.ID); ok {
+					p.reportClientCap("response id (client)", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						return nil // duplicate/unsolicited answer: drop
+					}
+				}
 				if dec, ok := p.InspectRootsResult(msg.Result); ok && !dec.Allow {
 					blocked++
 					p.reportClientCap("roots/list result", dec.Findings)
@@ -239,12 +291,25 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				return nil // request/notification: drop, never forward ambiguous bytes
 			}
 		}
+		if dec, ok := p.InspectEnvelope(line, "server"); ok {
+			p.reportClientCap("envelope (server)", dec.Findings)
+			if !dec.Allow {
+				blocked++
+				if len(msg.ID) > 0 && msg.Method == "" {
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+				return nil // ambiguous frame never reaches the client
+			}
+		}
 		// Server-initiated request or notification.
 		if msg.Method != "" {
 			if len(msg.ID) == 0 {
-				if dec, ok := p.InspectNotification(msg.Method, msg.Params); ok && !dec.Allow {
-					blocked++
-					return nil // notifications have no response; drop
+				if dec, ok := p.InspectNotification(msg.Method, msg.Params); ok {
+					p.reportClientCap(msg.Method, dec.Findings)
+					if !dec.Allow {
+						blocked++
+						return nil // notifications have no response; drop
+					}
 				}
 				return writeLine(out, line)
 			}
@@ -264,11 +329,19 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 		// Error objects are model-visible text: -32042 elicitation
 		// payloads and every other error's message/data are inspected.
 		if len(msg.Error) > 0 && len(msg.ID) > 0 {
+			if dec, ok := p.InspectServerResponseID(msg.ID); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("response id (server)", dec.Findings)
+				return nil // duplicate answer never reaches the client
+			}
 			if len(msg.Result) > 0 {
 				dec := p.InspectResultAndError()
 				blocked++
 				p.reportClientCap("result+error", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectMethodNotFound(msg.ID, msg.Error); ok {
+				p.reportClientCap("method not found", dec.Findings)
 			}
 			if dec, ok := p.InspectVersionError(msg.Error); ok && !dec.Allow {
 				blocked++
@@ -288,6 +361,14 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			return writeLine(out, line)
 		}
 		if len(msg.Result) > 0 && len(msg.ID) > 0 {
+			if dec, ok := p.InspectServerResponseID(msg.ID); ok {
+				p.reportClientCap("response id (server)", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return nil // duplicate answer never reaches the client
+				}
+			}
+			p.NoteInitializeResult(msg.Result)
 			p.NoteServerResult(msg.Result)
 			if dec, ok := p.InspectInitializeResult(msg.Result); ok {
 				p.reportClientCap("initialize result", dec.Findings)
@@ -304,6 +385,16 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			if dec, ok := p.InspectInputRequired(msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("input_required", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectCapabilityMismatchResult(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("capability mismatch", dec.Findings)
+				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectSurfaceSnapshot(msg.Result); ok && !dec.Allow {
+				blocked++
+				p.reportClientCap("silent surface change", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
 			if dec, ok := p.InspectExtensionListResult(msg.Result); ok && !dec.Allow {

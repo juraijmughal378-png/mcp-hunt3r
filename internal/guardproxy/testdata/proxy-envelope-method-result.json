@@ -1,0 +1,12 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "elicitation/create",
+        "result": {}
+      }
+    ]
+  }
+}

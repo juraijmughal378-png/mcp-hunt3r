@@ -83,6 +83,10 @@ func ApplyInitialize(a *Assembled, init surface.InitializeResult) {
 	if len(init.ServerExtensions) > 0 {
 		a.Surface.ServerExtensions = init.ServerExtensions
 	}
+	if init.Capabilities != nil {
+		a.Surface.DeclaredCapabilities = init.Capabilities
+		a.Surface.DeclaredClientCaps = init.DeclaredClientCaps
+	}
 }
 
 // MaxAppResources bounds ui:// fetches per probe: Apps HTML is judged,

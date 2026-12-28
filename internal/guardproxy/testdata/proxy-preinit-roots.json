@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "lifecycle": "awaiting-initialized",
+    "serverRequests": [
+      {
+        "method": "roots/list",
+        "params": {}
+      }
+    ]
+  }
+}

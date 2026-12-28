@@ -1,0 +1,18 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "completion": {
+          "values": [
+            "alpha",
+            "alpha",
+            "alpha",
+            "beta"
+          ],
+          "hasMore": false,
+          "total": 4
+        }
+      }
+    ]
+  }
+}

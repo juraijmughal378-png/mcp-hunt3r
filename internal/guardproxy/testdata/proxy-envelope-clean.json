@@ -1,0 +1,25 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/list",
+        "params": {}
+      },
+      {
+        "jsonrpc": "2.0",
+        "id": "a",
+        "result": {
+          "tools": []
+        }
+      }
+    ],
+    "clientEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "method": "notifications/initialized"
+      }
+    ]
+  }
+}
