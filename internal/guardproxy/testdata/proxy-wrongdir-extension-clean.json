@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "method": "com.example/thing",
+        "params": {}
+      }
+    ]
+  }
+}

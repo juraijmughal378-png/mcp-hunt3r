@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {},
+      "sampling": {},
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "method": "initialize",
+        "params": {
+          "capabilities": {}
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {},
+        "url": {}
+      },
+      "sampling": {},
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "method": "sampling/createMessage",
+        "params": {
+          "maxTokens": 10,
+          "messages": [
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "a",
+                  "name": "read",
+                  "input": {}
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "go on"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
