@@ -102,6 +102,15 @@ func ScanResultContent(server string, result json.RawMessage) []Finding {
 				if role, ok := m["role"].(string); ok {
 					sc.checkMessageRole(fmt.Sprintf("messages[%d].role", i), role)
 				}
+				// Prompt message blocks get the same structural
+				// judging as tools/call content: a resource_link to
+				// file:// or an image polyglot inside prompts/get
+				// must not bypass the content checks by nesting.
+				if arr, ok := m["content"].([]any); ok {
+					blocks(arr, fmt.Sprintf("messages[%d].content", i))
+				} else if block, ok := m["content"].(map[string]any); ok {
+					blocks([]any{block}, fmt.Sprintf("messages[%d].content", i))
+				}
 			}
 		}
 	}

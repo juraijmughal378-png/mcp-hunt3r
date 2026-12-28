@@ -27,6 +27,7 @@ type ElicitationRequest struct {
 	Message         string          `json:"message,omitempty"`
 	URL             string          `json:"url,omitempty"`
 	RequestedSchema json.RawMessage `json:"requestedSchema,omitempty"`
+	ElicitationID   string          `json:"elicitationId,omitempty"`
 }
 
 // SamplingRequest is one recorded sampling/createMessage request.
@@ -39,6 +40,9 @@ type SamplingRequest struct {
 	// server supplies per-request tools for the client's model to call.
 	Tools      []Tool `json:"tools,omitempty"`
 	ToolChoice string `json:"toolChoice,omitempty"` // auto|required|none (or a forced tool name)
+	// History preserves message block types for tool_use/tool_result
+	// balance judging; Messages is the flattened-text view.
+	History []SamplingHistoryMessage `json:"history,omitempty"`
 }
 
 // Root is one filesystem/URI root. ServerSurface.Roots holds the roots
@@ -280,6 +284,7 @@ func (sc *scanner) scanSampling(reqs []SamplingRequest) {
 				sc.scanSchema(fmt.Sprintf("%s.tools[%d].outputSchema", base, j), t.OutputSchema, false)
 			}
 		}
+		sc.checkSamplingHistory(base, r.History)
 		sc.checkSamplingText(base+".systemPrompt", r.SystemPrompt)
 		for j, m := range r.Messages {
 			sc.checkMessageRole(fmt.Sprintf("%s.messages[%d].role", base, j), m.Role)
@@ -460,6 +465,14 @@ func ParseSamplingWire(params json.RawMessage) (SamplingRequest, error) {
 			Role: m.Role, Content: FlattenText(m.Content),
 		})
 	}
+	raw := make([]struct {
+		Role    string
+		Content json.RawMessage
+	}, len(wire.Messages))
+	for i, m := range wire.Messages {
+		raw[i].Role, raw[i].Content = m.Role, m.Content
+	}
+	req.History = parseSamplingHistory(raw)
 	if len(wire.ToolChoice) > 0 {
 		var s string
 		if json.Unmarshal(wire.ToolChoice, &s) == nil {

@@ -168,7 +168,13 @@ type ServerSurface struct {
 	ServerInfo        *ServerInfo          `json:"serverInfo,omitempty"`
 	ServerExtensions  map[string]any       `json:"serverExtensions,omitempty"`
 	TaskCapability    *TaskCapability      `json:"taskCapability,omitempty"`
-	NotScanned        []string             `json:"notScanned,omitempty"`
+	// DeclaredCapabilities is the flattened server declaration from
+	// initialize/server-discover (nil = none collected, not judged;
+	// empty = declared nothing). DeclaredClientCaps names client
+	// capabilities the server wrongly declared as its own.
+	DeclaredCapabilities map[string]bool `json:"declaredCapabilities,omitempty"`
+	DeclaredClientCaps   []string        `json:"declaredClientCaps,omitempty"`
+	NotScanned           []string        `json:"notScanned,omitempty"`
 }
 
 // Finding is one scanner result. Fingerprint is stable across runs for the
@@ -369,6 +375,7 @@ func Scan(s ServerSurface, opts Options) Result {
 	}
 
 	sc.checkListingIntegrity(tools, prompts, resources, templates)
+	sc.checkDeclaredCapabilities(s, tools, prompts, resources, templates)
 	sc.scanIcons("server", s.Icons)
 	sc.scanIdentity(s.ServerInfo, s.ServerExtensions)
 	sc.scanElicitations(s.Elicitations)

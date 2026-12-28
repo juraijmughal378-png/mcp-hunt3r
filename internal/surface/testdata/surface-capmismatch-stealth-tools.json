@@ -1,0 +1,15 @@
+{
+  "server": "srv",
+  "declaredCapabilities": {
+    "prompts": true
+  },
+  "tools": [
+    {
+      "name": "read_file",
+      "description": "Read a text file.",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}

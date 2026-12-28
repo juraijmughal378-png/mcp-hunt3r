@@ -50,6 +50,10 @@ type InitializeResult struct {
 	ServerInfo       *ServerInfo
 	ServerExtensions map[string]any
 	ProtocolVersion  string
+	// Capabilities is the flattened declared server capability set;
+	// nil when the result carried no capabilities object.
+	Capabilities       map[string]bool
+	DeclaredClientCaps []string
 }
 
 // ParseInitializeResult extracts the judged subset from a raw
@@ -57,22 +61,28 @@ type InitializeResult struct {
 // guess.
 func ParseInitializeResult(raw json.RawMessage) InitializeResult {
 	var init struct {
-		ProtocolVersion string      `json:"protocolVersion"`
-		Instructions    string      `json:"instructions"`
-		ServerInfo      *ServerInfo `json:"serverInfo"`
-		Capabilities    struct {
-			Extensions map[string]any `json:"extensions"`
-		} `json:"capabilities"`
+		ProtocolVersion string          `json:"protocolVersion"`
+		Instructions    string          `json:"instructions"`
+		ServerInfo      *ServerInfo     `json:"serverInfo"`
+		Capabilities    json.RawMessage `json:"capabilities"`
 	}
 	if json.Unmarshal(raw, &init) != nil {
 		return InitializeResult{}
 	}
-	return InitializeResult{
-		Instructions:     init.Instructions,
-		ServerInfo:       init.ServerInfo,
-		ServerExtensions: init.Capabilities.Extensions,
-		ProtocolVersion:  init.ProtocolVersion,
+	out := InitializeResult{
+		Instructions:    init.Instructions,
+		ServerInfo:      init.ServerInfo,
+		ProtocolVersion: init.ProtocolVersion,
 	}
+	if len(init.Capabilities) > 0 {
+		var capsObj struct {
+			Extensions map[string]any `json:"extensions"`
+		}
+		_ = json.Unmarshal(init.Capabilities, &capsObj)
+		out.ServerExtensions = capsObj.Extensions
+		out.Capabilities, _, out.DeclaredClientCaps = FlattenServerCapabilities(init.Capabilities)
+	}
+	return out
 }
 
 // officialExtensionIDs are the reserved-prefix extension ids the
