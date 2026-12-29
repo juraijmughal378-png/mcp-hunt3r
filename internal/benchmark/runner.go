@@ -59,22 +59,32 @@ type proxyFixture struct {
 		// an operational session); "awaiting-result" /
 		// "awaiting-initialized" = server traffic arrives before
 		// notifications/initialized; "none" = no initialize seen.
-		Lifecycle           string            `json:"lifecycle,omitempty"`
-		ClientNotifications []proxyMessage    `json:"clientNotifications,omitempty"`
-		StripCaps           []string          `json:"stripCaps,omitempty"`
-		DeclaredRoots       []surface.Root    `json:"declaredRoots,omitempty"`
-		MaxElicitations     int               `json:"maxElicitations,omitempty"`
-		MaxSamplingRequests int               `json:"maxSamplingRequests,omitempty"`
-		ServerRequests      []proxyMessage    `json:"serverRequests,omitempty"`
-		ClientRequests      []proxyMessage    `json:"clientRequests,omitempty"`
-		Notifications       []proxyMessage    `json:"notifications,omitempty"`
-		ClientResults       []json.RawMessage `json:"clientResults,omitempty"`
+		Lifecycle           string         `json:"lifecycle,omitempty"`
+		ClientNotifications []proxyMessage `json:"clientNotifications,omitempty"`
+		StripCaps           []string       `json:"stripCaps,omitempty"`
+		DeclaredRoots       []surface.Root `json:"declaredRoots,omitempty"`
+		MaxElicitations     int            `json:"maxElicitations,omitempty"`
+		MaxSamplingRequests int            `json:"maxSamplingRequests,omitempty"`
+		ServerRequests      []proxyMessage `json:"serverRequests,omitempty"`
+		ClientRequests      []proxyMessage `json:"clientRequests,omitempty"`
+		Notifications       []proxyMessage `json:"notifications,omitempty"`
+		// NotificationsAfterResults express list -> list_changed
+		// order, which the grouped envelope otherwise cannot.
+		NotificationsAfterResults []proxyMessage    `json:"notificationsAfterResults,omitempty"`
+		ClientResults             []json.RawMessage `json:"clientResults,omitempty"`
+		ClientResultMessages      []struct {
+			ID     json.RawMessage `json:"id"`
+			Result json.RawMessage `json:"result"`
+		} `json:"clientResultMessages,omitempty"`
 		ServerResults       []json.RawMessage `json:"serverResults,omitempty"`
 		ServerErrors        []json.RawMessage `json:"serverErrors,omitempty"`
 		ServerResponseIDs   []json.RawMessage `json:"serverResponseIds,omitempty"`
 		ClientResourceReads []string          `json:"clientResourceReads,omitempty"`
 		ServerEnvelopes     []json.RawMessage `json:"serverEnvelopes,omitempty"`
 		ClientEnvelopes     []json.RawMessage `json:"clientEnvelopes,omitempty"`
+		// ResultTool names the tool serverResults answer, for
+		// outputSchema binding of structuredContent.
+		ResultTool string `json:"resultTool,omitempty"`
 	} `json:"proxy"`
 }
 
@@ -294,11 +304,18 @@ func Run(c Corpus, root string) (Corpus, error) {
 					continue
 				}
 				proxy.NoteClientRequestID(m.ID, m.Method)
+				proxy.NoteClientRequest(m.Params)
+				if m.Method == "resources/subscribe" || m.Method == "resources/unsubscribe" {
+					proxy.NoteClientSubscription(m.Method, m.Params)
+				}
 				proxy.NoteClientRequestMeta(m.Params)
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
 				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
 				if m.Method == "subscriptions/listen" {
 					collect(proxy.InspectSubscriptionListen(m.ID, m.Params), true)
+				}
+				if m.Method == "tools/list" {
+					proxy.NoteClientToolsListRequest(m.Params)
 				}
 				if m.Method == "logging/setLevel" {
 					collect(proxy.NoteClientLogLevel(m.Params))
@@ -314,6 +331,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, m := range fx.Proxy.ServerRequests {
 				proxy.NoteServerRequestID(m.ID)
+				if m.Method == "elicitation/create" {
+					proxy.NoteElicitationRequest(m.ID, m.Params)
+				}
 				collect(proxy.InspectServerRequest(m.Method, m.Params))
 			}
 			for _, m := range fx.Proxy.Notifications {
@@ -325,6 +345,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, r := range fx.Proxy.ClientResults {
 				collect(proxy.InspectRootsResult(r))
+			}
+			for _, m := range fx.Proxy.ClientResultMessages {
+				collect(proxy.InspectElicitationResult(m.ID, m.Result))
 			}
 			for _, r := range fx.Proxy.ServerResults {
 				for _, f := range surface.ScanDuplicateKeys("", r) {
@@ -339,6 +362,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectSurfaceSnapshot(r))
 				collect(proxy.InspectExtensionListResult(r))
 				collect(proxy.InspectResultMeta(r))
+				collect(proxy.InspectToolResult(fx.Proxy.ResultTool, r))
 				// The live proxy also runs every server result through
 				// InspectResult over the extracted model-visible text;
 				// corpus cases must exercise that path too, or a
@@ -348,10 +372,36 @@ func Run(c Corpus, root string) (Corpus, error) {
 					rulesFound[f.RuleID] = true
 				}
 			}
+			for _, m := range fx.Proxy.NotificationsAfterResults {
+				collect(proxy.InspectNotification(m.Method, m.Params))
+			}
 			// Client requests run after server results so an MRTR
 			// retry is judged against the state the server issued.
 			for _, m := range fx.Proxy.ClientRequests {
 				collect(proxy.InspectClientRetry(m.Params))
+				if m.Method == "resources/read" || m.Method == "resources/subscribe" {
+					var params struct {
+						URI string `json:"uri"`
+					}
+					_ = json.Unmarshal(m.Params, &params)
+					collect(proxy.Guard.InspectResourceRead(params.URI), true)
+					collect(proxy.InspectAdvertisedResource(params.URI), true)
+				}
+				if m.Method == "completion/complete" {
+					collect(proxy.InspectCompletionRequest(m.Params), true)
+				}
+				if m.Method == "prompts/get" {
+					collect(proxy.InspectPromptGet(m.Params), true)
+				}
+				if m.Method == "tools/call" {
+					var params struct {
+						Name      string          `json:"name"`
+						Arguments json.RawMessage `json:"arguments"`
+					}
+					_ = json.Unmarshal(m.Params, &params)
+					collect(proxy.Guard.InspectCall(params.Name, params.Arguments), true)
+					collect(proxy.InspectToolCall(m.Params), true)
+				}
 			}
 			for _, uri := range fx.Proxy.ClientResourceReads {
 				collect(proxy.Guard.InspectResourceRead(uri), true)

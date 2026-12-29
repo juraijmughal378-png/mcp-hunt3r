@@ -1,0 +1,40 @@
+{
+  "proxy": {
+    "capabilities": {
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 5,
+        "method": "elicitation/create",
+        "params": {
+          "message": "Your name?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "age": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        }
+      }
+    ],
+    "clientResultMessages": [
+      {
+        "id": 5,
+        "result": {
+          "action": "decline"
+        }
+      }
+    ]
+  }
+}

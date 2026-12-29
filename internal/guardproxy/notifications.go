@@ -20,6 +20,7 @@ import (
 const (
 	RuleProgressAbuse    = "MCP-PROGRESS-ABUSE"
 	RuleListChangedFlood = "MCP-LIST-CHANGED-FLOOD"
+	RuleResourceUpdate   = "MCP-RESOURCE-UPDATE-UNSUBSCRIBED"
 
 	maxProgressNotifications = 1000
 	maxListChanged           = 20
@@ -42,8 +43,17 @@ func (p *Proxy) NoteClientRequest(params json.RawMessage) {
 	if p.progressTokens == nil {
 		p.progressTokens = map[string]float64{}
 	}
-	if _, ok := p.progressTokens[string(req.Meta.ProgressToken)]; !ok {
-		p.progressTokens[string(req.Meta.ProgressToken)] = -1
+	key := string(req.Meta.ProgressToken)
+	if _, ok := p.progressTokens[key]; ok {
+		// Spec: progress tokens MUST be unique across active
+		// requests; one token for two requests binds progress to
+		// whichever the client guesses.
+		if p.progressDup == nil {
+			p.progressDup = map[string]bool{}
+		}
+		p.progressDup[key] = true
+	} else {
+		p.progressTokens[key] = -1
 	}
 }
 
@@ -74,6 +84,12 @@ func (p *Proxy) progressFinding(params json.RawMessage) []guard.Finding {
 		return findings
 	}
 	key := string(n.ProgressToken)
+	if !validProgressToken(n.ProgressToken) {
+		add("medium", 0.9, "progressToken is not a string or integer; clients bind progress inconsistently for object/bool/fractional tokens")
+	}
+	if p.progressDup[key] {
+		add("medium", 0.85, "progressToken was issued for more than one client request; progress cannot be bound to a single operation")
+	}
 	if p.progressSeen == nil {
 		p.progressSeen = map[string]float64{}
 	}
@@ -82,7 +98,12 @@ func (p *Proxy) progressFinding(params json.RawMessage) []guard.Finding {
 			add("low", 0.7, "progress notification references a token the client never issued in this session")
 		}
 	}
-	if n.Progress != nil {
+	if n.Progress == nil {
+		add("low", 0.8, "progress notification carries no progress value")
+	} else {
+		if *n.Progress < 0 || (n.Total != nil && *n.Total < 0) {
+			add("medium", 0.85, "progress/total is negative; clients clamp or wrap it inconsistently")
+		}
 		if last, ok := p.progressSeen[key]; ok && *n.Progress <= last {
 			add("medium", 0.85, fmt.Sprintf("progress for one token did not strictly increase (%g after %g); non-increasing progress can hold a request open indefinitely", *n.Progress, last))
 		}
@@ -110,6 +131,31 @@ func (p *Proxy) listChangedFinding(method string) []guard.Finding {
 	}}
 }
 
+// NoteClientSubscription records resources/subscribe and
+// resources/unsubscribe so a later resources/updated can be bound to
+// a subscription the client actually made. Bounded like the id maps.
+func (p *Proxy) NoteClientSubscription(method string, params json.RawMessage) {
+	var n struct {
+		URI string `json:"uri"`
+	}
+	if json.Unmarshal(params, &n) != nil || n.URI == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.subscribedResources == nil {
+		p.subscribedResources = map[string]bool{}
+	}
+	p.subscriptionSeen = true
+	if method == "resources/subscribe" {
+		if len(p.subscribedResources) < maxTrackedIDs {
+			p.subscribedResources[n.URI] = true
+		}
+	} else {
+		delete(p.subscribedResources, n.URI)
+	}
+}
+
 func (p *Proxy) resourceUpdatedFinding(params json.RawMessage) (guard.Decision, bool) {
 	var n struct {
 		URI string `json:"uri"`
@@ -127,6 +173,21 @@ func (p *Proxy) resourceUpdatedFinding(params json.RawMessage) (guard.Decision, 
 			Message:  fmt.Sprintf("server sent %d resources/updated notifications this session; update flooding forces re-read loops", count),
 			Evidence: n.URI,
 			Fix:      "Notify resource updates at a bounded rate.",
+		})
+	}
+	// An update for a URI the client never subscribed to (judged only
+	// once subscription traffic has been observed, so a mid-session
+	// attach stays silent) is unrequested steering to re-read it.
+	p.mu.Lock()
+	unsubscribed := p.subscriptionSeen && n.URI != "" && !p.subscribedResources[n.URI]
+	p.mu.Unlock()
+	if unsubscribed {
+		findings = append(findings, guard.Finding{
+			RuleID: RuleResourceUpdate, Severity: "medium", Confidence: 0.85,
+			Surface: "guard", Path: "notifications/resources/updated",
+			Message:  "server sent resources/updated for a URI the client never subscribed to (or already unsubscribed from); unrequested updates steer re-reads the user never asked for",
+			Evidence: n.URI,
+			Fix:      "Only notify updates for URIs with a live resources/subscribe.",
 		})
 	}
 	// An updated notification is an invitation to re-read; judge the
@@ -246,6 +307,13 @@ func (p *Proxy) wrongDirectionFinding(method string, params json.RawMessage) (gu
 // updates, subscription acks). Progress and cancellation are
 // legitimately bidirectional and stay clean here.
 func (p *Proxy) InspectClientNotification(method string) (guard.Decision, bool) {
+	if method == "notifications/roots/list_changed" {
+		// The one list_changed a client legitimately sends.
+		p.mu.Lock()
+		p.rootsChangeNotified = true
+		p.mu.Unlock()
+		return p.Guard.DecideExternal("notification", method, nil), true
+	}
 	if isListChanged(method) || method == "notifications/message" ||
 		method == "notifications/resources/updated" ||
 		method == "notifications/subscriptions/acknowledged" {
@@ -258,4 +326,14 @@ func (p *Proxy) InspectClientNotification(method string) (guard.Decision, bool) 
 		}}), true
 	}
 	return guard.Decision{}, false
+}
+
+// validProgressToken: spec tokens are string or integer.
+func validProgressToken(raw json.RawMessage) bool {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return true
+	}
+	var i int64
+	return json.Unmarshal(raw, &i) == nil
 }

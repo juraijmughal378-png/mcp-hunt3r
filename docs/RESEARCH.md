@@ -6,6 +6,53 @@ the next concrete step.
 
 ## Covered and verified by corpus cases
 
+- tools/call binding (2026-12-29): completes the request-binding
+  family (resources/read, prompts/get, completion/complete). The
+  pagination/listChanged races that kept tools/call unbound are
+  answered structurally: judge only against a fresh complete
+  tools/list (paginated pages accumulate, a partial page never
+  judges, nextCursor null/"" completes), list_changed invalidates
+  until a fresh complete list. Argument binding is lenient where
+  JSON Schema is ambiguous (declared union across composition,
+  patternProperties, AP-as-schema clean, remote $ref stands
+  undeclared judging down, anyOf required binds only its branch)
+  and strict where it is not (AP=false and false-schema keys
+  block, unadvertised names block). Corpus 584 -> 619; Cisco
+  freeze remains corpus-516.
+  Next: Cisco YARA-only operator run on the frozen input; live
+  Snyk head-to-head still blocked on token+consent.
+
+- Completion/prompt ref boundary (2026-12-29): spec (2025-06-18 =
+  2025-11-25) — completion/complete ref is ref/prompt{name} or
+  ref/resource{uri template or concrete URI}, argument{name,value},
+  optional context.arguments; values capped at 100, fuzzy matching
+  explicitly recommended (non-prefix values never judged);
+  implementations MUST validate inputs, control access to sensitive
+  suggestions and prevent completion-based information disclosure.
+  CVE-2026-47427 (missing/empty ref panicked a server pre-auth)
+  makes malformed-ref shape a guard concern. Request side now bound
+  to advertised inventory (MCP-COMPLETION-REF) and prompts/get
+  likewise (MCP-GUARD-PROMPT); result values were already judged.
+  Corpus 564 -> 584; Cisco freeze remains corpus-516.
+  Next: Cisco YARA-only operator run on the frozen input; live
+  Snyk head-to-head still blocked on token+consent.
+
+- Roots/resource-URI boundary (2026-12-29): spec — a root uri
+  MUST be a file:// URI, clients MUST validate root URIs against
+  traversal and only expose roots with appropriate permissions,
+  servers MUST validate resource URIs and sanitize file paths
+  (roots deprecated in the 2026 draft, SEP-2577; presence alone is
+  never flagged). Guard read/subscribe boundary extended to
+  credential stores, localhost spellings, smuggling schemes,
+  opaque file: and custom-scheme traversal; template matching is
+  operator-aware ({var} is one segment; reserved/explode may span
+  but never ".."); non-file/system/credential roots and invalid
+  RFC 6570 template syntax judged offline. Corpus 536 -> 564;
+  Cisco freeze remains the hashed corpus-516 snapshot.
+  Next: roots list_changed silence (two differing roots/list
+  results, no intervening list_changed from a listChanged client)
+  and resources/updated for never-subscribed URIs.
+
 - Sampling history / elicitation completion / envelope
   (2026-12-28): 2025-11-25 sampling-with-tools requires assistant
   tool_use messages to be followed immediately by a user message
@@ -21,6 +68,15 @@ the next concrete step.
   envelopes are the near-misses. Cisco comparison input frozen at
   corpus 516 (88/516 shared; see docs/COMPARISON.md for hashes and
   MCP-HUNT3R's own frozen-export score). Corpus 496 -> 516.
+
+- Elicitation schema shape (2026-12-28): form-mode
+  requestedSchema is a restricted flat subset (primitives, string
+  enums incl. titled oneOf const/title, multi-select enum arrays);
+  nesting/composition/$ref/open additionalProperties render
+  inconsistently across clients and can hide fields from the vetted
+  form (MCP-ELICITATION-SCHEMA), as can label/value confusion and
+  defaults outside their own menu. Corpus 516 -> 536; Cisco freeze
+  remains the hashed corpus-516 snapshot, not regenerated.
 
 - Lifecycle phase + response ids (2026-12-28): 2025-11-25
   lifecycle — initialization MUST be first; client SHOULD NOT

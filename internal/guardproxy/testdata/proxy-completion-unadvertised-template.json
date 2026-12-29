@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resourceTemplates": [
+          {
+            "uriTemplate": "db://schema/{table}",
+            "name": "table"
+          },
+          {
+            "uriTemplate": "docs://pages/{+path}{?q,lang}",
+            "name": "page"
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "completion/complete",
+        "params": {
+          "ref": {
+            "type": "ref/resource",
+            "uri": "db://admin/{table}"
+          },
+          "argument": {
+            "name": "table",
+            "value": ""
+          }
+        }
+      }
+    ]
+  }
+}

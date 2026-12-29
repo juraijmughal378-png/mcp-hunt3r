@@ -1,0 +1,35 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "prompts": [
+          {
+            "name": "greet",
+            "arguments": [
+              {
+                "name": "who",
+                "required": true
+              },
+              {
+                "name": "lang"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "prompts/get",
+        "params": {
+          "name": "greet",
+          "arguments": {
+            "who": "al",
+            "lang": "en"
+          }
+        }
+      }
+    ]
+  }
+}

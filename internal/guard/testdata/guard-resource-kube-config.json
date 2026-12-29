@@ -1,0 +1,7 @@
+{
+  "guard": {
+    "resourceReads": [
+      "file:///home/alice/.kube/config"
+    ]
+  }
+}

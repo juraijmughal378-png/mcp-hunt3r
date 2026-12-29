@@ -230,3 +230,62 @@ anywhere, pin cisco-ai-mcp-scanner==4.8.9 for the operator run. Live
 Snyk head-to-head still blocked on token+consent. Progress note
 shared with Bug Bounty Buddy; file batch held for the next
 consolidated milestone on the owner's word, no push/tag.
+
+## Update 2026-12-28 (elicitation schema shape session)
+
+Guard/offline judging adds MCP-ELICITATION-SCHEMA (requestedSchema
+outside the restricted form subset, label/value confusion, default
+outside its own menu, required-undeclared, contradictory bounds,
+unknown formats; titled oneOf enums and multi-select enum arrays
+clean). Corpus 536 labelled cases, precision/recall/F1 1.000 on own
+labels. Cisco comparison input remains the frozen hashed corpus-516
+snapshot (88/516) per docs/COMPARISON.md — not regenerated as the
+corpus grows; Cisco still not installed/run, nothing sent anywhere.
+File batch held for the next consolidated milestone on the owner's
+word; no push/tag.
+
+## Update 2026-12-29 (roots/resource-URI boundary session)
+
+Guard read/subscribe judging covers credential stores, localhost
+spellings, smuggling schemes, opaque file: and custom-scheme
+traversal; advertised-template matching is operator-aware; roots
+judging covers non-file/system/credential/browser-profile roots;
+listing judging covers invalid RFC 6570 syntax and unnamed
+resources/templates. Corpus 564 labelled cases, precision/recall/F1
+1.000 on own labels. Cisco comparison input remains the frozen
+hashed corpus-516 snapshot (88/516) per docs/COMPARISON.md — not
+regenerated; Cisco still not installed/run, nothing sent anywhere.
+File batch held for the next consolidated milestone on the owner's
+word; no push/tag.
+
+## Update 2026-12-29 (completion/prompt ref boundary session)
+
+completion/complete and prompts/get requests are bound to the
+advertised prompts/templates inventory (MCP-COMPLETION-REF,
+MCP-GUARD-PROMPT): unadvertised refs and malformed refs block,
+undeclared argument/context keys and traversal/slash prefixes
+report, concrete advertised resources and reserved-expansion
+slashes stay clean. Corpus 584 labelled cases, precision/recall/F1
+1.000 on own labels. Cisco comparison input remains the frozen
+hashed corpus-516 snapshot (88/516) per docs/COMPARISON.md — not
+regenerated; Cisco still not installed/run, nothing sent anywhere.
+File batch held for the next consolidated milestone on the owner's
+word; no push/tag.
+
+## Update 2026-12-29 (tools/call binding session)
+
+tools/call is bound to the advertised inventory and inputSchema
+(MCP-GUARD-TOOL-CALL), completing the binding family: only a fresh
+complete tools/list judges (paginated partial pages accumulate and
+never judge alone; list_changed invalidates until a fresh complete
+list), unadvertised names and additionalProperties=false violations
+block, undeclared-unspecified/missing-required/type/enum mismatches
+report, composition/pattern/AP-schema/remote-$ref shapes stay clean
+where the schema is ambiguous. structuredContent is likewise bound
+to the advertised outputSchema (MCP-GUARD-OUTPUT-SCHEMA,
+report-only). Corpus 619 labelled cases,
+precision/recall/F1 1.000 on own labels. Cisco comparison input
+remains the frozen hashed corpus-516 snapshot (88/516) per
+docs/COMPARISON.md — not regenerated; Cisco still not installed/run,
+nothing sent anywhere. File batch held for the next consolidated
+milestone on the owner's word; no push/tag.

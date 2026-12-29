@@ -1,0 +1,7 @@
+{
+  "guard": {
+    "resourceReads": [
+      "jar:file:///etc/passwd!/"
+    ]
+  }
+}

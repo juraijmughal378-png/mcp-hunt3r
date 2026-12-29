@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverResults": [],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "completion/complete",
+        "params": {
+          "argument": {
+            "name": "who",
+            "value": "a"
+          }
+        }
+      }
+    ]
+  }
+}

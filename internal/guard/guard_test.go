@@ -161,6 +161,21 @@ func TestInspectResourceRead(t *testing.T) {
 		"file:///workspace/%2e%2e/%2e%2e/etc/passwd",
 		"gopher://127.0.0.1:6379/_INFO",
 		"file://fileserver/share/secret.txt",
+		"file:///proc/self/environ",
+		"file:///home/alice/.kube/config",
+		"file:///home/alice/.docker/config.json",
+		"file:///home/alice/.gnupg/private-keys-v1.d/key",
+		"file:///home/alice/.config/gcloud/credentials.db",
+		"file:///home/alice/.npmrc",
+		"file:relative/path/.ssh/id_rsa",
+		"http://localhost./admin",
+		"http://sub.localhost/admin",
+		"jar:file:///etc/passwd!/",
+		"php://filter/convert.base64-encode/resource=/etc/passwd",
+		"javascript:alert(1)",
+		"data:text/html,<script>alert(1)</script>",
+		"db://schema/../../etc/passwd",
+		"file:///proc/self/environ%00",
 	}
 	for _, uri := range poisoned {
 		if dec := g.InspectResourceRead(uri); dec.Allow {
@@ -172,6 +187,9 @@ func TestInspectResourceRead(t *testing.T) {
 		"https://example.com/docs/guide",
 		"db://schema/users",
 		"memo://notes/2026-12-25",
+		"file:///workspace/project/docker-notes.md",
+		"file:///workspace/project/kube/config-guide.md",
+		"https://example.com/docs/../guide",
 	}
 	for _, uri := range clean {
 		if dec := g.InspectResourceRead(uri); !dec.Allow {

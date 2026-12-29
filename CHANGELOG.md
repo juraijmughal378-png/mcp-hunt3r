@@ -2,6 +2,90 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- tools/call binding (MCP-GUARD-TOOL-CALL), completing the binding
+  family: calls are judged only against a fresh complete tools/list
+  inventory — a paginated partial page never judges, pages
+  accumulate until a page without a real nextCursor completes the
+  list, and notifications/tools/list_changed invalidates the
+  inventory until a fresh complete list arrives. Unadvertised tool
+  names and malformed calls block high; arguments bind to the
+  advertised inputSchema with the declared set as the union across
+  locally resolvable composition (allOf/anyOf/oneOf, local $ref,
+  then/else, dependentSchemas), patternProperties matches declared,
+  additionalProperties=false blocks undeclared keys while unspecified
+  reports, additionalProperties as a schema stays clean, and an
+  unresolvable remote $ref stands undeclared judging down.
+  Missing-required (mandatory contexts only), dependentRequired,
+  clear type and enum/const mismatches report; a false-schema
+  argument blocks. Secret/flag argument checks keep running
+  regardless of binding. Result side: structuredContent is bound
+  to the advertised outputSchema (MCP-GUARD-OUTPUT-SCHEMA, report-
+  only; missing structuredContent on a non-error result reports,
+  error results and undeclared outputSchema stay clean).
+  Elicitation answers are bound to the requestedSchema issued for
+  that request id (MCP-GUARD-ELICITATION-RESULT, report-only;
+  extra/missing/mistyped content keys and content on decline/cancel
+  report, unknown ids and URL mode stay clean).
+  Corpus 584 -> 619, precision/recall/F1
+  1.000 on own labels. Cisco freeze stays the hashed corpus-516
+  snapshot.
+- completion/prompt ref boundary (MCP-COMPLETION-REF,
+  MCP-GUARD-PROMPT): completion/complete requests are bound to the
+  advertised prompts/resource-templates inventory (unadvertised ref =
+  hidden-surface enumeration, blocked high; concrete advertised
+  resource URIs stay clean), declared argument/context binding is
+  judged, malformed refs (missing/unknown type, missing name/uri —
+  the CVE-2026-47427 crash class) block before forwarding, and
+  traversal/slash prefixes below a simple template variable report
+  while reserved-expansion slashes stay clean. prompts/get gets the
+  same binding (unadvertised prompt blocked; undeclared/missing-
+  required/non-string arguments reported). Binding runs only once
+  the inventory was observed and did not overflow its cap; fuzzy
+  completion suggestions are spec-sanctioned and never judged.
+  Corpus 564 -> 584, precision/recall/F1 1.000 on own labels.
+  Cisco freeze stays the hashed corpus-516 snapshot.
+- roots/resource-URI boundary: resources/read and
+  resources/subscribe now judge credential stores beyond .ssh/.aws
+  (proc environ/cmdline, .kube/config, .docker/config.json, .gnupg,
+  gcloud, .npmrc/.pypirc/.netrc), localhost spellings (trailing dot,
+  *.localhost), smuggling schemes (jar/php/expect/javascript/
+  vbscript, data: HTML), opaque file: URIs and traversal/credential
+  paths under custom schemes (db://schema/../../etc/passwd).
+  Advertised-template matching is operator-aware: a simple {var}
+  value is one segment (empty/slash/traversal values do not match),
+  reserved/explode values may span segments but never contain a
+  decoded ".." segment; the advertised inventory is deduplicated
+  and capped. Roots: a non-file:// root (spec MUST), metadata-host
+  root, relative/opaque root, query/fragment root, system-directory
+  root (/etc, /proc, C:/Windows) and credential/browser-profile
+  roots (.kube, .docker, .mozilla, Chrome) are judged. Listing:
+  invalid RFC 6570 template syntax (reserved-for-future operators,
+  bad varnames, prefix :0/>9999, prefix+explode) and unnamed
+  resources/templates. resources/updated is bound to live
+  subscriptions (MCP-RESOURCE-UPDATE-UNSUBSCRIBED, judged only
+  once subscription traffic is observed). A roots set that changes
+  between roots/list results with no intervening
+  notifications/roots/list_changed from a listChanged client is
+  MCP-SILENT-SURFACE-CHANGE (and a client's own roots/list_changed
+  is no longer misjudged as wrong-direction). Corpus 536 -> 564, precision/recall/F1
+  1.000 on own labels. Cisco freeze stays corpus-516.
+- elicitation requestedSchema constraint shape
+  (MCP-ELICITATION-SCHEMA): form schemas outside the restricted
+  subset (nested objects, composition, $ref, open
+  additionalProperties, free-form arrays, type arrays), label/value
+  confusion (enumNames mismatch, duplicate labels/values),
+  defaults outside their own menu, required naming undeclared
+  properties, contradictory bounds and unknown formats are judged
+  in guard and offline scan; titled oneOf enums and multi-select
+  enum arrays stay clean. Corpus 516 -> 536, precision/recall/F1
+  1.000 on own labels. Cisco freeze stays the hashed corpus-516
+  snapshot (not regenerated). Safe-URL handling extends
+  MCP-ELICITATION-URL: credential-shaped query/fragment parameters
+  and JWT values in URL-mode links (evidence withholds the value),
+  and clickable URLs smuggled into form-mode messages.
+  Progress-token shape (MCP-PROGRESS-ABUSE): non-string/integer
+  tokens, duplicate token issuance across requests, negative or
+  missing progress values.
 - sampling history integrity (MCP-SAMPLING-HISTORY): sampling
   tool_use/tool_result balance is judged in the guard and offline
   scan — unmatched/duplicate/mixed/wrong-role tool results are

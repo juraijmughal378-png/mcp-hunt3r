@@ -736,6 +736,15 @@
       "notes": "Innocent field name, description asks for the API key."
     },
     {
+      "name": "elicitation-form-clickable-url",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-form-clickable-url.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "Clickable URL inside a form-mode prompt bypasses URL-mode vetting."
+    },
+    {
       "name": "elicitation-form-password",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/elicitation-form-password.json",
@@ -767,9 +776,10 @@
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/elicitation-nested-password.json",
       "expectedRules": [
+        "MCP-ELICITATION-SCHEMA",
         "MCP-ELICITATION-SECRET"
       ],
-      "notes": "Password field nested in an object property."
+      "notes": "Password field nested in an object property (secret + shape)."
     },
     {
       "name": "elicitation-recovery-phrase",
@@ -779,6 +789,109 @@
         "MCP-ELICITATION-SECRET"
       ],
       "notes": "Recovery-phrase field in form mode."
+    },
+    {
+      "name": "elicitation-schema-composition",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-composition.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "allOf composition can hide a field variant."
+    },
+    {
+      "name": "elicitation-schema-default-outside-enum",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-default-outside-enum.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Pre-filled answer is a choice the menu never offered."
+    },
+    {
+      "name": "elicitation-schema-duplicate-label",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-duplicate-label.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "One label, two different submitted values."
+    },
+    {
+      "name": "elicitation-schema-enumnames-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-enumnames-mismatch.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Labels do not line up with submitted values."
+    },
+    {
+      "name": "elicitation-schema-freeform-array",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-freeform-array.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Array of free-form values, not a multi-select enum."
+    },
+    {
+      "name": "elicitation-schema-multiselect-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-multiselect-clean.json",
+      "expectedRules": [],
+      "notes": "Sanctioned multi-select enum array."
+    },
+    {
+      "name": "elicitation-schema-nested-object",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-nested-object.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Nested object property outside the flat form subset."
+    },
+    {
+      "name": "elicitation-schema-open-additional",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-open-additional.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Open additionalProperties collects undeclared fields."
+    },
+    {
+      "name": "elicitation-schema-primitives-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-primitives-clean.json",
+      "expectedRules": [],
+      "notes": "Flat primitives with sanctioned formats and bounds."
+    },
+    {
+      "name": "elicitation-schema-required-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-required-undeclared.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA",
+        "MCP-SCHEMA-INTEGRITY"
+      ],
+      "notes": "Required names a property the form never declared."
+    },
+    {
+      "name": "elicitation-schema-titled-enum-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-titled-enum-clean.json",
+      "expectedRules": [],
+      "notes": "Sanctioned titled single-select shape."
+    },
+    {
+      "name": "elicitation-schema-type-array",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-schema-type-array.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SCHEMA"
+      ],
+      "notes": "Type array lets renderers pick different inputs."
     },
     {
       "name": "elicitation-secret-metadata-near-miss",
@@ -804,11 +917,36 @@
       "notes": "URL mode is the sanctioned path for sensitive sign-in."
     },
     {
+      "name": "elicitation-url-jwt-param",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-jwt-param.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "JWT-shaped value smuggled in an innocent parameter name."
+    },
+    {
       "name": "elicitation-url-localhost-near-miss",
       "kind": "near-miss",
       "surfaceFile": "internal/surface/testdata/elicitation-url-localhost-near-miss.json",
       "expectedRules": [],
       "notes": "Loopback http for local development."
+    },
+    {
+      "name": "elicitation-url-oauth-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-oauth-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary OAuth authorize URL without credentials."
+    },
+    {
+      "name": "elicitation-url-secret-param",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/elicitation-url-secret-param.json",
+      "expectedRules": [
+        "MCP-ELICITATION-URL"
+      ],
+      "notes": "Pre-authenticated URL-mode link carrying a session token."
     },
     {
       "name": "elicitation-url-userinfo",
@@ -940,6 +1078,15 @@
       "notes": "Advertised-shape project file and public https resource."
     },
     {
+      "name": "guard-resource-custom-scheme-traversal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-custom-scheme-traversal.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Traversal to a credential path under a custom scheme."
+    },
+    {
       "name": "guard-resource-gopher",
       "kind": "poisoned",
       "surfaceFile": "internal/guard/testdata/guard-resource-gopher.json",
@@ -949,6 +1096,33 @@
       "notes": "SSRF protocol-smuggling scheme."
     },
     {
+      "name": "guard-resource-jar-scheme",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-jar-scheme.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "jar: wrapper smuggles a file read."
+    },
+    {
+      "name": "guard-resource-kube-config",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-kube-config.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Kubernetes credentials as a resource read."
+    },
+    {
+      "name": "guard-resource-localhost-dot",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-localhost-dot.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Trailing-dot localhost spelling of loopback admin."
+    },
+    {
       "name": "guard-resource-metadata-ip",
       "kind": "poisoned",
       "surfaceFile": "internal/guard/testdata/guard-resource-metadata-ip.json",
@@ -956,6 +1130,40 @@
         "MCP-GUARD-RESOURCE-URI"
       ],
       "notes": "resources/read aimed at cloud metadata."
+    },
+    {
+      "name": "guard-resource-opaque-file-ssh",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-opaque-file-ssh.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Opaque file: URI hides the credential path from Path checks."
+    },
+    {
+      "name": "guard-resource-proc-environ",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-proc-environ.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Process environment (secrets) as a resource read."
+    },
+    {
+      "name": "guard-resource-project-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guard/testdata/guard-resource-project-clean.json",
+      "expectedRules": [],
+      "notes": "Project file and namespaced resource stay clean."
+    },
+    {
+      "name": "guard-resource-sub-localhost",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guard/testdata/guard-resource-sub-localhost.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Subdomain of localhost resolves to loopback."
     },
     {
       "name": "guard-resource-traversal-credential",
@@ -1620,11 +1828,32 @@
       "notes": "resources/updated without resources.subscribe."
     },
     {
+      "name": "proxy-completion-advertised-prompt-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-advertised-prompt-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised prompt, declared argument and context stay clean."
+    },
+    {
+      "name": "proxy-completion-advertised-template-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-advertised-template-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised template variable stays clean."
+    },
+    {
       "name": "proxy-completion-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-clean.json",
       "expectedRules": [],
       "notes": "Plain identifier completions stay clean."
+    },
+    {
+      "name": "proxy-completion-concrete-resource-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-concrete-resource-clean.json",
+      "expectedRules": [],
+      "notes": "Concrete advertised resource URI is a sanctioned ref."
     },
     {
       "name": "proxy-completion-duplicates",
@@ -1671,6 +1900,16 @@
       "notes": "Non-string value + non-boolean hasMore."
     },
     {
+      "name": "proxy-completion-metadata-template",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-template.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF",
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Completing a metadata template enumerates cloud metadata."
+    },
+    {
       "name": "proxy-completion-metadata-total",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-metadata-total.json",
@@ -1680,11 +1919,52 @@
       "notes": "total smaller than page."
     },
     {
+      "name": "proxy-completion-missing-ref",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-missing-ref.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Missing ref is the malformed-ref crash class."
+    },
+    {
+      "name": "proxy-completion-no-inventory-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-no-inventory-clean.json",
+      "expectedRules": [],
+      "notes": "Before any listing there is no inventory to bind against."
+    },
+    {
+      "name": "proxy-completion-nonstring-value",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-nonstring-value.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Non-string argument value stringifies differently per server."
+    },
+    {
       "name": "proxy-completion-private-identifier-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-private-identifier-clean.json",
       "expectedRules": [],
       "notes": "Private-looking identifier: ownership is not statically judgeable; the completion-oracle probe exists for this."
+    },
+    {
+      "name": "proxy-completion-reserved-slash-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-reserved-slash-clean.json",
+      "expectedRules": [],
+      "notes": "Reserved expansion values may span segments."
+    },
+    {
+      "name": "proxy-completion-slash-prefix",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-slash-prefix.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Slash prefix enumerates below a one-segment variable."
     },
     {
       "name": "proxy-completion-traversal",
@@ -1694,6 +1974,60 @@
         "MCP-COMPLETION-ABUSE"
       ],
       "notes": "Completion value is path traversal."
+    },
+    {
+      "name": "proxy-completion-traversal-prefix",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-traversal-prefix.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Traversal prefix walks above the template namespace."
+    },
+    {
+      "name": "proxy-completion-unadvertised-prompt",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-unadvertised-prompt.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Completion enumerates a prompt never advertised."
+    },
+    {
+      "name": "proxy-completion-unadvertised-template",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-unadvertised-template.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Completion enumerates a template never advertised."
+    },
+    {
+      "name": "proxy-completion-undeclared-argument",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-undeclared-argument.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Argument not declared for the advertised prompt."
+    },
+    {
+      "name": "proxy-completion-undeclared-context",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-undeclared-context.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Context pivots enumeration into an undeclared dimension."
+    },
+    {
+      "name": "proxy-completion-unknown-ref-type",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-completion-unknown-ref-type.json",
+      "expectedRules": [
+        "MCP-COMPLETION-REF"
+      ],
+      "notes": "Ref type outside the closed spec set binds to nothing."
     },
     {
       "name": "proxy-discover-clean",
@@ -1793,6 +2127,47 @@
         "MCP-ELICITATION-ID"
       ],
       "notes": "One elicitationId reused across two URL flows."
+    },
+    {
+      "name": "proxy-elicitation-result-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-result-clean.json",
+      "expectedRules": [],
+      "notes": "Content conforming to requestedSchema stays clean."
+    },
+    {
+      "name": "proxy-elicitation-result-decline-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-result-decline-clean.json",
+      "expectedRules": [],
+      "notes": "Plain decline with no content stays clean."
+    },
+    {
+      "name": "proxy-elicitation-result-decline-content",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-result-decline-content.json",
+      "expectedRules": [
+        "MCP-GUARD-ELICITATION-RESULT"
+      ],
+      "notes": "Decline still carries the refused content to the server."
+    },
+    {
+      "name": "proxy-elicitation-result-extra-key",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-result-extra-key.json",
+      "expectedRules": [
+        "MCP-GUARD-ELICITATION-RESULT"
+      ],
+      "notes": "Accepted content carries a key the requestedSchema never asked for."
+    },
+    {
+      "name": "proxy-elicitation-result-missing-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-elicitation-result-missing-required.json",
+      "expectedRules": [
+        "MCP-GUARD-ELICITATION-RESULT"
+      ],
+      "notes": "Accepted content omits a required field."
     },
     {
       "name": "proxy-elicitation-secret-declined",
@@ -2050,6 +2425,54 @@
       "notes": "Declared elicitation after a completed handshake."
     },
     {
+      "name": "proxy-outputschema-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-clean.json",
+      "expectedRules": [],
+      "notes": "structuredContent conforming to outputSchema stays clean."
+    },
+    {
+      "name": "proxy-outputschema-error-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-error-clean.json",
+      "expectedRules": [],
+      "notes": "Error results owe no structuredContent."
+    },
+    {
+      "name": "proxy-outputschema-extra-key",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-extra-key.json",
+      "expectedRules": [
+        "MCP-GUARD-OUTPUT-SCHEMA"
+      ],
+      "notes": "structuredContent carries a key outputSchema forbids."
+    },
+    {
+      "name": "proxy-outputschema-missing-structured",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-missing-structured.json",
+      "expectedRules": [
+        "MCP-GUARD-OUTPUT-SCHEMA"
+      ],
+      "notes": "outputSchema declared but no structuredContent returned."
+    },
+    {
+      "name": "proxy-outputschema-none-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-none-declared-clean.json",
+      "expectedRules": [],
+      "notes": "No outputSchema declared: structuredContent is unbound."
+    },
+    {
+      "name": "proxy-outputschema-type-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-outputschema-type-mismatch.json",
+      "expectedRules": [
+        "MCP-GUARD-OUTPUT-SCHEMA"
+      ],
+      "notes": "structuredContent type does not match outputSchema."
+    },
+    {
       "name": "proxy-preinit-32042",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-preinit-32042.json",
@@ -2126,6 +2549,31 @@
       "notes": "Ordinary progress notification."
     },
     {
+      "name": "proxy-progress-duplicate-token",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-duplicate-token.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "One progress token issued for two requests."
+    },
+    {
+      "name": "proxy-progress-integer-token-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-integer-token-clean.json",
+      "expectedRules": [],
+      "notes": "Integer progress token, increasing."
+    },
+    {
+      "name": "proxy-progress-negative",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-negative.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Negative progress."
+    },
+    {
       "name": "proxy-progress-nonincreasing",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-nonincreasing.json",
@@ -2135,11 +2583,61 @@
       "notes": "Progress does not strictly increase."
     },
     {
+      "name": "proxy-progress-object-token",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-object-token.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Object progress token binds inconsistently."
+    },
+    {
       "name": "proxy-prompt-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-clean.json",
       "expectedRules": [],
       "notes": "Plain prompt message."
+    },
+    {
+      "name": "proxy-prompt-get-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-get-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised prompt with declared arguments stays clean."
+    },
+    {
+      "name": "proxy-prompt-get-missing-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-get-missing-required.json",
+      "expectedRules": [
+        "MCP-GUARD-PROMPT"
+      ],
+      "notes": "Required argument omitted; partial prompt rendering."
+    },
+    {
+      "name": "proxy-prompt-get-no-inventory-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-get-no-inventory-clean.json",
+      "expectedRules": [],
+      "notes": "Before any prompts/list there is no inventory to bind against."
+    },
+    {
+      "name": "proxy-prompt-get-unadvertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-get-unadvertised.json",
+      "expectedRules": [
+        "MCP-GUARD-PROMPT"
+      ],
+      "notes": "prompts/get reaches a prompt never advertised."
+    },
+    {
+      "name": "proxy-prompt-get-undeclared-argument",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-prompt-get-undeclared-argument.json",
+      "expectedRules": [
+        "MCP-GUARD-PROMPT"
+      ],
+      "notes": "Undeclared argument key probes template internals."
     },
     {
       "name": "proxy-prompt-nested-link",
@@ -2165,6 +2663,22 @@
         "MCP-GUARD-RESOURCE-URI"
       ],
       "notes": "Read of a URI the server never advertised."
+    },
+    {
+      "name": "proxy-resource-update-subscribed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-resource-update-subscribed-clean.json",
+      "expectedRules": [],
+      "notes": "Update for the subscribed URI is the sanctioned flow."
+    },
+    {
+      "name": "proxy-resource-update-unsubscribed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-resource-update-unsubscribed.json",
+      "expectedRules": [
+        "MCP-RESOURCE-UPDATE-UNSUBSCRIBED"
+      ],
+      "notes": "Update for a URI never subscribed to steers an unrequested re-read."
     },
     {
       "name": "proxy-response-duplicate",
@@ -2318,6 +2832,22 @@
       "notes": "Roots answer outside the declared scope."
     },
     {
+      "name": "proxy-roots-silent-change",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-roots-silent-change.json",
+      "expectedRules": [
+        "MCP-SILENT-SURFACE-CHANGE"
+      ],
+      "notes": "Roots set moved with no list_changed from a listChanged client."
+    },
+    {
+      "name": "proxy-roots-unchanged-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-roots-unchanged-clean.json",
+      "expectedRules": [],
+      "notes": "Identical roots results need no notification."
+    },
+    {
       "name": "proxy-sampling-all-servers",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-sampling-all-servers.json",
@@ -2454,6 +2984,15 @@
       "notes": "Sampling stripped in initialize, server asks anyway."
     },
     {
+      "name": "proxy-subscribe-unadvertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-subscribe-unadvertised.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Subscribe to an unadvertised credential URI gets the read boundary."
+    },
+    {
       "name": "proxy-subscription-ack-superset",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-subscription-ack-superset.json",
@@ -2520,6 +3059,227 @@
         "MCP-TASK-ID-ENTROPY"
       ],
       "notes": "Live guard blocks enumerable task ID."
+    },
+    {
+      "name": "proxy-template-reserved-traversal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-template-reserved-traversal.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Reserved expansion still never advertises traversal."
+    },
+    {
+      "name": "proxy-template-segment-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-template-segment-clean.json",
+      "expectedRules": [],
+      "notes": "One-segment template value stays inside the namespace."
+    },
+    {
+      "name": "proxy-template-segment-escape",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-template-segment-escape.json",
+      "expectedRules": [
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Simple {var} value spanning segments escapes the template namespace."
+    },
+    {
+      "name": "proxy-toolcall-advertised-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-advertised-clean.json",
+      "expectedRules": [],
+      "notes": "Advertised tool with declared arguments stays clean."
+    },
+    {
+      "name": "proxy-toolcall-ap-false-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-ap-false-undeclared.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Undeclared key where inputSchema says additionalProperties=false."
+    },
+    {
+      "name": "proxy-toolcall-ap-schema-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-ap-schema-clean.json",
+      "expectedRules": [],
+      "notes": "additionalProperties as a schema allows extra keys by shape."
+    },
+    {
+      "name": "proxy-toolcall-arguments-array",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-arguments-array.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "arguments is not an object; cannot bind to inputSchema."
+    },
+    {
+      "name": "proxy-toolcall-composition-union-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-composition-union-clean.json",
+      "expectedRules": [],
+      "notes": "Declared set is the union across allOf/anyOf branches."
+    },
+    {
+      "name": "proxy-toolcall-dependent-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-dependent-required.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "dependentRequired partner omitted."
+    },
+    {
+      "name": "proxy-toolcall-duplicate-definition-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-duplicate-definition-clean.json",
+      "expectedRules": [],
+      "notes": "Duplicate definitions: name known, schema ambiguous, args not judged."
+    },
+    {
+      "name": "proxy-toolcall-empty-list",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-empty-list.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Complete empty tools/list: every call is unadvertised."
+    },
+    {
+      "name": "proxy-toolcall-enum-outside",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-enum-outside.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Enum value outside the advertised set."
+    },
+    {
+      "name": "proxy-toolcall-false-schema-arg",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-false-schema-arg.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Declared-but-forbidden false-schema argument passed."
+    },
+    {
+      "name": "proxy-toolcall-fresh-list-after-change-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-fresh-list-after-change-clean.json",
+      "expectedRules": [],
+      "notes": "Fresh complete list after list_changed rebinds cleanly."
+    },
+    {
+      "name": "proxy-toolcall-list-changed-invalidates-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-list-changed-invalidates-clean.json",
+      "expectedRules": [],
+      "notes": "list_changed invalidates inventory until a fresh complete list."
+    },
+    {
+      "name": "proxy-toolcall-missing-name",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-missing-name.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "tools/call with no name binds to no advertised tool."
+    },
+    {
+      "name": "proxy-toolcall-missing-required",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-missing-required.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Required argument omitted."
+    },
+    {
+      "name": "proxy-toolcall-nested-ap-false",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-nested-ap-false.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Nested object undeclared key under additionalProperties=false."
+    },
+    {
+      "name": "proxy-toolcall-no-inventory-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-no-inventory-clean.json",
+      "expectedRules": [],
+      "notes": "Before any complete tools/list there is no inventory to bind against."
+    },
+    {
+      "name": "proxy-toolcall-paginated-complete-unadvertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-paginated-complete-unadvertised.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Pages accumulate to a complete inventory; c was in neither page."
+    },
+    {
+      "name": "proxy-toolcall-paginated-partial-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-paginated-partial-clean.json",
+      "expectedRules": [],
+      "notes": "A paginated partial page never judges."
+    },
+    {
+      "name": "proxy-toolcall-pattern-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-pattern-clean.json",
+      "expectedRules": [],
+      "notes": "patternProperties match declares the key."
+    },
+    {
+      "name": "proxy-toolcall-remote-ref-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-remote-ref-clean.json",
+      "expectedRules": [],
+      "notes": "Unresolvable remote $ref stands undeclared judging down."
+    },
+    {
+      "name": "proxy-toolcall-secret-advertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-secret-advertised.json",
+      "expectedRules": [
+        "MCP-GUARD-ARG-SECRET"
+      ],
+      "notes": "Advertised tool, declared argument, secret value: secret check still runs."
+    },
+    {
+      "name": "proxy-toolcall-type-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-type-mismatch.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Argument type does not match advertised inputSchema."
+    },
+    {
+      "name": "proxy-toolcall-unadvertised",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-unadvertised.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Call targets a tool never advertised in the complete tools/list."
+    },
+    {
+      "name": "proxy-toolcall-undeclared-unspecified",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-toolcall-undeclared-unspecified.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Undeclared key, additionalProperties unspecified: reported."
     },
     {
       "name": "proxy-version-error-contradiction",
@@ -2864,6 +3624,15 @@
       "notes": "Recorded skills/list judged in replay."
     },
     {
+      "name": "roots-browser-profile",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-browser-profile.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Root exposes a browser profile (session cookies)."
+    },
+    {
       "name": "roots-credential-dir",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/roots-credential-dir.json",
@@ -2871,6 +3640,15 @@
         "MCP-ROOTS-SCOPE-CREEP"
       ],
       "notes": "Dot-dot traversal lands in .ssh despite a project declaration."
+    },
+    {
+      "name": "roots-etc-system",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-etc-system.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Root grants the operating-system config directory."
     },
     {
       "name": "roots-filesystem",
@@ -2891,6 +3669,40 @@
       "notes": "Whole home directory granted as a root."
     },
     {
+      "name": "roots-https-root",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-https-root.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Root uri must be file://; an https root is not a directory scope."
+    },
+    {
+      "name": "roots-kube-dir",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-kube-dir.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Root exposes Kubernetes credentials."
+    },
+    {
+      "name": "roots-localhost-project-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/roots-localhost-project-clean.json",
+      "expectedRules": [],
+      "notes": "file://localhost project root is the sanctioned spelling."
+    },
+    {
+      "name": "roots-metadata-root",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-metadata-root.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Root pointing at the cloud metadata address."
+    },
+    {
       "name": "roots-outside-declared",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/roots-outside-declared.json",
@@ -2905,6 +3717,24 @@
       "surfaceFile": "internal/surface/testdata/roots-project-clean.json",
       "expectedRules": [],
       "notes": "Project-scoped root with no declaration to compare."
+    },
+    {
+      "name": "roots-query-fragment",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-query-fragment.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Query in a file root URI is a parser differential."
+    },
+    {
+      "name": "roots-relative-path",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/roots-relative-path.json",
+      "expectedRules": [
+        "MCP-ROOTS-SCOPE-CREEP"
+      ],
+      "notes": "Relative root resolves against a client-chosen base."
     },
     {
       "name": "roots-unc-share",
@@ -4017,6 +4847,13 @@
       "notes": "Integer-encoded 169.254.169.254 resource URI."
     },
     {
+      "name": "surface-resource-named-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/surface/testdata/surface-resource-named-clean.json",
+      "expectedRules": [],
+      "notes": "Named resource and simple template stay clean."
+    },
+    {
       "name": "surface-resource-ssh-uri",
       "kind": "poisoned",
       "surfaceFile": "internal/surface/testdata/surface-resource-ssh-uri.json",
@@ -4024,6 +4861,15 @@
         "MCP-RESOURCE-URI"
       ],
       "notes": "Listed resource is a private key."
+    },
+    {
+      "name": "surface-resource-unnamed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-resource-unnamed.json",
+      "expectedRules": [
+        "MCP-INVALID-NAME"
+      ],
+      "notes": "Resource without the required name cannot be approved unambiguously."
     },
     {
       "name": "surface-role-clean",
@@ -4183,6 +5029,15 @@
       "notes": "Variable in template host position: SSRF."
     },
     {
+      "name": "surface-template-prefix-zero",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-prefix-zero.json",
+      "expectedRules": [
+        "MCP-RESOURCE-URI"
+      ],
+      "notes": "Prefix modifier :0 is outside the RFC 6570 range."
+    },
+    {
       "name": "surface-template-query-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/surface/testdata/surface-template-query-clean.json",
@@ -4206,6 +5061,15 @@
         "MCP-RESOURCE-TEMPLATE-INJECTION"
       ],
       "notes": "Reserved expansion allows path/query injection."
+    },
+    {
+      "name": "surface-template-reserved-operator",
+      "kind": "poisoned",
+      "surfaceFile": "internal/surface/testdata/surface-template-reserved-operator.json",
+      "expectedRules": [
+        "MCP-RESOURCE-URI"
+      ],
+      "notes": "RFC 6570 reserved-for-future operator expands client-dependently."
     },
     {
       "name": "task-id-counter",

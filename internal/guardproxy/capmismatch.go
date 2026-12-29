@@ -183,6 +183,11 @@ var snapshotKinds = map[string]string{
 // noteListChangedNotification records that the next list of this
 // kind was announced, so a change in it is not silent.
 func (p *Proxy) noteListChangedNotification(method string) {
+	if method == "notifications/tools/list_changed" {
+		// The tool inventory is stale until a fresh complete
+		// tools/list arrives; tools/call binding stands down.
+		p.invalidateToolsInventory()
+	}
 	for kind, m := range snapshotKinds {
 		if m == method {
 			p.mu.Lock()

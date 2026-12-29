@@ -15,6 +15,8 @@ package guardproxy
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
@@ -24,13 +26,14 @@ import (
 // ClientCaps is what the client declared in initialize, tracked so a
 // server asking for more than was declared is itself a finding.
 type ClientCaps struct {
-	Seen           bool
-	Elicitation    bool
-	ElicitationURL bool
-	Sampling       bool
-	SamplingTools  bool
-	SamplingCtx    bool
-	Roots          bool
+	Seen             bool
+	Elicitation      bool
+	ElicitationURL   bool
+	Sampling         bool
+	SamplingTools    bool
+	SamplingCtx      bool
+	Roots            bool
+	RootsListChanged bool
 	// Extensions the client declared in capabilities.extensions.
 	Extensions map[string]bool
 }
@@ -95,6 +98,29 @@ func (p *Proxy) InspectRootsResult(result json.RawMessage) (guard.Decision, bool
 		return guard.Decision{}, false
 	}
 	findings := scanSurface(surface.ServerSurface{Roots: res.Roots, DeclaredRoots: p.DeclaredRoots})
+	// Silent roots change: a client that declared roots.listChanged
+	// MUST send notifications/roots/list_changed when roots change.
+	// Two differing roots/list results with no intervening
+	// notification widen (or move) the filesystem scope unannounced.
+	uris := make([]string, 0, len(res.Roots))
+	for _, r := range res.Roots {
+		uris = append(uris, r.URI)
+	}
+	sort.Strings(uris)
+	key := strings.Join(uris, "\x00")
+	p.mu.Lock()
+	silent := p.rootsSeen && key != p.lastRootsKey && p.caps.RootsListChanged && !p.rootsChangeNotified
+	p.rootsSeen, p.lastRootsKey, p.rootsChangeNotified = true, key, false
+	p.mu.Unlock()
+	if silent {
+		findings = append(findings, guard.Finding{
+			RuleID: RuleSilentSurfaceChange, Severity: "medium", Confidence: 0.85,
+			Surface: "roots", Path: "roots/list result",
+			Message:  "roots set changed between roots/list results with no intervening notifications/roots/list_changed, though the client declared roots.listChanged; the filesystem scope moved unannounced",
+			Evidence: strings.Join(uris, ", "),
+			Fix:      "Send notifications/roots/list_changed whenever the roots set changes, and re-approve the new scope.",
+		})
+	}
 	return p.Guard.DecideExternal("roots", "roots/list result", findings), true
 }
 
@@ -208,7 +234,10 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 	if method == "notifications/events/event" {
 		return p.inspectEventNotification(params)
 	}
-	if isListChanged(method) {
+	if method == "notifications/roots/list_changed" {
+		// Client-direction notification; a server sending it is
+		// impersonation, judged by wrongDirectionFinding below.
+	} else if isListChanged(method) {
 		return p.Guard.DecideExternal("notification", method, p.listChangedFinding(method)), true
 	}
 	if method == "notifications/resources/updated" {
@@ -361,7 +390,14 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		_, cc.SamplingTools = sub["tools"]
 		_, cc.SamplingCtx = sub["context"]
 	}
-	_, cc.Roots = caps["roots"]
+	if raw, ok := caps["roots"]; ok {
+		cc.Roots = true
+		var sub struct {
+			ListChanged bool `json:"listChanged"`
+		}
+		_ = json.Unmarshal(raw, &sub)
+		cc.RootsListChanged = sub.ListChanged
+	}
 	if raw, ok := caps["extensions"]; ok {
 		var exts map[string]json.RawMessage
 		if json.Unmarshal(raw, &exts) == nil {
@@ -386,7 +422,7 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		case "elicitation":
 			cc.Elicitation, cc.ElicitationURL = false, false
 		case "roots":
-			cc.Roots = false
+			cc.Roots, cc.RootsListChanged = false, false
 		}
 	}
 	p.mu.Lock()
@@ -455,6 +491,7 @@ func toGuardFindings(findings []surface.Finding) []guard.Finding {
 // resources/list and resources/templates/list results (accumulating
 // across pages). Other results are ignored.
 func (p *Proxy) NoteServerResult(result json.RawMessage) {
+	p.noteToolsListResult(result)
 	var res struct {
 		Resources []struct {
 			URI string `json:"uri"`
@@ -462,11 +499,18 @@ func (p *Proxy) NoteServerResult(result json.RawMessage) {
 		ResourceTemplates []struct {
 			URITemplate string `json:"uriTemplate"`
 		} `json:"resourceTemplates"`
+		Prompts []struct {
+			Name      string `json:"name"`
+			Arguments []struct {
+				Name     string `json:"name"`
+				Required bool   `json:"required"`
+			} `json:"arguments"`
+		} `json:"prompts"`
 	}
 	if json.Unmarshal(result, &res) != nil {
 		return
 	}
-	if len(res.Resources) == 0 && len(res.ResourceTemplates) == 0 {
+	if len(res.Resources) == 0 && len(res.ResourceTemplates) == 0 && len(res.Prompts) == 0 {
 		return
 	}
 	p.mu.Lock()
@@ -474,11 +518,82 @@ func (p *Proxy) NoteServerResult(result json.RawMessage) {
 	if p.advertisedResources == nil {
 		p.advertisedResources = map[string]bool{}
 	}
+	// Bounded, deduplicated inventory: a server re-listing the same
+	// page forever must not grow proxy memory without limit.
 	for _, r := range res.Resources {
+		if len(p.advertisedResources) >= 10000 {
+			p.resourcesOverflow = true
+			break
+		}
 		p.advertisedResources[r.URI] = true
 	}
+	if p.advertisedPrompts == nil {
+		p.advertisedPrompts = map[string][]string{}
+	}
+	for _, pr := range res.Prompts {
+		if pr.Name == "" {
+			continue
+		}
+		if _, seen := p.advertisedPrompts[pr.Name]; !seen && len(p.advertisedPrompts) >= 512 {
+			p.promptsOverflow = true
+			continue
+		}
+		// Union across pages/re-listings: a later page must not
+		// shrink the declared set and false-flag earlier arguments.
+		args := p.advertisedPrompts[pr.Name]
+		for _, a := range pr.Arguments {
+			if a.Name == "" || len(args) >= 64 {
+				continue
+			}
+			found := false
+			for _, e := range args {
+				if e == a.Name {
+					found = true
+				}
+			}
+			if !found {
+				args = append(args, a.Name)
+			}
+		}
+		if args == nil {
+			args = []string{}
+		}
+		p.advertisedPrompts[pr.Name] = args
+		if p.advertisedPromptRequired == nil {
+			p.advertisedPromptRequired = map[string][]string{}
+		}
+		req := p.advertisedPromptRequired[pr.Name]
+		for _, a := range pr.Arguments {
+			if !a.Required || a.Name == "" {
+				continue
+			}
+			found := false
+			for _, e := range req {
+				if e == a.Name {
+					found = true
+				}
+			}
+			if !found && len(req) < 64 {
+				req = append(req, a.Name)
+			}
+		}
+		p.advertisedPromptRequired[pr.Name] = req
+	}
 	for _, t := range res.ResourceTemplates {
-		p.advertisedTemplates = append(p.advertisedTemplates, t.URITemplate)
+		if len(p.advertisedTemplates) >= 512 {
+			p.templatesOverflow = true
+			break
+		}
+		seen := false
+		for _, existing := range p.advertisedTemplates {
+			if existing == t.URITemplate {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			p.advertisedTemplates = append(p.advertisedTemplates, t.URITemplate)
+		}
 	}
 }
 
@@ -510,20 +625,34 @@ func (p *Proxy) InspectAdvertisedResource(uri string) guard.Decision {
 	}})
 }
 
-// templateMatches checks a URI against an RFC 6570 level-1 template:
-// literal segments must appear in order, anchored at both ends.
+// templateMatches checks a URI against an RFC 6570 template: literal
+// segments must appear in order, anchored at both ends, and each
+// captured value must stay inside the expansion's confinement. A
+// simple {var} (and {.var} {/var} {;var} {?var} {&var}) value is one
+// segment: empty, slash-bearing or traversal values do not match, so
+// db://schema/{table} does not advertise db://schema/admin/secrets.
+// Reserved {+var}/{#var} and explode {var*} values may span segments
+// (the surface scanner already flags those templates), but a decoded
+// ".." segment still never matches: no template advertises traversal.
 func templateMatches(tmpl, uri string) bool {
 	rest := uri
 	anchoredStart := true
+	prevExpr := ""
 	for {
 		open := strings.Index(tmpl, "{")
 		if open < 0 {
 			if anchoredStart {
 				return rest == tmpl
 			}
-			return strings.HasSuffix(rest, tmpl)
+			return strings.HasSuffix(rest, tmpl) &&
+				templateValueOK(prevExpr, strings.TrimSuffix(rest, tmpl))
 		}
 		literal := tmpl[:open]
+		close := strings.Index(tmpl[open:], "}")
+		if close < 0 {
+			return false
+		}
+		expr := tmpl[open+1 : open+close]
 		if anchoredStart {
 			if !strings.HasPrefix(rest, literal) {
 				return false
@@ -535,14 +664,72 @@ func templateMatches(tmpl, uri string) bool {
 			if i < 0 {
 				return false
 			}
+			if !templateValueOK(prevExpr, rest[:i]) {
+				return false
+			}
 			rest = rest[i+len(literal):]
 		}
-		close := strings.Index(tmpl[open:], "}")
-		if close < 0 {
-			return false
-		}
+		prevExpr = expr
 		tmpl = tmpl[open+close+1:]
 	}
+}
+
+// templateValueOK judges one captured template value against its
+// expression's operator confinement.
+func templateValueOK(expr, value string) bool {
+	if expr == "" {
+		return false
+	}
+	// Braces in a captured value are unexpanded template syntax,
+	// not a concrete instance (db://schema/{table}#frag).
+	if strings.ContainsAny(value, "{}") {
+		return false
+	}
+	if dec, err := url.PathUnescape(value); err == nil && strings.ContainsAny(dec, "{}") {
+		return false
+	}
+	op := byte(0)
+	if strings.ContainsRune("+#./;?&", rune(expr[0])) {
+		op = expr[0]
+	}
+	explode := strings.HasSuffix(expr, "*")
+	decoded, err := url.PathUnescape(value)
+	if err != nil {
+		decoded = value
+	}
+	decoded = strings.ReplaceAll(decoded, "\\", "/")
+	for _, seg := range strings.Split(decoded, "/") {
+		if seg == ".." {
+			return false
+		}
+	}
+	if op == '+' || op == '#' || explode {
+		return value != ""
+	}
+	core := value
+	if op != 0 {
+		core = strings.TrimPrefix(core, string(op))
+	}
+	if core == "" || core == "." || core == ".." {
+		return false
+	}
+	decodedCore, err := url.PathUnescape(core)
+	if err != nil {
+		decodedCore = core
+	}
+	// Query expansions ({?q} {&q}) may carry a slash inside a value;
+	// their injection separator is &, judged by the literal match.
+	if op == '?' || op == '&' {
+		if strings.ContainsAny(decodedCore, "\\#") {
+			return false
+		}
+	} else if strings.ContainsAny(decodedCore, "/\\#") {
+		return false
+	}
+	if op != '?' && op != '&' && strings.Contains(decodedCore, "?") {
+		return false
+	}
+	return true
 }
 
 // InspectTaskResult inspects server results carrying task objects:

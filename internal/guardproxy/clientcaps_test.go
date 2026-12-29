@@ -203,3 +203,78 @@ func TestLogNotificationAbuse(t *testing.T) {
 		t.Fatalf("unknown log level not flagged: %+v", dec.Findings)
 	}
 }
+
+func TestTemplateValueConfinement(t *testing.T) {
+	p := newProxy()
+	p.NoteServerResult([]byte(`{"resourceTemplates":[
+		{"uriTemplate":"db://schema/{table}"},
+		{"uriTemplate":"file:///workspace/project/{name}"},
+		{"uriTemplate":"docs://pages/{+path}"},{"uriTemplate":"db://search{?q}"}]}`))
+	// Dedupe: re-listing the same templates must not grow inventory.
+	p.NoteServerResult([]byte(`{"resourceTemplates":[{"uriTemplate":"db://schema/{table}"}]}`))
+	if len(p.advertisedTemplates) != 4 {
+		t.Fatalf("templates not deduplicated: %d", len(p.advertisedTemplates))
+	}
+	clean := []string{"db://schema/users", "file:///workspace/project/README.md", "docs://pages/guide/intro", "db://search?q=a/b"}
+	for _, uri := range clean {
+		if dec := p.InspectAdvertisedResource(uri); !dec.Allow {
+			t.Errorf("%s must pass, got %+v", uri, dec.Findings)
+		}
+	}
+	poisoned := []string{
+		"db://schema/admin/secrets",          // simple var spans segments
+		"db://schema/",                       // empty value
+		"db://schema/%2e%2e%2fadmin",         // encoded traversal in value
+		"file:///workspace/project/sub/file", // segment escape
+		"docs://pages/../../etc/passwd",      // reserved var, traversal still no
+		"docs://pages/%2e%2e/%2e%2e/etc/passwd",
+	}
+	for _, uri := range poisoned {
+		if dec := p.InspectAdvertisedResource(uri); dec.Allow {
+			t.Errorf("%s must block as unadvertised", uri)
+		}
+	}
+}
+
+func TestResourceUpdateSubscriptionBinding(t *testing.T) {
+	p := newProxy()
+	// No subscription traffic observed: mid-session attach stays silent.
+	if dec, _ := p.InspectNotification("notifications/resources/updated", []byte(`{"uri":"db://schema/users"}`)); len(dec.Findings) != 0 {
+		t.Fatalf("unobserved subscription state must not flag: %+v", dec.Findings)
+	}
+	p.NoteClientSubscription("resources/subscribe", []byte(`{"uri":"db://schema/users"}`))
+	if dec, _ := p.InspectNotification("notifications/resources/updated", []byte(`{"uri":"db://schema/users"}`)); len(dec.Findings) != 0 {
+		t.Fatalf("subscribed update must stay clean: %+v", dec.Findings)
+	}
+	if dec, _ := p.InspectNotification("notifications/resources/updated", []byte(`{"uri":"db://schema/secrets"}`)); len(dec.Findings) == 0 {
+		t.Fatal("unsubscribed update must flag")
+	}
+	p.NoteClientSubscription("resources/unsubscribe", []byte(`{"uri":"db://schema/users"}`))
+	if dec, _ := p.InspectNotification("notifications/resources/updated", []byte(`{"uri":"db://schema/users"}`)); len(dec.Findings) == 0 {
+		t.Fatal("update after unsubscribe must flag")
+	}
+}
+
+func TestRootsSilentChange(t *testing.T) {
+	p := newProxy()
+	p.NoteInitialize([]byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"roots":{"listChanged":true}}}}`))
+	r1 := []byte(`{"roots":[{"uri":"file:///workspace/project"}]}`)
+	r2 := []byte(`{"roots":[{"uri":"file:///workspace/other"}]}`)
+	if dec, _ := p.InspectRootsResult(r1); len(dec.Findings) != 0 {
+		t.Fatalf("first roots result must stay clean: %+v", dec.Findings)
+	}
+	if dec, _ := p.InspectRootsResult(r2); len(dec.Findings) == 0 {
+		t.Fatal("silent roots change must flag")
+	}
+	// Announced change stays clean; client roots/list_changed is legit.
+	if dec, ok := p.InspectClientNotification("notifications/roots/list_changed"); !ok || len(dec.Findings) != 0 {
+		t.Fatalf("client roots/list_changed must be clean: %+v", dec.Findings)
+	}
+	if dec, _ := p.InspectRootsResult(r1); len(dec.Findings) != 0 {
+		t.Fatalf("announced roots change must stay clean: %+v", dec.Findings)
+	}
+	// Server sending it is wrong-direction.
+	if dec, _ := p.InspectNotification("notifications/roots/list_changed", []byte(`{}`)); len(dec.Findings) == 0 {
+		t.Fatal("server roots/list_changed must flag wrong-direction")
+	}
+}

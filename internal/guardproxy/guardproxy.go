@@ -69,6 +69,7 @@ type Proxy struct {
 	// Notification integrity state (progress/list_changed/updated).
 	progressTokens       map[string]float64
 	progressSeen         map[string]float64
+	progressDup          map[string]bool
 	progressCount        int
 	listChangedCount     int
 	resourceUpdatedCount int
@@ -79,7 +80,25 @@ type Proxy struct {
 	mrtrRounds          int
 	serverInfo          *surface.ServerInfo
 	advertisedResources map[string]bool
+	subscribedResources map[string]bool
+	subscriptionSeen    bool
+	rootsSeen           bool
+	lastRootsKey        string
+	rootsChangeNotified bool
 	advertisedTemplates []string
+	// Advertised prompts (name -> declared argument names) from
+	// prompts/list results, for completion ref binding.
+	// Advertised tools (name -> inputSchema) from a fresh complete
+	// tools/list, for tools/call binding (toolcall.go).
+	advertisedTools          map[string]toolSchemas
+	pendingTools             map[string]toolSchemas
+	toolsComplete            bool
+	toolsOverflow            bool
+	advertisedPrompts        map[string][]string
+	advertisedPromptRequired map[string][]string
+	promptsOverflow          bool
+	templatesOverflow        bool
+	resourcesOverflow        bool
 	// subscriptions/listen filters by listen-request id, declared
 	// server capabilities, discover versions and era signals.
 	clientIDs        map[string]string
@@ -101,9 +120,10 @@ type Proxy struct {
 	// Answered response ids per direction (responseid.go).
 	answeredClientIDs map[string]bool
 	// URL/form elicitation ids issued, for completion judging.
-	elicitationIDs    map[string]string
-	answeredServerIDs map[string]bool
-	idsReset          bool
+	elicitationIDs     map[string]string
+	elicitationSchemas map[string]json.RawMessage
+	answeredServerIDs  map[string]bool
+	idsReset           bool
 }
 
 // ForwardClient reads client->server lines from in, writes allowed
@@ -199,11 +219,23 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 					Arguments json.RawMessage `json:"arguments"`
 				}
 				_ = json.Unmarshal(msg.Params, &params)
+				// Secret/flag argument checks always run; binding
+				// to the advertised inventory/schema is additive.
 				dec := p.Guard.InspectCall(params.Name, params.Arguments)
-				if !dec.Allow {
-					blocked++
-					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				bind := p.InspectToolCall(msg.Params)
+				if len(bind.Findings) > 0 {
+					p.reportClientCap("tools/call", bind.Findings)
 				}
+				if !dec.Allow || !bind.Allow {
+					blocked++
+					reason := dec.Reason
+					if dec.Allow {
+						reason = bind.Reason
+					}
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+reason)
+				}
+			case msg.Method == "tools/list":
+				p.NoteClientToolsListRequest(msg.Params)
 			case msg.Method == "logging/setLevel":
 				if dec, ok := p.NoteClientLogLevel(msg.Params); ok {
 					p.reportClientCap("logging/setLevel", dec.Findings)
@@ -220,11 +252,14 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 					blocked++
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
-			case msg.Method == "resources/read":
+			case msg.Method == "resources/read" || msg.Method == "resources/subscribe":
 				var params struct {
 					URI string `json:"uri"`
 				}
 				_ = json.Unmarshal(msg.Params, &params)
+				// Subscribe gets the same boundary as read: subscribing
+				// to an unadvertised/metadata URI is the same steering,
+				// plus a standing update channel to it.
 				dec := p.Guard.InspectResourceRead(params.URI)
 				if dec.Allow {
 					dec = p.InspectAdvertisedResource(params.URI)
@@ -233,6 +268,29 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 					blocked++
 					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
+				if msg.Method == "resources/subscribe" {
+					p.NoteClientSubscription(msg.Method, msg.Params)
+				}
+			case msg.Method == "prompts/get":
+				dec := p.InspectPromptGet(msg.Params)
+				if len(dec.Findings) > 0 {
+					p.reportClientCap("prompts/get", dec.Findings)
+				}
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "completion/complete":
+				dec := p.InspectCompletionRequest(msg.Params)
+				if len(dec.Findings) > 0 {
+					p.reportClientCap("completion/complete", dec.Findings)
+				}
+				if !dec.Allow {
+					blocked++
+					return writeError(reply, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			case msg.Method == "resources/unsubscribe":
+				p.NoteClientSubscription(msg.Method, msg.Params)
 			case (len(msg.Result) > 0 || len(msg.Error) > 0) && len(msg.ID) > 0 && msg.Method == "":
 				if dec, ok := p.InspectClientResponseID(msg.ID); ok {
 					p.reportClientCap("response id (client)", dec.Findings)
@@ -240,6 +298,9 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 						blocked++
 						return nil // duplicate/unsolicited answer: drop
 					}
+				}
+				if dec, ok := p.InspectElicitationResult(msg.ID, msg.Result); ok {
+					p.reportClientCap("elicitation result", dec.Findings)
 				}
 				if dec, ok := p.InspectRootsResult(msg.Result); ok && !dec.Allow {
 					blocked++
@@ -314,6 +375,9 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				return writeLine(out, line)
 			}
 			p.NoteServerRequestID(msg.ID)
+			if msg.Method == "elicitation/create" {
+				p.NoteElicitationRequest(msg.ID, msg.Params)
+			}
 			if dec, ok := p.InspectServerRequest(msg.Method, msg.Params); ok {
 				p.reportClientCap(msg.Method, dec.Findings)
 				if !dec.Allow {
@@ -435,6 +499,13 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			if ann := surface.ScanResultContent(tool, msg.Result); len(ann) > 0 {
 				dec := p.Guard.DecideExternal("result content", tool, toGuardFindings(ann))
 				p.reportClientCap("result content", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			}
+			if dec, ok := p.InspectToolResult(tool, msg.Result); ok {
+				p.reportClientCap("tool result", dec.Findings)
 				if !dec.Allow {
 					blocked++
 					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)

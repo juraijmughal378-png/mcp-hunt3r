@@ -1,0 +1,53 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "tools": [
+          {
+            "name": "weather",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "temp": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "C",
+                    "F"
+                  ]
+                }
+              },
+              "required": [
+                "temp"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "plain",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "content": [],
+        "structuredContent": {
+          "anything": 1
+        }
+      }
+    ],
+    "resultTool": "plain"
+  }
+}

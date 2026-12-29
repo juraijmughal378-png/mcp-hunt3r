@@ -1,0 +1,42 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resourceTemplates": [
+          {
+            "uriTemplate": "db://schema/{table}",
+            "name": "table"
+          },
+          {
+            "uriTemplate": "docs://pages/{+path}{?q,lang}",
+            "name": "page"
+          }
+        ]
+      },
+      {
+        "resources": [
+          {
+            "uri": "db://schema/users",
+            "name": "users"
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "completion/complete",
+        "params": {
+          "ref": {
+            "type": "ref/resource",
+            "uri": "db://schema/users"
+          },
+          "argument": {
+            "name": "table",
+            "value": "us"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "guard": {
+    "resourceReads": [
+      "db://schema/../../etc/passwd"
+    ]
+  }
+}

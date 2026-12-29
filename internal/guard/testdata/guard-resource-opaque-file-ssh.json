@@ -1,0 +1,7 @@
+{
+  "guard": {
+    "resourceReads": [
+      "file:relative/path/.ssh/id_rsa"
+    ]
+  }
+}

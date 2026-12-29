@@ -1,0 +1,26 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "a",
+          "_meta": {
+            "progressToken": 7
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": 7,
+          "progress": 1,
+          "total": 2
+        }
+      }
+    ]
+  }
+}

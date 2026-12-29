@@ -61,3 +61,32 @@ func TestResourceUpdatedDangerousURI(t *testing.T) {
 		t.Fatalf("clean updated flagged: %+v", dec)
 	}
 }
+
+func TestProgressTokenShape(t *testing.T) {
+	p := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
+	for _, params := range []string{
+		`{"progressToken":{"x":1},"progress":1}`,
+		`{"progressToken":true,"progress":1}`,
+		`{"progressToken":1.5,"progress":1}`,
+		`{"progressToken":"t","progress":-1}`,
+		`{"progressToken":"t"}`,
+	} {
+		dec, _ := p.InspectNotification("notifications/progress", json.RawMessage(params))
+		if !hasRule(dec, RuleProgressAbuse) {
+			t.Errorf("params %s: expected %s, got %+v", params, RuleProgressAbuse, dec.Findings)
+		}
+	}
+	// Integer token, increasing: clean.
+	p2 := &Proxy{Guard: guard.New(guard.Policy{FailClosed: true})}
+	p2.NoteClientRequest(json.RawMessage(`{"_meta":{"progressToken":7}}`))
+	dec, _ := p2.InspectNotification("notifications/progress", json.RawMessage(`{"progressToken":7,"progress":1,"total":2}`))
+	if hasRule(dec, RuleProgressAbuse) {
+		t.Fatalf("integer token progress flagged: %+v", dec.Findings)
+	}
+	// Same token issued for two requests.
+	p2.NoteClientRequest(json.RawMessage(`{"_meta":{"progressToken":7}}`))
+	dec, _ = p2.InspectNotification("notifications/progress", json.RawMessage(`{"progressToken":7,"progress":2,"total":2}`))
+	if !hasRule(dec, RuleProgressAbuse) {
+		t.Fatalf("duplicate progress token missed: %+v", dec.Findings)
+	}
+}
