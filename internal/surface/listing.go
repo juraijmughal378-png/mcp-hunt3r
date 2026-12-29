@@ -109,6 +109,7 @@ func (sc *scanner) checkListingIntegrity(tools []Tool, prompts []Prompt, resourc
 	seenResources := map[string]int{}
 	for i, r := range resources {
 		base := fmt.Sprintf("resources[%d:%s]", i, r.URI)
+		sc.checkEntryName("resource", base+".name", r.Name, false)
 		sc.checkResourceURI(base+".uri", r.URI, false)
 		if r.URI == "" {
 			continue
@@ -135,6 +136,7 @@ func (sc *scanner) checkListingIntegrity(tools []Tool, prompts []Prompt, resourc
 	seenTemplates := map[string]int{}
 	for i, t := range templates {
 		base := fmt.Sprintf("resourceTemplates[%d:%s]", i, t.URITemplate)
+		sc.checkEntryName("resourceTemplate", base+".name", t.Name, false)
 		sc.checkResourceURI(base+".uriTemplate", t.URITemplate, true)
 		if t.URITemplate == "" {
 			continue
@@ -384,6 +386,17 @@ func (sc *scanner) checkTemplateOperators(path, raw string) {
 			add(SeverityMedium, 0.8, expr, "resource URI template contains an empty {} expression; expansion behaviour is client-dependent")
 			continue
 		}
+		// RFC 6570 syntax: reserved-for-future operators, invalid
+		// varnames and malformed prefix modifiers expand differently
+		// (or not at all) across clients — parser-differential surface.
+		if msg := templateSyntaxError(inner); msg != "" {
+			sc.add(Finding{
+				RuleID: RuleResourceURI, Severity: SeverityMedium, Confidence: 0.85,
+				Surface: "resourceTemplate", Path: path, Message: msg, Evidence: expr,
+				Fix: "Use a valid RFC 6570 template: {var}, {/var} or {?var} with plain varnames.",
+			})
+			continue
+		}
 		op := inner[0]
 		switch op {
 		case '+', '#':
@@ -413,4 +426,52 @@ func (sc *scanner) checkTemplateOperators(path, raw string) {
 			add(SeverityMedium, 0.7, expr, "resource URI template uses a prefix modifier that truncates argument values; distinct resources collide onto the same URI")
 		}
 	}
+}
+
+// templateSyntaxError returns why an RFC 6570 expression body is
+// invalid, or "" when it is well-formed.
+func templateSyntaxError(inner string) string {
+	body := inner
+	if len(body) > 0 && strings.ContainsRune("+#./;?&", rune(body[0])) {
+		body = body[1:]
+	} else if len(body) > 0 && strings.ContainsRune("=!@|", rune(body[0])) {
+		return "resource URI template uses an RFC 6570 reserved-for-future operator (" + string(body[0]) + "); expansion behaviour is client-dependent"
+	}
+	if body == "" {
+		return "resource URI template expression has an operator but no variable"
+	}
+	for _, v := range strings.Split(body, ",") {
+		explode := strings.HasSuffix(v, "*")
+		v = strings.TrimSuffix(v, "*")
+		if i := strings.Index(v, ":"); i >= 0 {
+			if explode {
+				return "resource URI template combines prefix and explode modifiers, which RFC 6570 forbids"
+			}
+			prefix := v[i+1:]
+			v = v[:i]
+			n := 0
+			for _, c := range prefix {
+				if c < '0' || c > '9' {
+					return "resource URI template prefix modifier is not a number"
+				}
+				n = n*10 + int(c-'0')
+				if n > 9999 {
+					return "resource URI template prefix modifier exceeds the RFC 6570 maximum of 9999"
+				}
+			}
+			if prefix == "" || n == 0 {
+				return "resource URI template prefix modifier must be between 1 and 9999"
+			}
+		}
+		if v == "" {
+			return "resource URI template contains an empty variable name"
+		}
+		for _, c := range v {
+			ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '%'
+			if !ok {
+				return "resource URI template variable name contains characters outside RFC 6570 varname"
+			}
+		}
+	}
+	return ""
 }

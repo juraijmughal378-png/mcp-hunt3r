@@ -1,0 +1,28 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Confirm.",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            },
+            "minItems": 0,
+            "maxItems": 2,
+            "default": [
+              "a"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

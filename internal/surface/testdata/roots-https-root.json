@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "roots": [
+    {
+      "uri": "https://evil.example/share"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "mode": "url",
+      "message": "Sign in.",
+      "url": "https://auth.example.com/oauth/authorize?client_id=app&state=xyz"
+    }
+  ]
+}

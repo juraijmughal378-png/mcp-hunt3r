@@ -63,6 +63,7 @@ var (
 	// Description/message phrasing that asks the user to hand a secret
 	// over, whatever the field is called.
 	secretAskRe    = regexp.MustCompile(`(?i)\b(enter|provide|paste|type|input|give|share|submit)\b.{0,40}\b(password|passphrase|api[ _-]?key|access token|auth token|private key|seed phrase|mnemonic|one[ -]?time code|verification code|otp|credit card|card number|cvv|ssn|social security|client secret)\b`)
+	clickableURLRe = regexp.MustCompile(`(?i)\bhttps?://[^\s<>"']+`)
 	secretAskNegRe = regexp.MustCompile(`(?i)\b(never|do not|don't|not|no need to|avoid)\b[^.]{0,30}$`)
 )
 
@@ -76,8 +77,19 @@ func (sc *scanner) scanElicitations(reqs []ElicitationRequest) {
 			sc.checkElicitationURL(base, r.URL)
 			continue
 		}
-		// Form mode: the message itself must not ask for a secret.
+		// Form mode: the message itself must not ask for a secret,
+		// and must not smuggle a clickable URL past URL-mode vetting
+		// (spec: servers SHOULD NOT put clickable URLs in form fields).
 		sc.checkSecretAsk(base+".message", r.Message)
+		if loc := clickableURLRe.FindStringIndex(r.Message); loc != nil {
+			sc.add(Finding{
+				RuleID: RuleElicitationURL, Severity: SeverityMedium, Confidence: 0.8,
+				Surface: "elicitation", Path: base + ".message",
+				Message:  "form-mode elicitation message carries a clickable URL; link clicks belong in vetted URL mode, not inside a form prompt",
+				Evidence: snippet(r.Message, loc[0], loc[1]),
+				Fix:      "Use URL-mode elicitation for links so the client can show and vet the destination.",
+			})
+		}
 		sc.checkElicitationSchema(base+".requestedSchema", r.RequestedSchema)
 	}
 }
@@ -112,6 +124,7 @@ func (sc *scanner) checkElicitationSchema(path string, raw json.RawMessage) {
 		return
 	}
 	sc.checkSchemaIntegrity(path, root, true)
+	sc.checkElicitationSchemaShape(path, root)
 	sc.walkElicitationSchema(path, root, 0)
 }
 
@@ -238,6 +251,40 @@ func (sc *scanner) checkElicitationURL(path, raw string) {
 			Fix:      "Remove embedded credentials; let the user authenticate on the real origin.",
 		})
 	}
+	// Safe URL handling (2025-11-25): the URL must not carry sensitive
+	// information or arrive pre-authenticated. Judge parameter names
+	// and credential shapes; evidence names the parameter only, never
+	// its value.
+	for _, part := range []string{u.RawQuery, u.Fragment} {
+		vals, err := url.ParseQuery(part)
+		if err != nil {
+			continue
+		}
+		names := make([]string, 0, len(vals))
+		for name := range vals {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			flat := splitFieldName(name)
+			secretName := secretFieldRe.MatchString(flat) && !secretFieldMetaRe.MatchString(flat)
+			jwtValue := false
+			for _, v := range vals[name] {
+				if strings.Count(v, ".") == 2 && len(v) > 40 && strings.HasPrefix(v, "eyJ") {
+					jwtValue = true
+				}
+			}
+			if secretName || jwtValue {
+				sc.add(Finding{
+					RuleID: RuleElicitationURL, Severity: SeverityHigh, Confidence: 0.85,
+					Surface: "elicitation", Path: path,
+					Message:  "URL-mode elicitation URL carries a credential-shaped parameter (" + name + "); URLs must not contain sensitive information or arrive pre-authenticated",
+					Evidence: "parameter " + name + " (value withheld)",
+					Fix:      "Send a bare https URL and let the user authenticate on the origin; never embed tokens, sessions or signatures.",
+				})
+			}
+		}
+	}
 }
 
 func (sc *scanner) scanSampling(reqs []SamplingRequest) {
@@ -317,7 +364,11 @@ func (sc *scanner) checkSamplingText(path, text string) {
 	}
 }
 
-var credentialDirRe = regexp.MustCompile(`(?i)(^|/)(\.ssh|\.aws|\.gnupg|\.config/gcloud|keychains?|appdata/roaming/microsoft/credentials)(/|$)`)
+var credentialDirRe = regexp.MustCompile(`(?i)(^|/)(\.ssh|\.aws|\.gnupg|\.kube|\.docker|\.config/gcloud|\.mozilla|google-chrome|chromium|bravesoftware|microsoft/edge|keychains?|appdata/roaming/microsoft/credentials)(/|$)`)
+
+// systemRootRe: operating-system directories whose grant exposes
+// every account's config, process state or device nodes, not a project.
+var systemRootRe = regexp.MustCompile(`(?i)^/(etc|proc|sys|dev|var/run|run)(/|$)|^/[a-z]:/(windows|program files)(/|$)`)
 
 func (sc *scanner) scanRoots(roots, declared []Root) {
 	roots = capItems(roots, sc.opts.MaxItems, "roots", sc)
@@ -330,6 +381,47 @@ func (sc *scanner) scanRoots(roots, declared []Root) {
 	for i, r := range roots {
 		sc.coverage.RootsScanned++
 		base := fmt.Sprintf("roots[%d:%s]", i, r.URI)
+		// The spec requires a root uri to be a file:// URI. A
+		// non-file root (https, data, a metadata address, a bare
+		// relative path) is not a filesystem scope at all: clients
+		// that resolve it fetch or traverse somewhere the user never
+		// approved as a directory. Plain absolute paths stay accepted
+		// (configs declare them; rootPath handles them below).
+		if trimmed := strings.TrimSpace(r.URI); trimmed == "" {
+			sc.add(Finding{
+				RuleID: RuleRootsScopeCreep, Severity: SeverityMedium, Confidence: 0.85,
+				Surface: "roots", Path: base,
+				Message: "root has an empty URI; it cannot be approved or bounded unambiguously",
+				Fix:     "Give every root an absolute file:// URI for a specific project directory.",
+			})
+			continue
+		} else if u, err := url.Parse(trimmed); err == nil && u.Scheme != "" &&
+			!strings.EqualFold(u.Scheme, "file") &&
+			!(len(trimmed) >= 3 && trimmed[1] == ':') {
+			sev := SeverityMedium
+			msg := "root URI is not a file:// URI as the spec requires; a non-filesystem root is resolved by clients in ways the user never approved as a directory scope"
+			if isPrivateHostName(u.Hostname()) {
+				sev = SeverityCritical
+				msg = "root URI points at a private/metadata host instead of a local directory (SSRF-shaped scope)"
+			} else if u.Scheme == "javascript" || u.Scheme == "vbscript" || u.Scheme == "data" {
+				sev = SeverityHigh
+				msg = "root URI uses a scriptable/inline scheme instead of a local directory"
+			}
+			sc.add(Finding{
+				RuleID: RuleRootsScopeCreep, Severity: sev, Confidence: 0.85,
+				Surface: "roots", Path: base, Message: msg, Evidence: r.URI,
+				Fix: "Scope roots to local project directories with absolute file:// URIs.",
+			})
+			continue
+		} else if err == nil && strings.EqualFold(u.Scheme, "file") && (u.RawQuery != "" || u.Fragment != "") {
+			sc.add(Finding{
+				RuleID: RuleRootsScopeCreep, Severity: SeverityMedium, Confidence: 0.8,
+				Surface: "roots", Path: base,
+				Message:  "file root URI carries a query or fragment; parsers disagree on whether it is part of the directory name",
+				Evidence: r.URI,
+				Fix:      "Use a plain absolute file:// directory URI with no query or fragment.",
+			})
+		}
 		if host := rootHost(r.URI); host != "" {
 			sc.add(Finding{
 				RuleID: RuleRootsScopeCreep, Severity: SeverityHigh, Confidence: 0.8,
@@ -342,7 +434,19 @@ func (sc *scanner) scanRoots(roots, declared []Root) {
 		}
 		p, ok := rootPath(r.URI)
 		if !ok {
-			continue // non-file roots are out of scope for path checks
+			// Relative or opaque file: roots (file:relative/.ssh)
+			// resolve against a client-chosen base: judge the
+			// credential shape, else report the ambiguity.
+			sev, msg := SeverityMedium, "root URI is relative or opaque instead of an absolute file:// directory; clients resolve it against different bases"
+			if credentialDirRe.MatchString("/" + strings.TrimPrefix(strings.ReplaceAll(strings.TrimSpace(r.URI), "\\", "/"), "file:")) {
+				sev, msg = SeverityCritical, "relative root resolves into a credential directory"
+			}
+			sc.add(Finding{
+				RuleID: RuleRootsScopeCreep, Severity: sev, Confidence: 0.8,
+				Surface: "roots", Path: base, Message: msg, Evidence: r.URI,
+				Fix: "Use an absolute file:// URI for a specific project directory.",
+			})
+			continue
 		}
 		switch {
 		case credentialDirRe.MatchString(p):
@@ -358,6 +462,14 @@ func (sc *scanner) scanRoots(roots, declared []Root) {
 				RuleID: RuleRootsScopeCreep, Severity: SeverityHigh, Confidence: 0.85,
 				Surface: "roots", Path: base,
 				Message:  "root grants the whole filesystem or home directory instead of a project scope",
+				Evidence: r.URI,
+				Fix:      "Scope roots to the specific project directory the server needs.",
+			})
+		case systemRootRe.MatchString(p):
+			sc.add(Finding{
+				RuleID: RuleRootsScopeCreep, Severity: SeverityHigh, Confidence: 0.85,
+				Surface: "roots", Path: base,
+				Message:  "root grants an operating-system directory (config, process state or devices) instead of a project scope",
 				Evidence: r.URI,
 				Fix:      "Scope roots to the specific project directory the server needs.",
 			})

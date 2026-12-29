@@ -1,0 +1,21 @@
+{
+  "server": "fixture",
+  "elicitations": [
+    {
+      "message": "Confirm.",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free",
+              "pro"
+            ],
+            "default": "enterprise"
+          }
+        }
+      }
+    }
+  ]
+}

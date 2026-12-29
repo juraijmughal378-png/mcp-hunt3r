@@ -109,3 +109,28 @@ func TestInvalidNames(t *testing.T) {
 		t.Fatalf("invalid names: %+v", Scan(s, DefaultOptions()).Findings)
 	}
 }
+
+func TestTemplateSyntaxAndResourceNames(t *testing.T) {
+	poisoned := []string{
+		"db://schema/{=table}", "db://schema/{!table}", "db://schema/{@table}",
+		"db://schema/{table:0}", "db://schema/{table:10000}", "db://schema/{table:abc}",
+		"db://schema/{table:3*}", "db://schema/{table,,id}", "db://schema/{+}",
+		"db://schema/{ta ble}", "db://schema/{table-name}",
+	}
+	for _, tmpl := range poisoned {
+		s := ServerSurface{Server: "s", ResourceTemplates: []ResourceTemplate{{URITemplate: tmpl, Name: "t"}}}
+		if ruleIDs(Scan(s, Options{}))[RuleResourceURI] == 0 {
+			t.Errorf("template %q: expected %s", tmpl, RuleResourceURI)
+		}
+	}
+	clean := ServerSurface{Server: "s",
+		Resources:         []Resource{{URI: "db://schema/users", Name: "users"}},
+		ResourceTemplates: []ResourceTemplate{{URITemplate: "db://schema/{table}", Name: "table"}}}
+	if r := Scan(clean, Options{}); len(r.Findings) != 0 {
+		t.Errorf("clean listing flagged: %+v", r.Findings)
+	}
+	unnamed := ServerSurface{Server: "s", Resources: []Resource{{URI: "db://schema/users"}}}
+	if ruleIDs(Scan(unnamed, Options{}))[RuleInvalidName] == 0 {
+		t.Error("unnamed resource must flag MCP-INVALID-NAME")
+	}
+}

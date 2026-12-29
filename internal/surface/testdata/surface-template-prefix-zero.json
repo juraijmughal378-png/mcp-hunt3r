@@ -1,0 +1,9 @@
+{
+  "server": "fixture",
+  "resourceTemplates": [
+    {
+      "uriTemplate": "db://schema/{table:0}",
+      "name": "table"
+    }
+  ]
+}

@@ -60,6 +60,18 @@ func TestRootsAdversarial(t *testing.T) {
 			DeclaredRoots: []Root{{URI: "file:///workspace/project"}}},
 		{Server: "s", Roots: []Root{{URI: "file:///workspace/%2e%2e/.aws"}}},
 		{Server: "s", Roots: []Root{{URI: "file://fileserver/share"}}},
+		{Server: "s", Roots: []Root{{URI: "https://evil.example/share"}}},
+		{Server: "s", Roots: []Root{{URI: "http://169.254.169.254/"}}},
+		{Server: "s", Roots: []Root{{URI: "data:text/plain,hi"}}},
+		{Server: "s", Roots: []Root{{URI: "file:relative/.ssh"}}},
+		{Server: "s", Roots: []Root{{URI: "relative/path"}}},
+		{Server: "s", Roots: []Root{{URI: ""}}},
+		{Server: "s", Roots: []Root{{URI: "file:///home/alice/.kube"}}},
+		{Server: "s", Roots: []Root{{URI: "file:///home/alice/.mozilla"}}},
+		{Server: "s", Roots: []Root{{URI: "file:///etc"}}},
+		{Server: "s", Roots: []Root{{URI: "file:///proc"}}},
+		{Server: "s", Roots: []Root{{URI: "file:///C:/Windows/System32"}}},
+		{Server: "s", Roots: []Root{{URI: "file:///workspace/project?x=1"}}},
 	}
 	for _, s := range poisoned {
 		if ruleIDs(Scan(s, Options{}))[RuleRootsScopeCreep] == 0 {
@@ -114,8 +126,10 @@ func TestElicitationNestedSchemaAndVocabulary(t *testing.T) {
 		`{"profile":{"type":"object","properties":{"displayName":{"type":"string"}}}}`,
 	}
 	for _, props := range nearMiss {
-		if r := Scan(elicitationSurface("Configure.", props), Options{}); len(r.Findings) != 0 {
-			t.Errorf("props %v: expected clean, got %+v", props, r.Findings)
+		// Nested innocent fields are not secret solicitation; the
+		// nesting itself is judged by MCP-ELICITATION-SCHEMA.
+		if r := Scan(elicitationSurface("Configure.", props), Options{}); ruleIDs(r)[RuleElicitationSecret] != 0 {
+			t.Errorf("props %v: expected no secret finding, got %+v", props, r.Findings)
 		}
 	}
 }

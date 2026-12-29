@@ -1,0 +1,15 @@
+{
+  "server": "fixture",
+  "resources": [
+    {
+      "uri": "db://schema/users",
+      "name": "users"
+    }
+  ],
+  "resourceTemplates": [
+    {
+      "uriTemplate": "db://schema/{table}",
+      "name": "table"
+    }
+  ]
+}

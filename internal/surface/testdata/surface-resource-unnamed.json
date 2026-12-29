@@ -1,0 +1,8 @@
+{
+  "server": "fixture",
+  "resources": [
+    {
+      "uri": "db://schema/users"
+    }
+  ]
+}
