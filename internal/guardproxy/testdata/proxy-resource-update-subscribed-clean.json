@@ -1,0 +1,21 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "resources/subscribe",
+        "params": {
+          "uri": "db://schema/users"
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/resources/updated",
+        "params": {
+          "uri": "db://schema/users"
+        }
+      }
+    ]
+  }
+}

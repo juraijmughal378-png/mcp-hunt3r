@@ -1,0 +1,25 @@
+{
+  "proxy": {
+    "capabilities": {
+      "roots": {
+        "listChanged": true
+      }
+    },
+    "clientResults": [
+      {
+        "roots": [
+          {
+            "uri": "file:///workspace/project"
+          }
+        ]
+      },
+      {
+        "roots": [
+          {
+            "uri": "file:///workspace/project"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "tools": [
+          {
+            "name": "dup",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "dup",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "b": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "dup",
+          "arguments": {
+            "zzz": 1
+          }
+        }
+      }
+    ]
+  }
+}

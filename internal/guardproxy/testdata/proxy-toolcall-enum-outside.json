@@ -1,0 +1,196 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "tools": [
+          {
+            "name": "read_file",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "search",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string"
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "fast",
+                    "deep"
+                  ]
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          },
+          {
+            "name": "flex",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "known": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "patterned",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "patternProperties": {
+                "^x-": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "composed",
+            "inputSchema": {
+              "type": "object",
+              "allOf": [
+                {
+                  "properties": {
+                    "a": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "a"
+                  ]
+                }
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "b": {
+                      "type": "number"
+                    }
+                  }
+                },
+                {
+                  "properties": {
+                    "c": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "remote",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "allOf": [
+                {
+                  "$ref": "https://example.com/schema.json"
+                }
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "nested",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "filter": {
+                  "type": "object",
+                  "properties": {
+                    "tag": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "pair",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "port": {
+                  "type": "integer"
+                }
+              },
+              "dependentRequired": {
+                "host": [
+                  "port"
+                ]
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "name": "forbidden",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "string"
+                },
+                "debug": false
+              },
+              "additionalProperties": false
+            }
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "search",
+          "arguments": {
+            "query": "x",
+            "mode": "turbo"
+          }
+        }
+      }
+    ]
+  }
+}

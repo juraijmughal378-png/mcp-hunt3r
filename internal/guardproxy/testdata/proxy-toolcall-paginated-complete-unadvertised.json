@@ -1,0 +1,37 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "tools": [
+          {
+            "name": "a",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ],
+        "nextCursor": "c1"
+      },
+      {
+        "tools": [
+          {
+            "name": "b",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "c",
+          "arguments": {}
+        }
+      }
+    ]
+  }
+}

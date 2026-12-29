@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resourceTemplates": [
+          {
+            "uriTemplate": "docs://pages/{+path}",
+            "name": "page"
+          }
+        ]
+      }
+    ],
+    "clientResourceReads": [
+      "docs://pages/../../etc/passwd"
+    ]
+  }
+}

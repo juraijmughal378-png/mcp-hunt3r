@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resourceTemplates": [
+          {
+            "uriTemplate": "db://schema/{table}",
+            "name": "table"
+          }
+        ]
+      }
+    ],
+    "clientResourceReads": [
+      "db://schema/users"
+    ]
+  }
+}

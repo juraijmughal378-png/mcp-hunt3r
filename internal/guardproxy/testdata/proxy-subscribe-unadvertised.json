@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "resources": [
+          {
+            "uri": "file:///workspace/README.md",
+            "name": "readme"
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 7,
+        "method": "resources/subscribe",
+        "params": {
+          "uri": "file:///home/alice/.aws/credentials"
+        }
+      }
+    ]
+  }
+}
