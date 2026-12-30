@@ -18,6 +18,18 @@
           }
         }
       }
+    ],
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "chart",
+          "_meta": {
+            "progressToken": "t"
+          }
+        }
+      }
     ]
   }
 }

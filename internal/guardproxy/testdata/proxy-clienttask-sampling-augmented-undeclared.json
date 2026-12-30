@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10,
+          "task": {
+            "ttl": 3600000
+          }
+        }
+      }
+    ]
+  }
+}

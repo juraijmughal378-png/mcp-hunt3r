@@ -1,0 +1,31 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "tasks/get",
+        "params": {
+          "taskId": 42
+        }
+      }
+    ]
+  }
+}

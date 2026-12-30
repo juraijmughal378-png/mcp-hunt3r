@@ -66,6 +66,24 @@ func (p *Proxy) InspectElicitationResult(id, result json.RawMessage) (guard.Deci
 	if !tracked {
 		return guard.Decision{}, false
 	}
+	// Task-augmented elicitation: the first answer is a
+	// CreateTaskResult handle, not the elicitation answer. The
+	// schema binding transfers to the taskId and is judged when
+	// the underlying ElicitResult arrives via tasks/result
+	// (NoteServerTaskRequest moves it to that request id).
+	if observations, ok := extractTaskRecords(result); ok {
+		for _, o := range observations {
+			if o.creation && o.record.TaskID != "" {
+				p.mu.Lock()
+				if p.elicitationSchemas == nil {
+					p.elicitationSchemas = map[string]json.RawMessage{}
+				}
+				p.elicitationSchemas["task:"+o.record.TaskID] = schemaRaw
+				p.mu.Unlock()
+				return guard.Decision{}, false
+			}
+		}
+	}
 	var findings []guard.Finding
 	add := func(sev, path, msg, evidence string) {
 		if len(findings) >= maxToolCallFindings {

@@ -1,0 +1,68 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 9,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10,
+          "task": {
+            "ttl": 60000
+          },
+          "_meta": {
+            "progressToken": "ct"
+          }
+        }
+      }
+    ],
+    "clientResultMessages": [
+      {
+        "id": 9,
+        "result": {
+          "task": {
+            "taskId": "8e0b1933-6c2d-4b49-9a5e-1234567890ab",
+            "status": "working",
+            "createdAt": "2026-12-30T00:00:00Z",
+            "lastUpdatedAt": "2026-12-30T00:00:01Z",
+            "ttl": 60000
+          }
+        }
+      }
+    ],
+    "clientNotificationsAfterResultMessages": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "ct",
+          "progress": 1
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "ct",
+          "progress": 2
+        }
+      }
+    ]
+  }
+}

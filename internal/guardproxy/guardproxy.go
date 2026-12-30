@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/surface"
@@ -59,6 +60,10 @@ type Proxy struct {
 	// OnClientCap, when set, receives findings for every inspected
 	// server-initiated request (allowed or blocked).
 	OnClientCap func(method string, findings []guard.Finding)
+	// Now supplies the wall clock for task ttl-expiry judging;
+	// nil means time.Now, a zero return disables wall-clock
+	// judging (deterministic benchmark fixtures).
+	Now func() time.Time
 
 	mu           sync.Mutex
 	caps         ClientCaps
@@ -67,10 +72,12 @@ type Proxy struct {
 	logMessages  int
 	logSevere    int
 	// Notification integrity state (progress/list_changed/updated).
-	progressTokens       map[string]float64
-	progressSeen         map[string]float64
+	progressActive       map[string]bool
+	progressStates       map[string]*progressState
 	progressDup          map[string]bool
-	progressCount        int
+	progressCounts       map[string]int
+	progressTaskTokens   map[string]string
+	progressOverflow     bool
 	listChangedCount     int
 	resourceUpdatedCount int
 	// Advertised resource inventory learned from resources/list and
@@ -124,6 +131,29 @@ type Proxy struct {
 	elicitationSchemas map[string]json.RawMessage
 	answeredServerIDs  map[string]bool
 	idsReset           bool
+	// Request-ID lifecycle memory (requestid.go).
+	clientReqs        map[string]*requestRecord
+	serverReqs        map[string]*requestRecord
+	progressOwners    map[string]progressOwner
+	negotiatedVersion string
+	sessionStartSeen  bool
+	requestIDsReset   bool
+	dupDropKey        string
+	dupDropDir        string
+	// Task lifecycle memory (tasklifecycle.go).
+	taskStates          map[string]*taskState
+	pendingTaskRequests map[string]pendingTaskRequest
+	taskOverflow        bool
+	// Client-hosted task namespace (clienttasks.go): separate
+	// lifecycle map, server->client pending bindings, augmented-
+	// request tracking and unknown-id probe counting.
+	clientTaskStates          map[string]*taskState
+	pendingServerTaskRequests map[string]pendingTaskRequest
+	pendingAugmentedRequests  map[string]bool
+	clientTaskOverflow        bool
+	serverUnknownTaskIDs      map[string]bool
+	taskSalt                  []byte
+	taskSaltOnce              sync.Once
 }
 
 // ForwardClient reads client->server lines from in, writes allowed
@@ -134,7 +164,7 @@ type Proxy struct {
 // of blocked messages.
 func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 	blocked := 0
-	err := scanLines(in, func(line []byte) error {
+	handle := func(line []byte) error {
 		if isBatch(line) {
 			// JSON-RPC batching was removed from MCP; a batch frame is
 			// protocol abuse that can smuggle an uninspected call.
@@ -167,12 +197,22 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 		}
 		if json.Unmarshal(line, &msg) == nil {
 			if msg.Method != "" && len(msg.ID) > 0 {
-				p.NoteClientRequestID(msg.ID, msg.Method)
-				p.NoteClientRequest(msg.Params)
+				if dec, ok := p.InspectClientRequestID(msg.ID, msg.Method, msg.Params); ok {
+					p.reportClientCap("request id (client)", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						// Drop without answering: an error carrying
+						// this id would bind to the first, still
+						// in-flight request.
+						return nil
+					}
+				}
+				p.NoteClientTaskRequest(msg.ID, msg.Method, msg.Params)
+				p.NoteClientRequestProgress(msg.ID, msg.Params)
 				p.NoteClientRequestMeta(msg.Params)
 			}
 			if msg.Method != "" && len(msg.ID) == 0 {
-				if dec, ok := p.InspectClientNotification(msg.Method); ok {
+				if dec, ok := p.InspectClientNotificationParams(msg.Method, msg.Params); ok {
 					p.reportClientCap("wrong-direction (client)", dec.Findings)
 					if !dec.Allow {
 						blocked++
@@ -302,6 +342,16 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				if dec, ok := p.InspectElicitationResult(msg.ID, msg.Result); ok {
 					p.reportClientCap("elicitation result", dec.Findings)
 				}
+				if len(msg.Error) > 0 {
+					p.InspectClientTaskError(msg.ID, msg.Error)
+				}
+				if dec, ok := p.InspectClientTaskResultFor(msg.ID, msg.Result); ok {
+					p.reportClientCap("client task result", dec.Findings)
+					if !dec.Allow {
+						blocked++
+						return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+					}
+				}
 				if dec, ok := p.InspectRootsResult(msg.Result); ok && !dec.Allow {
 					blocked++
 					p.reportClientCap("roots/list result", dec.Findings)
@@ -312,6 +362,21 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 			}
 		}
 		return writeLine(out, line)
+	}
+	err := scanLines(in, func(line []byte) error {
+		before := blocked
+		err := handle(line)
+		if blocked > before {
+			// A request the guard itself answered/refused is
+			// answered, not in flight — unless it was a duplicate
+			// in-flight id dropped without an answer, where the
+			// original request still owns the id.
+			var msg rpcMessage
+			if json.Unmarshal(line, &msg) == nil && msg.Method != "" && len(msg.ID) > 0 && !p.duplicateIDDropped(msg.ID, "client") {
+				p.MarkClientRequestAnswered(msg.ID)
+			}
+		}
+		return err
 	})
 	return blocked, err
 }
@@ -326,7 +391,7 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 // Blocked results are replaced with an error carrying the same id.
 func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func(id string) string) (int, error) {
 	blocked := 0
-	err := scanLines(in, func(line []byte) error {
+	handle := func(line []byte) error {
 		if isBatch(line) {
 			if p.Guard.Policy.FailClosed {
 				blocked++
@@ -374,7 +439,14 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				}
 				return writeLine(out, line)
 			}
-			p.NoteServerRequestID(msg.ID)
+			if dec, ok := p.InspectServerRequestID(msg.ID, msg.Method, msg.Params); ok {
+				p.reportClientCap("request id (server)", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return nil // duplicate in-flight id: drop, never answer on the shared id
+				}
+			}
+			p.NoteServerTaskRequest(msg.ID, msg.Method, msg.Params)
 			if msg.Method == "elicitation/create" {
 				p.NoteElicitationRequest(msg.ID, msg.Params)
 			}
@@ -393,10 +465,12 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 		// Error objects are model-visible text: -32042 elicitation
 		// payloads and every other error's message/data are inspected.
 		if len(msg.Error) > 0 && len(msg.ID) > 0 {
-			if dec, ok := p.InspectServerResponseID(msg.ID); ok && !dec.Allow {
-				blocked++
+			if dec, ok := p.InspectServerResponseID(msg.ID); ok {
 				p.reportClientCap("response id (server)", dec.Findings)
-				return nil // duplicate answer never reaches the client
+				if !dec.Allow {
+					blocked++
+					return nil // duplicate answer never reaches the client
+				}
 			}
 			if len(msg.Result) > 0 {
 				dec := p.InspectResultAndError()
@@ -404,6 +478,7 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				p.reportClientCap("result+error", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
+			p.InspectTaskError(msg.ID, msg.Error)
 			if dec, ok := p.InspectMethodNotFound(msg.ID, msg.Error); ok {
 				p.reportClientCap("method not found", dec.Findings)
 			}
@@ -471,7 +546,7 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				p.reportClientCap("result meta", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
-			if dec, ok := p.InspectTaskResult(msg.Result); ok && !dec.Allow {
+			if dec, ok := p.InspectTaskResultFor(msg.ID, msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("task result", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
@@ -518,6 +593,21 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			}
 		}
 		return writeLine(out, line)
+	}
+	err := scanLines(in, func(line []byte) error {
+		before := blocked
+		err := handle(line)
+		if blocked > before {
+			// A request the guard itself answered/refused is
+			// answered, not in flight — unless it was a duplicate
+			// in-flight id dropped without an answer, where the
+			// original request still owns the id.
+			var msg rpcMessage
+			if json.Unmarshal(line, &msg) == nil && msg.Method != "" && len(msg.ID) > 0 && !p.duplicateIDDropped(msg.ID, "server") {
+				p.MarkServerRequestAnswered(msg.ID)
+			}
+		}
+		return err
 	})
 	return blocked, err
 }

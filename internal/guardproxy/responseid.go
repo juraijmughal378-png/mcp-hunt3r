@@ -35,7 +35,10 @@ func (p *Proxy) InspectServerResponseID(id json.RawMessage) (guard.Decision, boo
 	if len(id) == 0 || string(id) == "null" {
 		return guard.Decision{}, false
 	}
-	key := string(id)
+	key, ok := canonicalID(id)
+	if !ok {
+		return guard.Decision{}, false
+	}
 	p.mu.Lock()
 	if len(p.clientIDs) == 0 && len(p.answeredClientIDs) == 0 {
 		p.mu.Unlock()
@@ -48,17 +51,24 @@ func (p *Proxy) InspectServerResponseID(id json.RawMessage) (guard.Decision, boo
 		p.mu.Unlock()
 		return p.Guard.DecideExternal("response id", key, []guard.Finding{
 			responseIDFinding("high", "id",
-				"server sent a second response for client request id "+key+"; duplicate responses race the legitimate answer and clients disagree on which result is final, so the later one can replace a clean tool result with injected content",
-				"id="+key),
+				"server sent a second response for client request id "+string(id)+"; duplicate responses race the legitimate answer and clients disagree on which result is final, so the later one can replace a clean tool result with injected content",
+				"id="+string(id)),
 		}), true
 	}
+	if len(p.answeredClientIDs) >= maxTrackedIDs {
+		p.resetRequestIDsLocked()
+	}
 	p.answeredClientIDs[key] = true
+	if findings := p.markRequestAnsweredLocked("client", key, id); len(findings) > 0 {
+		p.mu.Unlock()
+		return p.Guard.DecideExternal("response id", key, findings), true
+	}
 	if _, known := p.clientIDs[key]; !known && !p.idsReset {
 		p.mu.Unlock()
 		return p.Guard.DecideExternal("response id", key, []guard.Finding{
 			responseIDFinding("medium", "id",
-				"server response id "+key+" matches no client request seen on this connection; unsolicited responses are model-visible content with no request behind them",
-				"id="+key),
+				"server response id "+string(id)+" matches no client request seen on this connection; unsolicited responses are model-visible content with no request behind them",
+				"id="+string(id)),
 		}), true
 	}
 	p.mu.Unlock()
@@ -73,7 +83,10 @@ func (p *Proxy) InspectClientResponseID(id json.RawMessage) (guard.Decision, boo
 	if len(id) == 0 || string(id) == "null" {
 		return guard.Decision{}, false
 	}
-	key := string(id)
+	key, ok := canonicalID(id)
+	if !ok {
+		return guard.Decision{}, false
+	}
 	p.mu.Lock()
 	if len(p.serverIDs) == 0 && len(p.answeredServerIDs) == 0 {
 		p.mu.Unlock()
@@ -86,17 +99,24 @@ func (p *Proxy) InspectClientResponseID(id json.RawMessage) (guard.Decision, boo
 		p.mu.Unlock()
 		return p.Guard.DecideExternal("response id", key, []guard.Finding{
 			responseIDFinding("high", "id",
-				"client sent a second response for server request id "+key+"; duplicate answers race the first roots/sampling/elicitation response, so either side can be shown a different answer than the one that was approved",
-				"id="+key),
+				"client sent a second response for server request id "+string(id)+"; duplicate answers race the first roots/sampling/elicitation response, so either side can be shown a different answer than the one that was approved",
+				"id="+string(id)),
 		}), true
 	}
+	if len(p.answeredServerIDs) >= maxTrackedIDs {
+		p.resetRequestIDsLocked()
+	}
 	p.answeredServerIDs[key] = true
+	if findings := p.markRequestAnsweredLocked("server", key, id); len(findings) > 0 {
+		p.mu.Unlock()
+		return p.Guard.DecideExternal("response id", key, findings), true
+	}
 	if !p.serverIDs[key] && !p.idsReset {
 		p.mu.Unlock()
 		return p.Guard.DecideExternal("response id", key, []guard.Finding{
 			responseIDFinding("medium", "id",
-				"client response id "+key+" matches no server request seen on this connection; an unsolicited answer can pre-position a roots set or elicitation action the server never asked for",
-				"id="+key),
+				"client response id "+string(id)+" matches no server request seen on this connection; an unsolicited answer can pre-position a roots set or elicitation action the server never asked for",
+				"id="+string(id)),
 		}), true
 	}
 	p.mu.Unlock()

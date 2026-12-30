@@ -136,6 +136,7 @@ func (p *Proxy) extensionMetaFindings(method string, params json.RawMessage) []g
 		// ui/tasks declaration keys are listing metadata, not live
 		// unnegotiated behaviour.
 		if name == "ui" || name == "tasks" || name == "serverInfo" ||
+			name == "related-task" ||
 			name == "clientCapabilities" || name == "protocolVersion" {
 			continue
 		}

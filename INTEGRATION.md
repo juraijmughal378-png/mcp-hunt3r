@@ -289,3 +289,62 @@ remains the frozen hashed corpus-516 snapshot (88/516) per
 docs/COMPARISON.md — not regenerated; Cisco still not installed/run,
 nothing sent anywhere. File batch held for the next consolidated
 milestone on the owner's word; no push/tag.
+
+## Update 2026-12-29 (task-lifecycle session)
+
+The guard proxy tracks server-hosted taskIds across create/get/
+list/status/result/cancel (MCP-GUARD-TASK-LIFECYCLE): terminal
+regression and creation reuse block high (stale snapshots and
+post-expiry recycling excepted), answer substitution blocks, and
+backwards lastUpdatedAt / past-ttl serving / flapping / missing
+related-task metadata report only. Evidence carries a salted
+hash prefix, never the taskId. Corpus 649 labelled cases,
+precision/recall/F1 1.000 on own labels. Cisco comparison input
+remains the frozen hashed corpus-516 snapshot (88/516) per
+docs/COMPARISON.md — not regenerated; Cisco still not installed/run,
+nothing sent anywhere. File batch held for the next consolidated
+milestone on the owner's word; no push/tag.
+
+## Update 2026-12-30 (client-hosted task session)
+
+The guard proxy tracks client-hosted tasks in their own namespace
+(MCP-GUARD-CLIENT-TASK + per-namespace MCP-GUARD-TASK-LIFECYCLE):
+a server may task-augment only declared sampling/elicitation and
+use tasks/list|cancel only when declared, enumeration of
+never-issued client taskIds reports then blocks, and client
+answers bind to server task requests like server answers do.
+Corpus 676 labelled cases, precision/recall/F1 1.000 on own
+labels. Cisco comparison input remains the frozen hashed
+corpus-516 snapshot (88/516) per docs/COMPARISON.md — not
+regenerated; Cisco still not installed/run, nothing sent
+anywhere. File batch held for the next consolidated milestone on
+the owner's word; no push/tag.
+
+## Update 2026-12-30 (request-ID lifecycle session)
+
+The guard proxy tracks request ids per direction through
+issued/answered/cancelled (MCP-GUARD-REQUEST-ID): in-flight reuse
+blocks high and is dropped unanswered, reuse after answer/cancel
+reports only on negotiated 2025-11-25 and earlier, results and
+progress for cancelled ids report only, and cancellation is
+judged in both directions. Corpus 706 labelled cases,
+precision/recall/F1 1.000 on own labels. Cisco comparison input
+remains the frozen hashed corpus-516 snapshot (88/516) per
+docs/COMPARISON.md — not regenerated; Cisco still not installed/run,
+nothing sent anywhere. File batch held for the next consolidated
+milestone on the owner's word; no push/tag.
+
+## Update 2026-12-30 (progress-token lifecycle session)
+
+Progress tokens are bound per direction (MCP-PROGRESS-ABUSE):
+never-issued tokens drop when the session was observed from
+initialize (report-only/clean mid-session), equal/regressing
+progress drops without lowering the watermark, first
+post-terminal progress reports and repeated drops, client
+progress is judged symmetrically, and task-augmented tokens live
+until terminal task status. Evidence carries a hash prefix only.
+Corpus 728 labelled cases, precision/recall/F1 1.000 on own
+labels. Cisco comparison input remains the frozen hashed
+corpus-516 snapshot (88/516), not regenerated; Cisco still not
+installed/run, nothing sent anywhere. File batch held for the
+next consolidated milestone on the owner's word; no push/tag.

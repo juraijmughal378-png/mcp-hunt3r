@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"time"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/authprobe"
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/config"
@@ -61,13 +62,24 @@ type proxyFixture struct {
 		// notifications/initialized; "none" = no initialize seen.
 		Lifecycle           string         `json:"lifecycle,omitempty"`
 		ClientNotifications []proxyMessage `json:"clientNotifications,omitempty"`
-		StripCaps           []string       `json:"stripCaps,omitempty"`
-		DeclaredRoots       []surface.Root `json:"declaredRoots,omitempty"`
-		MaxElicitations     int            `json:"maxElicitations,omitempty"`
-		MaxSamplingRequests int            `json:"maxSamplingRequests,omitempty"`
-		ServerRequests      []proxyMessage `json:"serverRequests,omitempty"`
-		ClientRequests      []proxyMessage `json:"clientRequests,omitempty"`
-		Notifications       []proxyMessage `json:"notifications,omitempty"`
+		// ClientNotificationsAfterResults express client creation ->
+		// status-notification order (client-hosted tasks).
+		ClientNotificationsAfterResults []proxyMessage `json:"clientNotificationsAfterResults,omitempty"`
+		StripCaps                       []string       `json:"stripCaps,omitempty"`
+		DeclaredRoots                   []surface.Root `json:"declaredRoots,omitempty"`
+		MaxElicitations                 int            `json:"maxElicitations,omitempty"`
+		MaxSamplingRequests             int            `json:"maxSamplingRequests,omitempty"`
+		ServerRequests                  []proxyMessage `json:"serverRequests,omitempty"`
+		ClientRequests                  []proxyMessage `json:"clientRequests,omitempty"`
+		// RequestsAfterResults express answer -> id-reuse order.
+		ClientRequestsAfterResults []proxyMessage `json:"clientRequestsAfterResults,omitempty"`
+		ServerRequestsAfterResults []proxyMessage `json:"serverRequestsAfterResults,omitempty"`
+		// ProtocolVersion pins the negotiated era (request-id reuse
+		// is session-lifetime on 2025-11-25 and earlier).
+		ProtocolVersion                        string         `json:"protocolVersion,omitempty"`
+		NotificationsAfterResultMessages       []proxyMessage `json:"notificationsAfterResultMessages,omitempty"`
+		ClientNotificationsAfterResultMessages []proxyMessage `json:"clientNotificationsAfterResultMessages,omitempty"`
+		Notifications                          []proxyMessage `json:"notifications,omitempty"`
 		// NotificationsAfterResults express list -> list_changed
 		// order, which the grouped envelope otherwise cannot.
 		NotificationsAfterResults []proxyMessage    `json:"notificationsAfterResults,omitempty"`
@@ -76,7 +88,17 @@ type proxyFixture struct {
 			ID     json.RawMessage `json:"id"`
 			Result json.RawMessage `json:"result"`
 		} `json:"clientResultMessages,omitempty"`
-		ServerResults       []json.RawMessage `json:"serverResults,omitempty"`
+		ServerResults []json.RawMessage `json:"serverResults,omitempty"`
+		// ServerResultMessages answer specific client requests by
+		// id (tasks/get|result|cancel binding), processed after
+		// ServerResults so creation state exists.
+		ServerResultMessages []struct {
+			ID     json.RawMessage `json:"id"`
+			Result json.RawMessage `json:"result"`
+		} `json:"serverResultMessages,omitempty"`
+		// Now pins the proxy wall clock (task ttl expiry); empty
+		// disables wall-clock judging for determinism.
+		Now                 string            `json:"now,omitempty"`
 		ServerErrors        []json.RawMessage `json:"serverErrors,omitempty"`
 		ServerResponseIDs   []json.RawMessage `json:"serverResponseIds,omitempty"`
 		ClientResourceReads []string          `json:"clientResourceReads,omitempty"`
@@ -265,10 +287,16 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			proxy := &guardproxy.Proxy{
 				Guard:               guard.New(guard.Policy{FailClosed: true}),
+				Now:                 func() time.Time { return time.Time{} },
 				DeclaredRoots:       fx.Proxy.DeclaredRoots,
 				StripCaps:           fx.Proxy.StripCaps,
 				MaxElicitations:     fx.Proxy.MaxElicitations,
 				MaxSamplingRequests: fx.Proxy.MaxSamplingRequests,
+			}
+			if fx.Proxy.Now != "" {
+				if pinned, err := time.Parse(time.RFC3339, fx.Proxy.Now); err == nil {
+					proxy.Now = func() time.Time { return pinned }
+				}
 			}
 			if len(fx.Proxy.Capabilities) > 0 {
 				init, _ := json.Marshal(map[string]any{
@@ -283,6 +311,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				default:
 					proxy.MarkOperational()
 				}
+			}
+			if fx.Proxy.ProtocolVersion != "" {
+				proxy.NoteNegotiatedVersion(fx.Proxy.ProtocolVersion)
 			}
 			collect := func(dec guard.Decision, ok bool) {
 				if ok {
@@ -303,8 +334,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				if len(retry.RequestState) > 0 || len(retry.InputResponses) > 0 {
 					continue
 				}
-				proxy.NoteClientRequestID(m.ID, m.Method)
-				proxy.NoteClientRequest(m.Params)
+				collect(proxy.InspectClientRequestID(m.ID, m.Method, m.Params))
+				proxy.NoteClientTaskRequest(m.ID, m.Method, m.Params)
+				proxy.NoteClientRequestProgress(m.ID, m.Params)
 				if m.Method == "resources/subscribe" || m.Method == "resources/unsubscribe" {
 					proxy.NoteClientSubscription(m.Method, m.Params)
 				}
@@ -330,7 +362,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 				proxy.NoteServerCapabilities(r)
 			}
 			for _, m := range fx.Proxy.ServerRequests {
-				proxy.NoteServerRequestID(m.ID)
+				collect(proxy.InspectServerRequestID(m.ID, m.Method, m.Params))
+				proxy.NoteServerTaskRequest(m.ID, m.Method, m.Params)
 				if m.Method == "elicitation/create" {
 					proxy.NoteElicitationRequest(m.ID, m.Params)
 				}
@@ -341,13 +374,27 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, m := range fx.Proxy.ClientNotifications {
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
-				collect(proxy.InspectClientNotification(m.Method))
+				collect(proxy.InspectClientNotificationParams(m.Method, m.Params))
 			}
 			for _, r := range fx.Proxy.ClientResults {
 				collect(proxy.InspectRootsResult(r))
+				collect(proxy.InspectClientTaskResult(r))
+			}
+			for _, m := range fx.Proxy.ClientNotificationsAfterResults {
+				collect(proxy.InspectClientNotificationParams(m.Method, m.Params))
 			}
 			for _, m := range fx.Proxy.ClientResultMessages {
+				collect(proxy.InspectClientResponseID(m.ID))
 				collect(proxy.InspectElicitationResult(m.ID, m.Result))
+				collect(proxy.InspectClientTaskResultFor(m.ID, m.Result))
+			}
+			for _, m := range fx.Proxy.ServerRequestsAfterResults {
+				collect(proxy.InspectServerRequestID(m.ID, m.Method, m.Params))
+				proxy.NoteServerTaskRequest(m.ID, m.Method, m.Params)
+				if m.Method == "elicitation/create" {
+					proxy.NoteElicitationRequest(m.ID, m.Params)
+				}
+				collect(proxy.InspectServerRequest(m.Method, m.Params))
 			}
 			for _, r := range fx.Proxy.ServerResults {
 				for _, f := range surface.ScanDuplicateKeys("", r) {
@@ -374,6 +421,14 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, m := range fx.Proxy.NotificationsAfterResults {
 				collect(proxy.InspectNotification(m.Method, m.Params))
+			}
+			for _, m := range fx.Proxy.ServerResultMessages {
+				collect(proxy.InspectServerResponseID(m.ID))
+				collect(proxy.InspectTaskResultFor(m.ID, m.Result))
+				collect(proxy.Guard.InspectResult("", guardproxy.ResultText(m.Result)), true)
+				for _, f := range surface.ScanResultContent("", m.Result) {
+					rulesFound[f.RuleID] = true
+				}
 			}
 			// Client requests run after server results so an MRTR
 			// retry is judged against the state the server issued.
@@ -403,6 +458,29 @@ func Run(c Corpus, root string) (Corpus, error) {
 					collect(proxy.InspectToolCall(m.Params), true)
 				}
 			}
+			for _, m := range fx.Proxy.ClientRequestsAfterResults {
+				collect(proxy.InspectClientRequestID(m.ID, m.Method, m.Params))
+				proxy.NoteClientTaskRequest(m.ID, m.Method, m.Params)
+				proxy.NoteClientRequestProgress(m.ID, m.Params)
+				proxy.NoteClientRequestMeta(m.Params)
+				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
+				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
+				if m.Method == "tools/call" {
+					var params struct {
+						Name      string          `json:"name"`
+						Arguments json.RawMessage `json:"arguments"`
+					}
+					_ = json.Unmarshal(m.Params, &params)
+					collect(proxy.Guard.InspectCall(params.Name, params.Arguments), true)
+					collect(proxy.InspectToolCall(m.Params), true)
+				}
+			}
+			for _, m := range fx.Proxy.NotificationsAfterResultMessages {
+				collect(proxy.InspectNotification(m.Method, m.Params))
+			}
+			for _, m := range fx.Proxy.ClientNotificationsAfterResultMessages {
+				collect(proxy.InspectClientNotificationParams(m.Method, m.Params))
+			}
 			for _, uri := range fx.Proxy.ClientResourceReads {
 				collect(proxy.Guard.InspectResourceRead(uri), true)
 				collect(proxy.InspectAdvertisedResource(uri), true)
@@ -429,6 +507,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 					ID json.RawMessage `json:"id"`
 				}
 				_ = json.Unmarshal(e, &errID)
+				collect(proxy.InspectServerResponseID(errID.ID))
 				collect(proxy.InspectMethodNotFound(errID.ID, e))
 				collect(proxy.InspectVersionError(e))
 				collect(proxy.InspectElicitationError(e))

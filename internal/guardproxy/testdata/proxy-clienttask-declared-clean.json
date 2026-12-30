@@ -1,0 +1,66 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 1,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10,
+          "task": {
+            "ttl": 3600000
+          }
+        }
+      },
+      {
+        "id": 2,
+        "method": "elicitation/create",
+        "params": {
+          "message": "hi",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "task": {}
+        }
+      },
+      {
+        "id": 3,
+        "method": "tasks/list",
+        "params": {}
+      },
+      {
+        "id": 4,
+        "method": "tasks/cancel",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-0123456789ab"
+        }
+      },
+      {
+        "id": 5,
+        "method": "tasks/get",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-0123456789ab"
+        }
+      }
+    ]
+  }
+}

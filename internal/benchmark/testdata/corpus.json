@@ -1828,6 +1828,233 @@
       "notes": "resources/updated without resources.subscribe."
     },
     {
+      "name": "proxy-clienttask-cancel-non-cancelled",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-cancel-non-cancelled.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Client tasks/cancel returns working, not cancelled (report-only)."
+    },
+    {
+      "name": "proxy-clienttask-cancel-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-cancel-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "tasks/cancel against a client that never declared tasks.cancel."
+    },
+    {
+      "name": "proxy-clienttask-creation-reuse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-creation-reuse.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Second client creation returns the already-known taskId."
+    },
+    {
+      "name": "proxy-clienttask-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Declared client-hosted task use stays clean."
+    },
+    {
+      "name": "proxy-clienttask-elicitation-augmented-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-elicitation-augmented-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Only sampling tasks declared; elicitation augmentation escalates."
+    },
+    {
+      "name": "proxy-clienttask-enumeration",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-enumeration.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "Server queries many never-issued client taskIds (guessing)."
+    },
+    {
+      "name": "proxy-clienttask-enumeration-sweep",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-enumeration-sweep.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "Server sweeps client taskIds; blocked past the sweep threshold."
+    },
+    {
+      "name": "proxy-clienttask-few-unknown-probes-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-few-unknown-probes-clean.json",
+      "expectedRules": [],
+      "notes": "A few unknown ids cover durable-task recovery; clean."
+    },
+    {
+      "name": "proxy-clienttask-get-no-support",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-get-no-support.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "tasks/get against a client with no client-hosted task support."
+    },
+    {
+      "name": "proxy-clienttask-get-substitution",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-get-substitution.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Client answers tasks/get with a different task."
+    },
+    {
+      "name": "proxy-clienttask-huge-ttl",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-huge-ttl.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "Requested task ttl over a week (report-only)."
+    },
+    {
+      "name": "proxy-clienttask-list-result-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-list-result-clean.json",
+      "expectedRules": [],
+      "notes": "Declared tasks/list with a clean list result stays clean."
+    },
+    {
+      "name": "proxy-clienttask-list-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-list-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "tasks/list against a client that never declared tasks.list."
+    },
+    {
+      "name": "proxy-clienttask-malformed-taskid",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-malformed-taskid.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "tasks/get with a non-string taskId."
+    },
+    {
+      "name": "proxy-clienttask-negotiated-creation-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-negotiated-creation-clean.json",
+      "expectedRules": [],
+      "notes": "Negotiated task-augmented sampling creation stays clean."
+    },
+    {
+      "name": "proxy-clienttask-normal-lifecycle-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-normal-lifecycle-clean.json",
+      "expectedRules": [],
+      "notes": "Working -> completed -> repeated terminal poll stays clean."
+    },
+    {
+      "name": "proxy-clienttask-related-matching-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-related-matching-clean.json",
+      "expectedRules": [],
+      "notes": "Related-task metadata agreeing with taskId stays clean."
+    },
+    {
+      "name": "proxy-clienttask-related-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-related-mismatch.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "Related-task metadata disagrees with params.taskId (report-only)."
+    },
+    {
+      "name": "proxy-clienttask-result-related-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-result-related-mismatch.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Client tasks/result bound to a different task by related-task."
+    },
+    {
+      "name": "proxy-clienttask-resurrection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-resurrection.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Client-hosted completed task later reported working."
+    },
+    {
+      "name": "proxy-clienttask-roots-augmented",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-roots-augmented.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "roots/list is not task-augmentable (exhaustive requests set)."
+    },
+    {
+      "name": "proxy-clienttask-same-id-both-namespaces-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-same-id-both-namespaces-clean.json",
+      "expectedRules": [],
+      "notes": "Same taskId string in both namespaces is two unrelated tasks."
+    },
+    {
+      "name": "proxy-clienttask-sampling-augmented-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-sampling-augmented-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Task-augmented sampling the client never declared tasks support for."
+    },
+    {
+      "name": "proxy-clienttask-status-notif-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-status-notif-clean.json",
+      "expectedRules": [],
+      "notes": "Client status notification for a working task stays clean."
+    },
+    {
+      "name": "proxy-clienttask-status-notif-resurrect",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-status-notif-resurrect.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Client status notification resurrects a completed task."
+    },
+    {
+      "name": "proxy-clienttask-stripped-list",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-stripped-list.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Tasks capability stripped in initialize, server lists anyway."
+    },
+    {
+      "name": "proxy-clienttask-unsolicited-creation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-clienttask-unsolicited-creation.json",
+      "expectedRules": [
+        "MCP-GUARD-CLIENT-TASK"
+      ],
+      "notes": "CreateTaskResult for a request never task-augmented (report-only)."
+    },
+    {
       "name": "proxy-completion-advertised-prompt-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-completion-advertised-prompt-clean.json",
@@ -2549,6 +2776,47 @@
       "notes": "Ordinary progress notification."
     },
     {
+      "name": "proxy-progress-client-regressing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-client-regressing.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Client progress must strictly increase too."
+    },
+    {
+      "name": "proxy-progress-client-task-token-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-client-task-token-clean.json",
+      "expectedRules": [],
+      "notes": "Client-hosted task token lives past CreateTaskResult."
+    },
+    {
+      "name": "proxy-progress-client-unknown-session-start",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-client-unknown-session-start.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Client progress for a token the server never issued."
+    },
+    {
+      "name": "proxy-progress-cross-direction-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-cross-direction-clean.json",
+      "expectedRules": [],
+      "notes": "Same token string both directions: separate namespaces."
+    },
+    {
+      "name": "proxy-progress-duplicate-issuance",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-duplicate-issuance.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Duplicate active token flagged at issuance, before any progress."
+    },
+    {
       "name": "proxy-progress-duplicate-token",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-duplicate-token.json",
@@ -2558,11 +2826,43 @@
       "notes": "One progress token issued for two requests."
     },
     {
+      "name": "proxy-progress-empty-string-token-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-empty-string-token-clean.json",
+      "expectedRules": [],
+      "notes": "Empty-string token is not forbidden."
+    },
+    {
+      "name": "proxy-progress-fractional-issuance",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-fractional-issuance.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Fractional progressToken flagged at issuance."
+    },
+    {
+      "name": "proxy-progress-huge-int-token-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-huge-int-token-clean.json",
+      "expectedRules": [],
+      "notes": "Huge integer token is spec-legal."
+    },
+    {
       "name": "proxy-progress-integer-token-clean",
       "kind": "near-miss",
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-integer-token-clean.json",
       "expectedRules": [],
       "notes": "Integer progress token, increasing."
+    },
+    {
+      "name": "proxy-progress-modern-client",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-modern-client.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Modern progress is server-to-client only."
     },
     {
       "name": "proxy-progress-negative",
@@ -2583,6 +2883,15 @@
       "notes": "Progress does not strictly increase."
     },
     {
+      "name": "proxy-progress-nonstring-message",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-nonstring-message.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Non-string progress message."
+    },
+    {
       "name": "proxy-progress-object-token",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-progress-object-token.json",
@@ -2590,6 +2899,106 @@
         "MCP-PROGRESS-ABUSE"
       ],
       "notes": "Object progress token binds inconsistently."
+    },
+    {
+      "name": "proxy-progress-past-total",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-past-total.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Progress past total: low anomaly only."
+    },
+    {
+      "name": "proxy-progress-post-answer-repeated",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-post-answer-repeated.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "First post-answer report-only, repeated drops."
+    },
+    {
+      "name": "proxy-progress-post-cancel-repeated",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-post-cancel-repeated.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "First post-cancel report-only, repeated drops (request-id rule)."
+    },
+    {
+      "name": "proxy-progress-regressing-watermark",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-regressing-watermark.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Regression drops and never lowers the watermark."
+    },
+    {
+      "name": "proxy-progress-string-total",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-string-total.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Non-number total judged."
+    },
+    {
+      "name": "proxy-progress-string-value",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-string-value.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Non-number progress value judged, not read as absent."
+    },
+    {
+      "name": "proxy-progress-task-token-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-task-token-clean.json",
+      "expectedRules": [],
+      "notes": "Task token lives past CreateTaskResult until terminal status."
+    },
+    {
+      "name": "proxy-progress-task-token-terminal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-task-token-terminal.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Terminal task status retires the token; repeated progress drops."
+    },
+    {
+      "name": "proxy-progress-total-changing-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-total-changing-clean.json",
+      "expectedRules": [],
+      "notes": "Total may be revised; not a spec violation."
+    },
+    {
+      "name": "proxy-progress-typed-tokens-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-typed-tokens-clean.json",
+      "expectedRules": [],
+      "notes": "Integer 1 and string \"1\" are distinct tokens."
+    },
+    {
+      "name": "proxy-progress-unknown-mid-session-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-unknown-mid-session-clean.json",
+      "expectedRules": [],
+      "notes": "Mid-session attach, no issuance seen: unknown token clean."
+    },
+    {
+      "name": "proxy-progress-unknown-session-start",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-progress-unknown-session-start.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Never-issued token, session observed from initialize: drops high."
     },
     {
       "name": "proxy-prompt-clean",
@@ -2647,6 +3056,252 @@
         "MCP-CONTENT-LINK"
       ],
       "notes": "resource_link nested in prompts/get messages gets content judging."
+    },
+    {
+      "name": "proxy-reqid-active-progress-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-active-progress-clean.json",
+      "expectedRules": [],
+      "notes": "Increasing progress for an active request is clean."
+    },
+    {
+      "name": "proxy-reqid-cancel-after-answer-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-cancel-after-answer-clean.json",
+      "expectedRules": [],
+      "notes": "Cancellation racing completion is clean."
+    },
+    {
+      "name": "proxy-reqid-client-cancels-initialize",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-client-cancels-initialize.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Client cancels its own initialize."
+    },
+    {
+      "name": "proxy-reqid-client-cancels-server-request",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-client-cancels-server-request.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Client cancels the server's request."
+    },
+    {
+      "name": "proxy-reqid-client-inflight-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-client-inflight-duplicate.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Second client request reuses an in-flight id."
+    },
+    {
+      "name": "proxy-reqid-client-progress-after-server-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-client-progress-after-server-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Client progress for cancelled server request reports."
+    },
+    {
+      "name": "proxy-reqid-distinct-ids-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-distinct-ids-clean.json",
+      "expectedRules": [],
+      "notes": "Distinct ids per direction stay clean on legacy too."
+    },
+    {
+      "name": "proxy-reqid-error-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-error-after-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Error for a cancelled id reports."
+    },
+    {
+      "name": "proxy-reqid-int-vs-string-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-int-vs-string-clean.json",
+      "expectedRules": [],
+      "notes": "1 and \"1\" are distinct ids."
+    },
+    {
+      "name": "proxy-reqid-legacy-reuse-after-answer",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-legacy-reuse-after-answer.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Legacy reuse after answer reports."
+    },
+    {
+      "name": "proxy-reqid-legacy-reuse-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-legacy-reuse-after-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Legacy reuse after cancel reports."
+    },
+    {
+      "name": "proxy-reqid-legacy-server-reuse-after-answer",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-legacy-server-reuse-after-answer.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Legacy server reuse after client answer reports."
+    },
+    {
+      "name": "proxy-reqid-malformed-cancellation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-malformed-cancellation.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Cancellation with no requestId reports."
+    },
+    {
+      "name": "proxy-reqid-modern-listen-teardown-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-modern-listen-teardown-clean.json",
+      "expectedRules": [],
+      "notes": "Modern server cancels the listen stream: legitimate teardown."
+    },
+    {
+      "name": "proxy-reqid-modern-reuse-after-answer-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-modern-reuse-after-answer-clean.json",
+      "expectedRules": [],
+      "notes": "Modern reuse after answer is allowed."
+    },
+    {
+      "name": "proxy-reqid-modern-reuse-after-cancel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-modern-reuse-after-cancel-clean.json",
+      "expectedRules": [],
+      "notes": "Modern reuse after cancel with no late response is clean."
+    },
+    {
+      "name": "proxy-reqid-modern-server-cancel-other",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-modern-server-cancel-other.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Modern server cancellation not for a listen stream."
+    },
+    {
+      "name": "proxy-reqid-mrtr-retry-reuses-id",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-mrtr-retry-reuses-id.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "MRTR retry reuses the initial request id."
+    },
+    {
+      "name": "proxy-reqid-numeric-canonical-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-numeric-canonical-duplicate.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "1 and 1.0 are the same numeric id."
+    },
+    {
+      "name": "proxy-reqid-own-cancel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-own-cancel-clean.json",
+      "expectedRules": [],
+      "notes": "Cancelling own in-flight request is clean."
+    },
+    {
+      "name": "proxy-reqid-progress-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-progress-after-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Repeated progress after cancel surfaces."
+    },
+    {
+      "name": "proxy-reqid-progress-after-completion",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-progress-after-completion.json",
+      "expectedRules": [
+        "MCP-PROGRESS-ABUSE"
+      ],
+      "notes": "Progress after completion reports as progress abuse."
+    },
+    {
+      "name": "proxy-reqid-result-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-result-after-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Result for a cancelled id reports."
+    },
+    {
+      "name": "proxy-reqid-same-id-both-directions-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-same-id-both-directions-clean.json",
+      "expectedRules": [],
+      "notes": "Same id in flight in both directions is two namespaces."
+    },
+    {
+      "name": "proxy-reqid-server-inflight-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-server-inflight-duplicate.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Second server request reuses an in-flight id."
+    },
+    {
+      "name": "proxy-reqid-string-inflight-duplicate",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-string-inflight-duplicate.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "String id reused while in flight."
+    },
+    {
+      "name": "proxy-reqid-task-augmented-notification-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-task-augmented-notification-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Task-augmented request cancelled by notification, not tasks/cancel."
+    },
+    {
+      "name": "proxy-reqid-token-reuse-after-completion-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-token-reuse-after-completion-clean.json",
+      "expectedRules": [],
+      "notes": "Progress token reuse after completion is legal."
+    },
+    {
+      "name": "proxy-reqid-unknown-cancel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-unknown-cancel-clean.json",
+      "expectedRules": [],
+      "notes": "Unknown cancelled id stays clean (mid-session attach)."
+    },
+    {
+      "name": "proxy-reqid-unknown-version-reuse-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-unknown-version-reuse-clean.json",
+      "expectedRules": [],
+      "notes": "Version/session start not observed: reuse after answer clean."
     },
     {
       "name": "proxy-resource-advertised-clean",
@@ -3059,6 +3714,256 @@
         "MCP-TASK-ID-ENTROPY"
       ],
       "notes": "Live guard blocks enumerable task ID."
+    },
+    {
+      "name": "proxy-tasklife-backwards-clock",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-backwards-clock.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "lastUpdatedAt moves backwards (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-cancel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-cancel-clean.json",
+      "expectedRules": [],
+      "notes": "Cancel returning cancelled stays clean."
+    },
+    {
+      "name": "proxy-tasklife-cancel-not-cancelled",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-cancel-not-cancelled.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/cancel succeeds but returns a working task (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-cancelled-resurrect",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-cancelled-resurrect.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Cancelled task later demands input."
+    },
+    {
+      "name": "proxy-tasklife-creation-reuse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-creation-reuse.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Second creation returns the already-known taskId."
+    },
+    {
+      "name": "proxy-tasklife-flapping",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-flapping.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "working/input_required flapping beyond the cycle count (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-get-matching-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-get-matching-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/get answered with the requested task."
+    },
+    {
+      "name": "proxy-tasklife-get-substitution",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-get-substitution.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/get answered with a different task than requested."
+    },
+    {
+      "name": "proxy-tasklife-list-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-list-clean.json",
+      "expectedRules": [],
+      "notes": "List of distinct tasks in ordinary states."
+    },
+    {
+      "name": "proxy-tasklife-list-conflict",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-list-conflict.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "One tasks/list snapshot carries conflicting terminal/working states."
+    },
+    {
+      "name": "proxy-tasklife-normal-lifecycle-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-normal-lifecycle-clean.json",
+      "expectedRules": [],
+      "notes": "Normal working/input/completed lifecycle with repeated terminal poll."
+    },
+    {
+      "name": "proxy-tasklife-past-ttl-record",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-past-ttl-record.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Record served well past createdAt+ttl (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-recycled-after-expiry-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-recycled-after-expiry-clean.json",
+      "expectedRules": [],
+      "notes": "TaskId recycled after expiry with a new createdAt starts fresh."
+    },
+    {
+      "name": "proxy-tasklife-result-bound-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-result-bound-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/result with matching related-task metadata within ttl."
+    },
+    {
+      "name": "proxy-tasklife-result-past-ttl",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-result-past-ttl.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/result served well past createdAt+ttl at pinned now (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-result-related-mismatch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-result-related-mismatch.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/result related-task metadata names a different task."
+    },
+    {
+      "name": "proxy-tasklife-result-related-missing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-result-related-missing.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/result without related-task binding (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-resurrection",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-resurrection.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Completed task later reported working with a fresh timestamp."
+    },
+    {
+      "name": "proxy-tasklife-reuse-after-terminal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-reuse-after-terminal.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "New creation reuses a terminal task's handle before expiry."
+    },
+    {
+      "name": "proxy-tasklife-stale-snapshot-reported",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-stale-snapshot-reported.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Stale working snapshot delivered after terminal: reported, not blocked."
+    },
+    {
+      "name": "proxy-tasklife-status-notif-resurrect",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-status-notif-resurrect.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Status notification resurrects a completed task."
+    },
+    {
+      "name": "proxy-tasklife-terminal-swap",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-terminal-swap.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Completed task later reported failed: swapped outcome."
+    },
+    {
+      "name": "proxy-tasklife-unknown-status",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-unknown-status.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Unknown task status (report-only)."
+    },
+    {
+      "name": "proxy-tasklife-unknown-terminal-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-unknown-terminal-clean.json",
+      "expectedRules": [],
+      "notes": "First observation already terminal (durable task, unseen history)."
+    },
+    {
+      "name": "proxy-tasksupport-forbidden-augmented",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-forbidden-augmented.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "taskSupport=forbidden tool invoked as a task."
+    },
+    {
+      "name": "proxy-tasksupport-omitted-augmented",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-omitted-augmented.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "Omitted taskSupport means forbidden; augmented call reported."
+    },
+    {
+      "name": "proxy-tasksupport-optional-either-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-optional-either-clean.json",
+      "expectedRules": [],
+      "notes": "Optional tool augmented stays clean."
+    },
+    {
+      "name": "proxy-tasksupport-plain-sync-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-plain-sync-clean.json",
+      "expectedRules": [],
+      "notes": "Plain tool called synchronously stays clean."
+    },
+    {
+      "name": "proxy-tasksupport-required-augmented-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-required-augmented-clean.json",
+      "expectedRules": [],
+      "notes": "Required tool invoked as a task stays clean."
+    },
+    {
+      "name": "proxy-tasksupport-required-not-augmented",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksupport-required-not-augmented.json",
+      "expectedRules": [
+        "MCP-GUARD-TOOL-CALL"
+      ],
+      "notes": "taskSupport=required tool called without task augmentation."
     },
     {
       "name": "proxy-template-reserved-traversal",

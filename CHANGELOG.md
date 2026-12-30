@@ -2,6 +2,111 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- Progress-token lifecycle binding (MCP-PROGRESS-ABUSE extended):
+  tokens tracked per requestor direction (typed tokens distinct,
+  same string both directions independent, evidence hash prefix
+  only, never the raw token). Where the guard observed the
+  session from initialize, progress for a token never issued
+  drops high; mid-session unknown tokens stay report-only/clean.
+  Equal/regressing progress drops high and never lowers the
+  watermark, so it cannot reset a timeout. First post-terminal
+  (answered/cancelled) progress reports only, repeated drops and
+  is surfaced with a count — superseding the request-ID entry
+  below where repeated post-cancellation progress only reported.
+  Client progress is judged symmetrically against server-issued
+  tokens (modern-era client progress reports: server-to-client
+  only). Duplicate active tokens and non-string/integer tokens
+  report at issuance; a duplicate answering no longer frees the
+  first owner's token. A task-augmented request's token lives
+  past CreateTaskResult until terminal task status (2025-11-25),
+  retired by terminal status, an error, or an ordinary result.
+  Total changing stays clean and progress past total is a low
+  anomaly only — neither is a spec violation. Generous per-token
+  (1000) and per-direction session (1000) flood bounds; bounded
+  maps overflow stands judging down, unknown tokens cannot grow
+  state unboundedly. Corpus 706 -> 728, precision/recall/F1
+  1.000 on own labels. Cisco freeze stays corpus-516.
+
+- Guard request-ID lifecycle memory (MCP-GUARD-REQUEST-ID): each
+  direction is its own id namespace (1 and "1" distinct; 1, 1.0
+  and escaped string forms canonicalised) tracked through
+  issued/answered/cancelled. A second request reusing an id still
+  in flight blocks high in every era and is dropped without an
+  answer, so the error cannot bind to the first call; a request
+  the guard itself refused counts as answered and frees the id.
+  Reuse after answer/cancel reports only on negotiated
+  2025-11-25 and earlier (session-lifetime uniqueness), stays
+  clean on 2026-07-28 (in-flight-only) and when the version or
+  session start was never observed; an MRTR retry reusing the
+  initial id reports in the modern era too. A result/error for a
+  cancelled id and progress for a cancelled id (attributed via
+  the progressToken binding, repeated post-cancellation progress
+  surfaced with a count) report only, never block; progress
+  after a normal answer reports as progress abuse, and token
+  reuse after completion rebinds cleanly. Cancellation is judged
+  both directions: cancelling the other side's request or
+  initialize blocks, task-augmented requests cancelled by
+  notification instead of tasks/cancel report, malformed
+  cancellations report, unknown/already-answered ids stay clean.
+  Bounded maps reset stands judging down. Corpus 676 -> 706,
+  precision/recall/F1 1.000 on own labels. Cisco freeze stays
+  the hashed corpus-516 snapshot.
+
+- Client-hosted task namespace (MCP-GUARD-CLIENT-TASK): tasks are
+  bidirectional (2025-11-25), so the guard now tracks the
+  client-hosted namespace separately from server-hosted tasks —
+  the same taskId string on both sides is two unrelated tasks and
+  never shares lifecycle state. A server may task-augment only
+  sampling/createMessage or elicitation/create the client
+  declared in capabilities.tasks.requests (the set is exhaustive;
+  task-augmented roots/list blocks), and tasks/list|cancel only
+  when declared — undeclared use is capability escalation, and
+  stripping the tasks capability in initialize makes it
+  unambiguous. Malformed taskIds block; related-task metadata
+  disagreeing with params.taskId and requested ttls over a week
+  report. Querying many distinct client taskIds the client never
+  issued here is bearer-handle enumeration: reported past a small
+  distinct count, blocked as a sweep (a few unknown ids stay
+  clean for durable-task recovery, known-task polling never
+  counts). Client answers bind like server answers (substitution
+  and related-task mismatch block, cancel non-cancelled and
+  missing related-task report, -32602 forgets the handle), an
+  unsolicited CreateTaskResult reports, client
+  notifications/tasks/status folds into the client namespace,
+  a task-augmented elicitation's requestedSchema binding
+  transfers through the taskId to the tasks/result answer, and a
+  nested sampling/elicitation request naming an already-terminal
+  server task blocks. The core related-task _meta key is no
+  longer misjudged as an unnegotiated extension. Corpus 649 ->
+  676, precision/recall/F1 1.000 on own labels. Cisco freeze
+  stays the hashed corpus-516 snapshot.
+
+- Guard task-lifecycle memory (MCP-GUARD-TASK-LIFECYCLE): the
+  proxy now tracks each server-hosted taskId across create / get /
+  list / status-notification / result / cancel and judges
+  transitions, not snapshots. Terminal is final (spec MUST NOT
+  transition): a different terminal state always blocks high, and
+  regression to working/input_required blocks unless the
+  observation's lastUpdatedAt predates the terminal observation's
+  (stale snapshot, reported). A second creation returning an
+  already-known taskId blocks high (reuse), while an id recycled
+  after expiry (new createdAt past createdAt+ttl) or after a
+  -32602 deletion answer starts fresh. Report-only:
+  lastUpdatedAt moving backwards, a record/result served well
+  past createdAt+ttl (hour-or-10% skew), working/input_required
+  flapping beyond six transitions, unknown status, cancel
+  returning non-cancelled, and tasks/result without related-task
+  metadata; tasks/get|cancel answered with a different task and
+  related-task mismatch block. Unknown ids stay clean (tasks are
+  durable across sessions), the tracked map is bounded (overflow
+  stands new ids down, known ids still judged), and evidence
+  carries a salted hash prefix only, never the bearer taskId.
+  Tolerant field extraction means a mistyped ttl/status sibling
+  no longer makes a task result unhandled. Tool-level
+  execution.taskSupport is bound in tools/call (required must be
+  task-augmented, forbidden/omitted must not be, report-only). Corpus 619 -> 649,
+  precision/recall/F1 1.000 on own labels. Cisco freeze stays the
+  hashed corpus-516 snapshot.
 - tools/call binding (MCP-GUARD-TOOL-CALL), completing the binding
   family: calls are judged only against a fresh complete tools/list
   inventory — a paginated partial page never judges, pages

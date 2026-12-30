@@ -6,6 +6,90 @@ the next concrete step.
 
 ## Covered and verified by corpus cases
 
+- Progress-token lifecycle (2026-12-30): primary spec
+  2025-06-18/2025-11-25/2026-07-28 — token string-or-integer,
+  unique across active requests, progress MUST strictly increase,
+  MUST only reference an active request's token, MUST stop after
+  completion; 2025-11-25 task-augmented tokens continue through
+  the task lifetime past CreateTaskResult until terminal status.
+  Total changing and progress past total are NOT prohibited
+  (past-total kept as low anomaly only); no numeric rate is
+  specified (bounds are local policy under the rate-limiting
+  SHOULD); modern progress is server-to-client only. Guard:
+  per-direction lifecycle binding, unknown-token drop only when
+  session start was observed, regressing drop with held
+  watermark, first post-terminal report / repeated drop,
+  task-lifetime tokens. Corpus 706 -> 728; Cisco freeze
+  remains corpus-516.
+
+- Guard request-ID lifecycle (2026-12-30): primary spec split —
+  2025-06-18/2025-11-25 request ids are string-or-integer, never
+  null, and MUST NOT have been previously used by the requestor
+  within the same session (session-lifetime uniqueness);
+  2026-07-28/draft relaxes to in-flight-only (stateless era,
+  SEP-2567/2575), with MRTR retries and broken-stream reissues
+  still requiring a fresh id. Cancellation (legacy): same
+  direction only, never initialize, task-augmented via
+  tasks/cancel; receiver SHOULD stop and not respond, MAY ignore
+  unknown/completed, sender SHOULD ignore late responses — so
+  post-cancellation results/progress report, never block.
+  Progress tokens are a separate namespace, unique across active
+  requests only, progress MUST stop after completion. Guard:
+  per-direction lifecycle memory with canonical typed ids,
+  in-flight duplicate block (dropped unanswered), version-gated
+  post-completion reuse report, cancelled result/progress
+  report, both-direction cancellation judgement. Corpus
+  676 -> 706; Cisco freeze remains corpus-516.
+  Next: Cisco YARA-only operator run on the frozen input; live
+  Snyk head-to-head still blocked on token+consent.
+
+- Client-hosted task namespace (2026-12-30): primary spec
+  2025-11-25 tasks are bidirectional and experimental — either
+  party is requestor or receiver. Client-side augmentation is
+  exhaustive: only sampling/createMessage
+  (tasks.requests.sampling.createMessage) and elicitation/create
+  (tasks.requests.elicitation.create); tasks.list/tasks.cancel
+  are separate client declarations, tasks/get|result have no
+  separate capability. taskIds MUST be unique among one
+  receiver's tasks, so namespaces are per-receiver and identical
+  strings collide legitimately. params.taskId is the source of
+  truth over related-task _meta (receivers MUST ignore the
+  metadata there); the tasks/result response MUST carry
+  related-task. In the 2026 extension era (SEP-2663)
+  client-hosted tasks are removed entirely (server-hosted
+  tools/call only), so nothing here re-judges extension shapes.
+  Guard: per-namespace lifecycle memory, capability binding for
+  augmentation/list/cancel, malformed-taskId and
+  related-task-mismatch judgement, unknown-id enumeration
+  report/block thresholds, unsolicited-creation report,
+  elicitation schema transfer through taskId, and nested-input
+  requests naming terminal tasks blocked. Corpus 649 -> 676;
+  Cisco freeze remains corpus-516.
+  Next: Cisco YARA-only operator run on the frozen input; live
+  Snyk head-to-head still blocked on token+consent.
+
+- Guard task-lifecycle memory (2026-12-29): spec 2025-11-25
+  tasks are experimental; terminal statuses (completed/failed/
+  cancelled) MUST NOT transition, taskIds MUST be unique among
+  the receiver's tasks, tasks/cancel MUST answer cancelled (or
+  -32602 if already terminal), tasks/result MUST carry
+  _meta related-task, ttl may be null (unlimited) and retention
+  past ttl / deletion of cancelled-or-expired tasks is compliant,
+  and lastUpdatedAt has no monotonicity MUST. So the guard blocks
+  only what staleness/recycling cannot explain (different
+  terminal, fresh regression, creation reuse before expiry,
+  answer substitution) and reports the rest (stale snapshot,
+  backwards clock, past-ttl serving, flapping, missing
+  related-task). Extension-era shapes are tolerated, not judged
+  by 2025-11-25 rules: flattened resultType:"task" creations,
+  ttlMs/pollIntervalMs, notifications/tasks, empty cancel acks.
+  Client-hosted tasks (sampling/elicitation direction) are a
+  separate namespace, tracked from 2026-12-30 (below). Corpus
+  619 -> 649;
+  Cisco freeze remains corpus-516.
+  Next: Cisco YARA-only operator run on the frozen input; live
+  Snyk head-to-head still blocked on token+consent.
+
 - tools/call binding (2026-12-29): completes the request-binding
   family (resources/read, prompts/get, completion/complete). The
   pagination/listChanged races that kept tools/call unbound are

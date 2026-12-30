@@ -83,7 +83,13 @@ func (p *Proxy) NoteInitializeResult(result json.RawMessage) {
 	if _, ok := shape["capabilities"]; !ok {
 		return
 	}
+	var version string
+	_ = json.Unmarshal(shape["protocolVersion"], &version)
 	p.mu.Lock()
+	if validVersionString(version) {
+		p.negotiatedVersion = version
+		p.sessionStartSeen = true
+	}
 	if p.initPhase == phaseAwaitingResult {
 		p.initPhase = phaseAwaitingInitialized
 	}
@@ -195,7 +201,10 @@ var clientOnlyMethods = map[string]bool{
 	"resources/subscribe":      true, "resources/unsubscribe": true,
 	"completion/complete": true, "logging/setLevel": true,
 	"subscriptions/listen": true, "events/subscribe": true,
-	"tasks/get": true, "tasks/list": true, "tasks/cancel": true,
+	// tasks/get|result|list|cancel are deliberately absent: tasks
+	// are bidirectional (2025-11-25), so a server polling a
+	// client-hosted task is legitimate and is judged against the
+	// client's declared task support instead (clienttasks.go).
 }
 
 var serverOnlyMethods = map[string]bool{

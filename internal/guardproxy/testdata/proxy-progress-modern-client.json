@@ -1,0 +1,21 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2026-07-28",
+    "clientNotifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 1
+        }
+      }
+    ]
+  }
+}

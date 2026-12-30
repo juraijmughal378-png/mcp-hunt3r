@@ -392,7 +392,8 @@ func (p *Proxy) InspectMethodNotFound(id, errObj json.RawMessage) (guard.Decisio
 		return guard.Decision{}, false
 	}
 	p.mu.Lock()
-	method := p.clientIDs[string(id)]
+	key, _ := canonicalID(id)
+	method := p.clientIDs[key]
 	p.mu.Unlock()
 	feature, known := methodFeature[method]
 	if !known {

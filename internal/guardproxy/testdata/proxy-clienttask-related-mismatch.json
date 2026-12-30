@@ -1,0 +1,36 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "tasks/get",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-0123456789ab",
+          "_meta": {
+            "io.modelcontextprotocol/related-task": {
+              "taskId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

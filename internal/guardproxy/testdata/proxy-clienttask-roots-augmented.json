@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      },
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "roots/list",
+        "params": {
+          "task": {
+            "ttl": 1000
+          }
+        }
+      }
+    ]
+  }
+}

@@ -34,6 +34,13 @@ type ClientCaps struct {
 	SamplingCtx      bool
 	Roots            bool
 	RootsListChanged bool
+	// Client-hosted task support declared in capabilities.tasks:
+	// list/cancel operations and which request types may be
+	// task-augmented (sampling/elicitation only).
+	TasksList        bool
+	TasksCancel      bool
+	TasksSampling    bool
+	TasksElicitation bool
 	// Extensions the client declared in capabilities.extensions.
 	Extensions map[string]bool
 }
@@ -48,6 +55,7 @@ func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (gua
 	extra = append(extra, p.wrongDirectionRequestFindings(method)...)
 	extra = append(extra, p.eraFindings(method)...)
 	extra = append(extra, p.extensionMetaFindings(method, params)...)
+	extra = append(extra, p.relatedTaskRequestFindings(method, params)...)
 	dec, handled := p.inspectKnownServerRequest(method, params)
 	if len(extra) == 0 {
 		return dec, handled
@@ -59,7 +67,26 @@ func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (gua
 }
 
 func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+	// Task augmentation is additive to the method inspection: an
+	// undeclared/malformed params.task must not mask the sampling
+	// or elicitation judgement, nor the reverse.
+	aug := p.taskAugmentationFindings(method, params)
+	dec, handled := p.inspectKnownServerRequestInner(method, params)
+	if len(aug) == 0 {
+		return dec, handled
+	}
+	if !handled {
+		return p.Guard.DecideExternal("server request", method, aug), true
+	}
+	return p.Guard.DecideExternal("server request", method, append(dec.Findings, aug...)), true
+}
+
+func (p *Proxy) inspectKnownServerRequestInner(method string, params json.RawMessage) (guard.Decision, bool) {
 	switch method {
+	case "tasks/get", "tasks/result", "tasks/list", "tasks/cancel":
+		// Client-hosted task polling: bidirectional in 2025-11-25,
+		// judged against the client's declared task support.
+		return p.inspectServerTaskRequest(method, params)
 	case "elicitation/create":
 		var req surface.ElicitationRequest
 		if err := json.Unmarshal(params, &req); err != nil {
@@ -218,14 +245,15 @@ func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guar
 }
 
 func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) (guard.Decision, bool) {
-	if method == "notifications/tasks/status" {
+	if method == "notifications/tasks/status" || method == "notifications/tasks" {
 		// Task status notifications carry the same statusMessage a
 		// tasks/get poll would; inspect it as a task record.
-		var t surface.TaskRecord
-		if json.Unmarshal(params, &t) != nil {
+		t, ok := parseTaskRecord(params)
+		if !ok {
 			return guard.Decision{}, false
 		}
 		findings := scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})
+		findings = append(findings, p.observeTask(t, false)...)
 		return p.Guard.DecideExternal("task", method, findings), true
 	}
 	if method == "notifications/elicitation/complete" {
@@ -259,7 +287,7 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 	}
 	dec := p.Guard.InspectResult(method, strings.Join(texts, "\n"))
 	if method == "notifications/progress" {
-		if extra := p.progressFinding(params); len(extra) > 0 {
+		if extra := p.inspectProgress("server", params); len(extra) > 0 {
 			dec = p.Guard.DecideExternal("progress", method, append(dec.Findings, extra...))
 		}
 	}
@@ -398,6 +426,20 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		_ = json.Unmarshal(raw, &sub)
 		cc.RootsListChanged = sub.ListChanged
 	}
+	if raw, ok := caps["tasks"]; ok {
+		var sub map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &sub)
+		_, cc.TasksList = sub["list"]
+		_, cc.TasksCancel = sub["cancel"]
+		var reqs map[string]map[string]json.RawMessage
+		_ = json.Unmarshal(sub["requests"], &reqs)
+		if sampling, ok := reqs["sampling"]; ok {
+			_, cc.TasksSampling = sampling["createMessage"]
+		}
+		if elicitation, ok := reqs["elicitation"]; ok {
+			_, cc.TasksElicitation = elicitation["create"]
+		}
+	}
 	if raw, ok := caps["extensions"]; ok {
 		var exts map[string]json.RawMessage
 		if json.Unmarshal(raw, &exts) == nil {
@@ -423,11 +465,15 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 			cc.Elicitation, cc.ElicitationURL = false, false
 		case "roots":
 			cc.Roots, cc.RootsListChanged = false, false
+		case "tasks":
+			cc.TasksList, cc.TasksCancel = false, false
+			cc.TasksSampling, cc.TasksElicitation = false, false
 		}
 	}
 	p.mu.Lock()
 	p.caps = cc
 	p.legacySeen = true
+	p.sessionStartSeen = true
 	if p.initPhase == phaseUnknown {
 		p.initPhase = phaseAwaitingResult
 	}
@@ -739,26 +785,28 @@ func templateValueOK(expr, value string) bool {
 // by the same surface task rules as the offline scanner. A result
 // with no task shape is not handled.
 func (p *Proxy) InspectTaskResult(result json.RawMessage) (guard.Decision, bool) {
-	var wrapped struct {
-		Task  *surface.TaskRecord  `json:"task"`
-		Tasks []surface.TaskRecord `json:"tasks"`
-	}
-	if json.Unmarshal(result, &wrapped) != nil {
+	return p.inspectTaskResultNS("server", result)
+}
+
+// InspectClientTaskResult is the client-hosted mirror: client
+// results carrying task records, judged in the client namespace.
+func (p *Proxy) InspectClientTaskResult(result json.RawMessage) (guard.Decision, bool) {
+	return p.inspectTaskResultNS("client", result)
+}
+
+func (p *Proxy) inspectTaskResultNS(ns string, result json.RawMessage) (guard.Decision, bool) {
+	observations, ok := extractTaskRecords(result)
+	if !ok {
 		return guard.Decision{}, false
 	}
-	var tasks []surface.TaskRecord
-	if wrapped.Task != nil {
-		tasks = append(tasks, *wrapped.Task)
-	}
-	tasks = append(tasks, wrapped.Tasks...)
-	if len(tasks) == 0 {
-		var single surface.TaskRecord
-		if json.Unmarshal(result, &single) != nil || single.TaskID == "" || single.Status == "" {
-			return guard.Decision{}, false
-		}
-		tasks = []surface.TaskRecord{single}
+	tasks := make([]surface.TaskRecord, 0, len(observations))
+	for _, o := range observations {
+		tasks = append(tasks, o.record)
 	}
 	findings := scanSurface(surface.ServerSurface{Tasks: tasks})
+	for _, o := range observations {
+		findings = append(findings, p.observeTaskNS(ns, o.record, o.creation)...)
+	}
 	return p.Guard.DecideExternal("task", "task result", findings), true
 }
 

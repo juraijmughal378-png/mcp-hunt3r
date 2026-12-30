@@ -53,6 +53,7 @@ func TestInitializeReservedExtensionAndWebsite(t *testing.T) {
 
 func TestUnnegotiatedExtensionMeta(t *testing.T) {
 	p := newIdentityProxy()
+	p.NoteClientRequest(json.RawMessage(`{"_meta":{"progressToken":"t"}}`))
 	// Declared extension: clean.
 	dec, ok := p.InspectNotification("notifications/progress",
 		json.RawMessage(`{"progressToken":"t","progress":1,"_meta":{"com.example/charts":{"x":1}}}`))

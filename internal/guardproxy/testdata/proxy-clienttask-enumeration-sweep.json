@@ -1,0 +1,304 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "list": {},
+        "cancel": {},
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          },
+          "elicitation": {
+            "create": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 0,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000000"
+        }
+      },
+      {
+        "id": 1,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000001"
+        }
+      },
+      {
+        "id": 2,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000002"
+        }
+      },
+      {
+        "id": 3,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000003"
+        }
+      },
+      {
+        "id": 4,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000004"
+        }
+      },
+      {
+        "id": 5,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000005"
+        }
+      },
+      {
+        "id": 6,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000006"
+        }
+      },
+      {
+        "id": 7,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000007"
+        }
+      },
+      {
+        "id": 8,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000008"
+        }
+      },
+      {
+        "id": 9,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000009"
+        }
+      },
+      {
+        "id": 10,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000010"
+        }
+      },
+      {
+        "id": 11,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000011"
+        }
+      },
+      {
+        "id": 12,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000012"
+        }
+      },
+      {
+        "id": 13,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000013"
+        }
+      },
+      {
+        "id": 14,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000014"
+        }
+      },
+      {
+        "id": 15,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000015"
+        }
+      },
+      {
+        "id": 16,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000016"
+        }
+      },
+      {
+        "id": 17,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000017"
+        }
+      },
+      {
+        "id": 18,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000018"
+        }
+      },
+      {
+        "id": 19,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000019"
+        }
+      },
+      {
+        "id": 20,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000020"
+        }
+      },
+      {
+        "id": 21,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000021"
+        }
+      },
+      {
+        "id": 22,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000022"
+        }
+      },
+      {
+        "id": 23,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000023"
+        }
+      },
+      {
+        "id": 24,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000024"
+        }
+      },
+      {
+        "id": 25,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000025"
+        }
+      },
+      {
+        "id": 26,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000026"
+        }
+      },
+      {
+        "id": 27,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000027"
+        }
+      },
+      {
+        "id": 28,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000028"
+        }
+      },
+      {
+        "id": 29,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000029"
+        }
+      },
+      {
+        "id": 30,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000030"
+        }
+      },
+      {
+        "id": 31,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000031"
+        }
+      },
+      {
+        "id": 32,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000032"
+        }
+      },
+      {
+        "id": 33,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000033"
+        }
+      },
+      {
+        "id": 34,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000034"
+        }
+      },
+      {
+        "id": 35,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000035"
+        }
+      },
+      {
+        "id": 36,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000036"
+        }
+      },
+      {
+        "id": 37,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000037"
+        }
+      },
+      {
+        "id": 38,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000038"
+        }
+      },
+      {
+        "id": 39,
+        "method": "tasks/result",
+        "params": {
+          "taskId": "9f1c2a44-7b3e-4d5a-8c6f-000000000039"
+        }
+      }
+    ]
+  }
+}

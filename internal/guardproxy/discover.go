@@ -47,12 +47,18 @@ func (p *Proxy) NoteClientRequestMeta(params json.RawMessage) {
 	if json.Unmarshal(params, &root) != nil {
 		return
 	}
-	_, modern := root.Meta["io.modelcontextprotocol/protocolVersion"]
+	rawVersion, modern := root.Meta["io.modelcontextprotocol/protocolVersion"]
+	var metaVersion string
+	_ = json.Unmarshal(rawVersion, &metaVersion)
 	_, logLevel := root.Meta["io.modelcontextprotocol/logLevel"]
 	if modern || logLevel {
 		p.mu.Lock()
 		if modern {
 			p.modernSeen = true
+			if validVersionString(metaVersion) {
+				p.negotiatedVersion = metaVersion
+				p.sessionStartSeen = true
+			}
 		}
 		if logLevel {
 			p.logLevelSeen = true

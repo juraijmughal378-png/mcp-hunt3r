@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "tasks/list",
+        "params": {}
+      }
+    ]
+  }
+}

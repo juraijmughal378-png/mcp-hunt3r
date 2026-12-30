@@ -1,0 +1,31 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "tasks": {
+        "requests": {
+          "sampling": {
+            "createMessage": {}
+          }
+        }
+      }
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "elicitation/create",
+        "params": {
+          "message": "hi",
+          "requestedSchema": {
+            "type": "object",
+            "properties": {}
+          },
+          "task": {}
+        }
+      }
+    ]
+  }
+}
