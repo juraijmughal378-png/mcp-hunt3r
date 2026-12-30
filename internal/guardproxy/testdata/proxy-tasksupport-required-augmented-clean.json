@@ -1,0 +1,60 @@
+{
+  "proxy": {
+    "serverResults": [
+      {
+        "tools": [
+          {
+            "name": "report",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "execution": {
+              "taskSupport": "required"
+            }
+          },
+          {
+            "name": "quick",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "either",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "execution": {
+              "taskSupport": "optional"
+            }
+          },
+          {
+            "name": "plain",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      }
+    ],
+    "clientRequests": [
+      {
+        "id": 9,
+        "method": "tools/call",
+        "params": {
+          "name": "report",
+          "arguments": {},
+          "task": {
+            "ttl": 60000
+          }
+        }
+      }
+    ]
+  }
+}

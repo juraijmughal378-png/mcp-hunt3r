@@ -1,0 +1,86 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2025-11-25",
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 2,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 3,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 4,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 5,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 6,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 7,
+        "method": "ping",
+        "params": {}
+      }
+    ],
+    "serverRequests": [
+      {
+        "id": 1,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 2,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 3,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 4,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 5,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 6,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 7,
+        "method": "ping",
+        "params": {}
+      }
+    ]
+  }
+}

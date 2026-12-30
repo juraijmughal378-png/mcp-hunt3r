@@ -1,0 +1,13 @@
+{
+  "proxy": {
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "ghost",
+          "progress": 1
+        }
+      }
+    ]
+  }
+}

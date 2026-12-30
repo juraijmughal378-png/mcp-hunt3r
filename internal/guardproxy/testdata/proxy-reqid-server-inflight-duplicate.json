@@ -1,0 +1,29 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "serverRequests": [
+      {
+        "id": 7,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10
+        }
+      },
+      {
+        "id": 7,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10
+        }
+      }
+    ]
+  }
+}

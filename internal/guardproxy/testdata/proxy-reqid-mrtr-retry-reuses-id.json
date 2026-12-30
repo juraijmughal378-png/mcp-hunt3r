@@ -1,0 +1,42 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2026-07-28",
+    "clientRequests": [
+      {
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "x"
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 5,
+        "result": {
+          "resultType": "input_required",
+          "inputRequests": {},
+          "requestState": "s"
+        }
+      }
+    ],
+    "clientRequestsAfterResults": [
+      {
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "requestState": "s",
+          "inputResponses": {}
+        }
+      }
+    ]
+  }
+}

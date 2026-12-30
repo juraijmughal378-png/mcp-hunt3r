@@ -1,0 +1,43 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2025-11-25",
+    "serverRequests": [
+      {
+        "id": 9,
+        "method": "sampling/createMessage",
+        "params": {
+          "messages": [],
+          "maxTokens": 10
+        }
+      }
+    ],
+    "clientResultMessages": [
+      {
+        "id": 9,
+        "result": {
+          "role": "assistant",
+          "content": {
+            "type": "text",
+            "text": "ok"
+          },
+          "model": "m",
+          "stopReason": "endTurn"
+        }
+      }
+    ],
+    "serverRequestsAfterResults": [
+      {
+        "id": 9,
+        "method": "roots/list",
+        "params": {}
+      }
+    ]
+  }
+}

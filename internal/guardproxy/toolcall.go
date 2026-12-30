@@ -97,7 +97,12 @@ func (p *Proxy) noteToolsListResult(result json.RawMessage) {
 			overflow = true
 			break
 		}
-		page[name] = toolSchemas{input: e["inputSchema"], output: e["outputSchema"]}
+		var execution struct {
+			TaskSupport string `json:"taskSupport"`
+		}
+		_ = json.Unmarshal(e["execution"], &execution)
+		page[name] = toolSchemas{input: e["inputSchema"], output: e["outputSchema"],
+			taskSupport: execution.TaskSupport}
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -232,6 +237,41 @@ func (p *Proxy) InspectToolCall(params json.RawMessage) guard.Decision {
 	if !known {
 		add("high", "tools/call.name", "tools/call targets a tool the server never advertised in its complete tools/list; injected content steering calls to hidden tools is the attack", name)
 		return p.Guard.DecideExternal("tool call", name, findings)
+	}
+	// Task-augmentation binding (execution.taskSupport): required
+	// tools must be invoked as tasks, forbidden/omitted tools must
+	// not be. Report-only: the client is the operator's own and
+	// the server is the enforcement point, but a mismatch means
+	// deferred execution the approval UI never showed (or a call
+	// the server must reject). Duplicate definitions are ambiguous
+	// and never judged.
+	if !schemas.ambiguous {
+		taskRaw, augmented := root["task"]
+		augmented = augmented && taskRaw != nil
+		switch schemas.taskSupport {
+		case "required":
+			if !augmented {
+				add("medium", "tools/call.task", "tool declares execution.taskSupport=required but the call is not task-augmented; the server must reject it or run deferred work synchronously", name+" taskSupport=required")
+			}
+		case "optional":
+		case "forbidden", "":
+			if augmented {
+				add("medium", "tools/call.task", "call is task-augmented but the tool does not allow task execution (execution.taskSupport forbidden or omitted); deferred execution was never advertised for this tool", name+" taskSupport="+schemas.taskSupport)
+			}
+		default:
+			add("medium", "tools/call.task", "tool declares unknown execution.taskSupport "+schemas.taskSupport+"; clients disagree on whether task execution is allowed", name+" taskSupport="+schemas.taskSupport)
+		}
+		if augmented {
+			if m, ok := taskRaw.(map[string]any); ok {
+				if ttl, present := m["ttl"]; present {
+					if n, isNum := ttl.(float64); !isNum || n < 0 {
+						add("medium", "tools/call.task.ttl", "task augmentation ttl is not a non-negative number; servers interpret it differently", name+" task ttl malformed")
+					}
+				}
+			} else {
+				add("medium", "tools/call.task", "task augmentation is not an object; servers may ignore it or treat the call as a task", name+" task not object")
+			}
+		}
 	}
 	if len(schemaRaw) == 0 {
 		// Advertised without a usable inputSchema (or duplicate
@@ -728,6 +768,9 @@ type toolSchemas struct {
 	input     json.RawMessage
 	output    json.RawMessage
 	ambiguous bool
+	// execution.taskSupport: "required" | "optional" |
+	// "forbidden" | "" (omitted means forbidden per spec).
+	taskSupport string
 }
 
 const RuleOutputSchema = "MCP-GUARD-OUTPUT-SCHEMA"

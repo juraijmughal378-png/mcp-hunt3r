@@ -1,0 +1,19 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "reason": "no id"
+        }
+      }
+    ]
+  }
+}

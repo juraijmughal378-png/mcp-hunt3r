@@ -1,0 +1,21 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "capabilities": {}
+        }
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 1
+        }
+      }
+    ]
+  }
+}

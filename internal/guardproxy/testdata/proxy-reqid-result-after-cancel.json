@@ -1,0 +1,41 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "x"
+        }
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 4
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "done"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

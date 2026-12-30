@@ -1,0 +1,38 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "ping",
+        "params": {
+          "_meta": {
+            "progressToken": "t"
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 1
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 2
+        }
+      }
+    ]
+  }
+}

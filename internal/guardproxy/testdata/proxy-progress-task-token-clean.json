@@ -1,0 +1,56 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "task": {
+            "ttl": 60000
+          },
+          "_meta": {
+            "progressToken": "t"
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 1,
+        "result": {
+          "task": {
+            "taskId": "9f1c2a44-7b3e-4d5a-8c6f-0123456789ab",
+            "status": "working",
+            "createdAt": "2026-12-30T00:00:00Z",
+            "lastUpdatedAt": "2026-12-30T00:00:01Z",
+            "ttl": 60000
+          }
+        }
+      }
+    ],
+    "notificationsAfterResultMessages": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 1
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 2
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2026-07-28",
+    "clientRequests": [
+      {
+        "id": 10,
+        "method": "tools/call",
+        "params": {
+          "name": "x"
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 10
+        }
+      }
+    ]
+  }
+}

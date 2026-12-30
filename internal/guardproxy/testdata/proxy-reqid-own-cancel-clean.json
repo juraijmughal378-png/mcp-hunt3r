@@ -1,0 +1,26 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 4,
+        "method": "ping",
+        "params": {}
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 4
+        }
+      }
+    ]
+  }
+}

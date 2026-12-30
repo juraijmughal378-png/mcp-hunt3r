@@ -1,0 +1,45 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "_meta": {
+            "progressToken": "t"
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 1,
+        "result": {}
+      }
+    ],
+    "notificationsAfterResultMessages": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 1
+        }
+      },
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": 2
+        }
+      }
+    ]
+  }
+}

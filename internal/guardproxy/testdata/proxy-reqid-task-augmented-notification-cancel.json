@@ -1,0 +1,31 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "task": {
+            "ttl": 1000
+          }
+        }
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 3
+        }
+      }
+    ]
+  }
+}

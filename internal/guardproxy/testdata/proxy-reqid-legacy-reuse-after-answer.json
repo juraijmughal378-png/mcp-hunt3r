@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2025-11-25",
+    "clientRequests": [
+      {
+        "id": 3,
+        "method": "ping",
+        "params": {}
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 3,
+        "result": {}
+      }
+    ],
+    "clientRequestsAfterResults": [
+      {
+        "id": 3,
+        "method": "tools/list",
+        "params": {}
+      }
+    ]
+  }
+}

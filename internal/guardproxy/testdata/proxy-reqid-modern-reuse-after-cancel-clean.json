@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "protocolVersion": "2026-07-28",
+    "clientRequests": [
+      {
+        "id": 4,
+        "method": "ping",
+        "params": {}
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 4
+        }
+      }
+    ],
+    "clientRequestsAfterResults": [
+      {
+        "id": 4,
+        "method": "tools/list",
+        "params": {}
+      }
+    ]
+  }
+}

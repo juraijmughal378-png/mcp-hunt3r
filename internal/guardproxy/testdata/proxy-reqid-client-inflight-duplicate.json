@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 7,
+        "method": "ping",
+        "params": {}
+      },
+      {
+        "id": 7,
+        "method": "tools/list",
+        "params": {}
+      }
+    ]
+  }
+}

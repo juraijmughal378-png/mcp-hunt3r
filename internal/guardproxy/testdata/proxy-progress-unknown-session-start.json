@@ -1,0 +1,20 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "ghost",
+          "progress": 1
+        }
+      }
+    ]
+  }
+}

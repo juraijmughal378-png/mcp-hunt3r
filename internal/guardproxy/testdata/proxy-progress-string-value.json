@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {},
+      "elicitation": {
+        "form": {}
+      },
+      "roots": {}
+    },
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "_meta": {
+            "progressToken": "t"
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": "t",
+          "progress": "half"
+        }
+      }
+    ]
+  }
+}
