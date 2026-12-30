@@ -29,7 +29,9 @@ type TaskRecord struct {
 	Status        string `json:"status,omitempty"` // working|input_required|completed|failed|cancelled
 	StatusMessage string `json:"statusMessage,omitempty"`
 	TTLms         *int64 `json:"ttl,omitempty"`
-	PollInterval  int64  `json:"pollInterval,omitempty"` // ms hint from the receiver
+	PollInterval  int64  `json:"pollInterval,omitempty"`  // ms hint from the receiver
+	CreatedAt     string `json:"createdAt,omitempty"`     // ISO 8601, when recorded
+	LastUpdatedAt string `json:"lastUpdatedAt,omitempty"` // ISO 8601, when recorded
 }
 
 // TaskCapability is the declared tasks capability plus what the
