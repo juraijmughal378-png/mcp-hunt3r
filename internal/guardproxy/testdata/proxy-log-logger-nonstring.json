@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "protocolVersion": "2025-11-25",
+    "notifications": [
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "info",
+          "data": "hello",
+          "logger": {
+            "name": "srv"
+          }
+        }
+      }
+    ]
+  }
+}

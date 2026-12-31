@@ -115,8 +115,9 @@ type Proxy struct {
 	serverCapsSeen   bool
 	discoverVersions []string
 	modernSeen       bool
+	wireModern       bool // modern era established by a client request _meta on the wire
 	legacySeen       bool
-	logLevelSeen     bool
+	logUnsolicited   int // modern logs dropped with no permitting request
 	// Complete-list snapshots + announced-change flags, for
 	// silent surface-change judgement.
 	listSnapshots map[string]map[string]string
@@ -209,7 +210,19 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				}
 				p.NoteClientTaskRequest(msg.ID, msg.Method, msg.Params)
 				p.NoteClientRequestProgress(msg.ID, msg.Params)
-				p.NoteClientRequestMeta(msg.Params)
+				// Request-set era judging runs before _meta
+				// inspection records this request's own era
+				// declaration. Medium = report, never block.
+				if dec, ok := p.InspectClientRequestSet(msg.ID, msg.Method, msg.Params); ok {
+					p.reportClientCap("client request set", dec.Findings)
+				}
+				if dec, ok := p.InspectClientRequestMeta(msg.ID, msg.Method, msg.Params); ok {
+					p.reportClientCap("modern _meta (client)", dec.Findings)
+				}
+				line = p.StripModernMetaCaps(line)
+				if dec, ok := p.NoteClientRequestLogLevel(msg.ID, msg.Params); ok {
+					p.reportClientCap("logLevel (client)", dec.Findings)
+				}
 			}
 			if msg.Method != "" && len(msg.ID) == 0 {
 				if dec, ok := p.InspectClientNotificationParams(msg.Method, msg.Params); ok {
@@ -482,7 +495,7 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 			if dec, ok := p.InspectMethodNotFound(msg.ID, msg.Error); ok {
 				p.reportClientCap("method not found", dec.Findings)
 			}
-			if dec, ok := p.InspectVersionError(msg.Error); ok && !dec.Allow {
+			if dec, ok := p.InspectVersionErrorFor(msg.ID, msg.Error); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("version error", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
@@ -516,12 +529,19 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 				}
 			}
+			if dec, ok := p.InspectModernMetaAcceptance(msg.ID); ok {
+				p.reportClientCap("modern _meta acceptance", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			}
 			if dec, ok := p.InspectModernResult(msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("discover result", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
 			}
-			if dec, ok := p.InspectInputRequired(msg.Result); ok && !dec.Allow {
+			if dec, ok := p.InspectInputRequiredFor(msg.ID, msg.Result); ok && !dec.Allow {
 				blocked++
 				p.reportClientCap("input_required", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)

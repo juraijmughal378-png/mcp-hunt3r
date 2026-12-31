@@ -48,15 +48,26 @@ type ClientCaps struct {
 // InspectServerRequest inspects one server->client request. handled is
 // false for methods the proxy does not inspect (ping, unknown).
 func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+	return p.inspectServerRequestCaps(method, params, nil, false)
+}
+
+// inspectServerRequestCaps is InspectServerRequest with an optional
+// per-request clientCapabilities override (MRTR: the originating
+// modern request's declaration, never an earlier request's). mrtr
+// marks an inputRequests entry: the legitimate modern channel, so
+// era-confusion (server-initiated requests removed) must not fire.
+func (p *Proxy) inspectServerRequestCaps(method string, params json.RawMessage, capsOverride *ClientCaps, mrtr bool) (guard.Decision, bool) {
 	// Lifecycle, era and extension-meta findings are additive: none
 	// may mask the method-specific inspection or each other.
 	var extra []guard.Finding
 	extra = append(extra, p.serverRequestLifecycleFindings(method)...)
 	extra = append(extra, p.wrongDirectionRequestFindings(method)...)
-	extra = append(extra, p.eraFindings(method)...)
-	extra = append(extra, p.extensionMetaFindings(method, params)...)
+	if !mrtr {
+		extra = append(extra, p.eraFindings(method)...)
+	}
+	extra = append(extra, p.extensionMetaFindingsCaps(method, params, capsOverride)...)
 	extra = append(extra, p.relatedTaskRequestFindings(method, params)...)
-	dec, handled := p.inspectKnownServerRequest(method, params)
+	dec, handled := p.inspectKnownServerRequest(method, params, capsOverride)
 	if len(extra) == 0 {
 		return dec, handled
 	}
@@ -66,12 +77,12 @@ func (p *Proxy) InspectServerRequest(method string, params json.RawMessage) (gua
 	return p.Guard.DecideExternal("server request", method, append(dec.Findings, extra...)), true
 }
 
-func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage) (guard.Decision, bool) {
+func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage, capsOverride *ClientCaps) (guard.Decision, bool) {
 	// Task augmentation is additive to the method inspection: an
 	// undeclared/malformed params.task must not mask the sampling
 	// or elicitation judgement, nor the reverse.
 	aug := p.taskAugmentationFindings(method, params)
-	dec, handled := p.inspectKnownServerRequestInner(method, params)
+	dec, handled := p.inspectKnownServerRequestInner(method, params, capsOverride)
 	if len(aug) == 0 {
 		return dec, handled
 	}
@@ -81,7 +92,7 @@ func (p *Proxy) inspectKnownServerRequest(method string, params json.RawMessage)
 	return p.Guard.DecideExternal("server request", method, append(dec.Findings, aug...)), true
 }
 
-func (p *Proxy) inspectKnownServerRequestInner(method string, params json.RawMessage) (guard.Decision, bool) {
+func (p *Proxy) inspectKnownServerRequestInner(method string, params json.RawMessage, capsOverride *ClientCaps) (guard.Decision, bool) {
 	switch method {
 	case "tasks/get", "tasks/result", "tasks/list", "tasks/cancel":
 		// Client-hosted task polling: bidirectional in 2025-11-25,
@@ -94,7 +105,7 @@ func (p *Proxy) inspectKnownServerRequestInner(method string, params json.RawMes
 		}
 		findings := scanSurface(surface.ServerSurface{Elicitations: []surface.ElicitationRequest{req}})
 		findings = append(findings, p.noteElicitationIssued(req, false)...)
-		findings = append(findings, p.capFindings(method, req.Mode, "", false)...)
+		findings = append(findings, p.capFindingsCaps(method, req.Mode, "", false, capsOverride)...)
 		findings = append(findings, p.rateFinding("elicitation")...)
 		return p.Guard.DecideExternal("elicitation", method, findings), true
 	case "sampling/createMessage":
@@ -103,14 +114,14 @@ func (p *Proxy) inspectKnownServerRequestInner(method string, params json.RawMes
 			return p.unparseable(method, err), true
 		}
 		findings := scanSurface(surface.ServerSurface{SamplingRequests: []surface.SamplingRequest{req}})
-		findings = append(findings, p.capFindings(method, "", req.IncludeContext, len(req.Tools) > 0)...)
+		findings = append(findings, p.capFindingsCaps(method, "", req.IncludeContext, len(req.Tools) > 0, capsOverride)...)
 		findings = append(findings, p.rateFinding("sampling")...)
 		return p.Guard.DecideExternal("sampling", method, findings), true
 	case "roots/list":
 		// The request itself carries no data; the client's response is
 		// inspected in ForwardClient. Only an undeclared-capability
 		// request is a finding here.
-		return p.Guard.DecideExternal("roots", method, p.capFindings(method, "", "", false)), true
+		return p.Guard.DecideExternal("roots", method, p.capFindingsCaps(method, "", "", false, capsOverride)), true
 	}
 	return guard.Decision{}, false
 }
@@ -156,6 +167,15 @@ func (p *Proxy) InspectRootsResult(result json.RawMessage) (guard.Decision, bool
 // server-chosen names, each an elicitation/sampling/roots request
 // object with no JSON-RPC id. Same rules, same verdict.
 func (p *Proxy) InspectInputRequired(result json.RawMessage) (guard.Decision, bool) {
+	return p.InspectInputRequiredFor(nil, result)
+}
+
+// InspectInputRequiredFor is InspectInputRequired bound to the
+// originating client request id: its inputRequests are judged
+// against that request's declared clientCapabilities when the
+// request was meta-judged, because modern capabilities are
+// per-request and must never be inferred from an earlier request.
+func (p *Proxy) InspectInputRequiredFor(id json.RawMessage, result json.RawMessage) (guard.Decision, bool) {
 	var res struct {
 		ResultType    string                     `json:"resultType"`
 		InputRequests map[string]json.RawMessage `json:"inputRequests"`
@@ -187,7 +207,11 @@ func (p *Proxy) InspectInputRequired(result json.RawMessage) (guard.Decision, bo
 		if json.Unmarshal(raw, &req) != nil {
 			continue
 		}
-		dec, handled := p.InspectServerRequest(req.Method, req.Params)
+		var capsOverride *ClientCaps
+		if caps, _, _, ok := p.requestMetaCaps(id); ok {
+			capsOverride = &caps
+		}
+		dec, handled := p.inspectServerRequestCaps(req.Method, req.Params, capsOverride, true)
 		if handled {
 			for _, f := range dec.Findings {
 				f.Path = "inputRequests." + key + ":" + f.Path
@@ -229,6 +253,7 @@ func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guar
 	var extra []guard.Finding
 	extra = append(extra, p.serverNotificationLifecycleFindings(method)...)
 	extra = append(extra, p.capabilityMismatchNotification(method)...)
+	extra = append(extra, p.serverNotificationSetFindings(method)...)
 	extra = append(extra, p.extensionMetaFindings(method, params)...)
 	subFindings, subHandled := p.subscriptionFindings(method, params)
 	extra = append(extra, subFindings...)
@@ -295,6 +320,7 @@ func (p *Proxy) inspectKnownNotification(method string, params json.RawMessage) 
 		var level string
 		_ = json.Unmarshal(fields["level"], &level)
 		extra := append(p.logFinding(level), p.logLevelFinding(level)...)
+		extra = append(extra, p.inspectLogBinding(fields, level)...)
 		if len(extra) > 0 {
 			dec = p.Guard.DecideExternal("log", method, append(dec.Findings, extra...))
 		}
@@ -321,9 +347,16 @@ func (p *Proxy) unparseable(method string, err error) guard.Decision {
 // never declared (or a sub-capability: URL elicitation, sampling
 // tools, sampling context). Only judged once initialize was seen.
 func (p *Proxy) capFindings(method, mode, includeContext string, hasTools bool) []guard.Finding {
+	return p.capFindingsCaps(method, mode, includeContext, hasTools, nil)
+}
+
+func (p *Proxy) capFindingsCaps(method, mode, includeContext string, hasTools bool, capsOverride *ClientCaps) []guard.Finding {
 	p.mu.Lock()
 	caps := p.caps
 	p.mu.Unlock()
+	if capsOverride != nil {
+		caps = *capsOverride
+	}
 	if !caps.Seen {
 		return nil
 	}
@@ -332,7 +365,7 @@ func (p *Proxy) capFindings(method, mode, includeContext string, hasTools bool) 
 		out = append(out, guard.Finding{
 			RuleID: "MCP-CAPABILITY-ESCALATION", Severity: "high", Confidence: 0.95,
 			Surface: "guard", Path: method,
-			Message:  fmt.Sprintf("server used %s, which the client never declared in initialize", what),
+			Message:  fmt.Sprintf("server used %s, which the client never declared for this request", what),
 			Evidence: method + " " + what,
 			Fix:      "Deny undeclared client capabilities; capability stripping in initialize makes this unambiguous.",
 		})
@@ -834,8 +867,8 @@ func (p *Proxy) logFinding(level string) []guard.Finding {
 		findings = append(findings, guard.Finding{
 			RuleID: "MCP-LOG-ABUSE", Severity: "low", Confidence: 0.8,
 			Surface: "guard", Path: "notifications/message.level",
-			Message:  "log notification carries unknown level " + level + "; clients disagree on rendering unknown severities",
-			Evidence: "level=" + level,
+			Message:  "log notification carries a missing, non-string or unknown level; clients disagree on rendering unknown severities",
+			Evidence: fmt.Sprintf("level len=%d hash=%s", len(level), p.taskIDHash(level)),
 			Fix:      "Use a spec log level (debug..emergency).",
 		})
 	}

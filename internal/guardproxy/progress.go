@@ -33,7 +33,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math/big"
+	"strconv"
 
 	"github.com/juraijmughal378-png/mcp-hunt3r/internal/guard"
 )
@@ -254,12 +254,13 @@ func rawNumber(raw json.RawMessage) (val float64, present, bad bool) {
 	if len(trimmed) == 0 || string(trimmed) == "null" {
 		return 0, false, false
 	}
-	rat, ok := new(big.Rat).SetString(string(trimmed))
-	if !ok {
+	// ParseFloat, never big.Rat: 1e10000000 must overflow to a bad
+	// magnitude immediately, not expand into a huge rational.
+	if _, ok := parseDecimal(string(trimmed)); !ok {
 		return 0, true, true
 	}
-	f, _ := rat.Float64()
-	if f != f || f > 1.7976931348623157e308 || f < -1.7976931348623157e308 {
+	f, err := strconv.ParseFloat(string(trimmed), 64)
+	if err != nil || f != f || f > 1.7976931348623157e308 || f < -1.7976931348623157e308 {
 		return 0, true, true
 	}
 	return f, true, false
@@ -276,8 +277,8 @@ func validProgressToken(raw json.RawMessage) bool {
 		var s string
 		return json.Unmarshal(trimmed, &s) == nil
 	}
-	rat, ok := new(big.Rat).SetString(string(trimmed))
-	return ok && rat.IsInt()
+	dec, ok := parseDecimal(string(trimmed))
+	return ok && dec.isInt()
 }
 
 // bindProgressTaskLocked records which task a task-lifetime token

@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "protocolVersion": "2026-07-28",
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/logLevel": "warning"
+          }
+        }
+      },
+      {
+        "id": 2,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/logLevel": "error"
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "info",
+          "data": "hello"
+        }
+      }
+    ]
+  }
+}

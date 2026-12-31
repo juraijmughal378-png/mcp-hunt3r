@@ -1,0 +1,39 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "elicitation": {
+                "form": {},
+                "url": {}
+              },
+              "sampling": {
+                "tools": {},
+                "context": {}
+              },
+              "roots": {},
+              "extensions": {
+                "com.example/ext": {}
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": 2,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ]
+  }
+}

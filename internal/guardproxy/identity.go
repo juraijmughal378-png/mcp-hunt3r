@@ -103,9 +103,16 @@ func (p *Proxy) judgeIdentity(info *surface.ServerInfo, extensions map[string]an
 // and the ui/tasks extension keys on listings are not judged here;
 // only vendor/official extension ids used as behaviour keys are.
 func (p *Proxy) extensionMetaFindings(method string, params json.RawMessage) []guard.Finding {
+	return p.extensionMetaFindingsCaps(method, params, nil)
+}
+
+func (p *Proxy) extensionMetaFindingsCaps(method string, params json.RawMessage, capsOverride *ClientCaps) []guard.Finding {
 	p.mu.Lock()
 	caps := p.caps
 	p.mu.Unlock()
+	if capsOverride != nil {
+		caps = *capsOverride
+	}
 	if !caps.Seen {
 		return nil
 	}
@@ -143,9 +150,9 @@ func (p *Proxy) extensionMetaFindings(method string, params json.RawMessage) []g
 		out = append(out, guard.Finding{
 			RuleID: surface.RuleExtensionUnnegot, Severity: "high", Confidence: 0.85,
 			Surface: "extensions", Path: method + "._meta." + key,
-			Message:  "server used extension " + key + " in " + method + ", which the client never declared in initialize; extensions are opt-in and unnegotiated use must revert to core behaviour or be rejected",
+			Message:  "server used extension " + key + " in " + method + ", which the client never declared for this request; extensions are opt-in and unnegotiated use must revert to core behaviour or be rejected",
 			Evidence: key,
-			Fix:      "Deny unnegotiated extension behaviour; negotiate extensions explicitly in initialize.",
+			Fix:      "Deny unnegotiated extension behaviour; negotiate extensions explicitly (initialize, or per-request clientCapabilities in the modern era).",
 		})
 	}
 	return out

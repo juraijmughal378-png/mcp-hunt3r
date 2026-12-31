@@ -46,7 +46,14 @@ type requestRecord struct {
 	progressToken       string
 	progressAfterCancel int
 	progressAfterTerm   int
-	taskProgress        bool // token lives for the task, past CreateTaskResult
+	taskProgress        bool   // token lives for the task, past CreateTaskResult
+	logLevel            string // valid modern io.modelcontextprotocol/logLevel permission
+	metaJudged          bool   // modern _meta completeness judged for this request
+	metaVersion         string // declared io.modelcontextprotocol/protocolVersion
+	metaCaps            ClientCaps
+	metaCapKeys         map[string]bool
+	metaMissing         bool // required _meta field missing/malformed
+	metaUnsupported     bool // version outside discover supportedVersions
 }
 
 type progressOwner struct {
@@ -80,14 +87,110 @@ func canonicalID(raw json.RawMessage) (string, bool) {
 		enc, _ := json.Marshal(s)
 		return "s:" + string(enc), true
 	}
-	rat, ok := new(big.Rat).SetString(string(trimmed))
+	dec, ok := parseDecimal(string(trimmed))
 	if !ok {
 		return "", false
 	}
-	if rat.IsInt() {
-		return "n:" + rat.Num().String(), true
+	return "n:" + dec.canonical(), true
+}
+
+// decimal is a JSON number normalised as sign * digits * 10^exp,
+// digits without leading/trailing zeros (empty means zero). The
+// exponent stays a big.Int: a peer id like 1e10000000 is eleven
+// bytes on the wire but a ten-million-digit integer if expanded,
+// and canonicalising it through big.Rat turned that into a
+// memory/time denial of service in the guard itself (found by
+// FuzzRequestIDSequence). String normalisation is O(input length)
+// and exact: 1, 1.0, 1e2/100 and 100e-2 all canonicalise alike.
+type decimal struct {
+	neg    bool
+	digits string
+	exp    *big.Int
+}
+
+func (d decimal) canonical() string {
+	if d.digits == "" {
+		return "0"
 	}
-	return "n:" + rat.RatString(), true
+	sign := ""
+	if d.neg {
+		sign = "-"
+	}
+	return sign + d.digits + "e" + d.exp.String()
+}
+
+func (d decimal) isInt() bool {
+	return d.digits == "" || d.exp.Sign() >= 0
+}
+
+// parseDecimal parses strict JSON number grammar only; anything
+// else (hex, fractions, bare words) is not a JSON number token.
+func parseDecimal(s string) (decimal, bool) {
+	i := 0
+	neg := false
+	if i < len(s) && s[i] == '-' {
+		neg = true
+		i++
+	}
+	start := i
+	for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+		i++
+	}
+	intPart := s[start:i]
+	if intPart == "" || (len(intPart) > 1 && intPart[0] == '0') {
+		return decimal{}, false
+	}
+	fracPart := ""
+	if i < len(s) && s[i] == '.' {
+		i++
+		start = i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		fracPart = s[start:i]
+		if fracPart == "" {
+			return decimal{}, false
+		}
+	}
+	exp := new(big.Int)
+	if i < len(s) && (s[i] == 'e' || s[i] == 'E') {
+		i++
+		expStart := i
+		if i < len(s) && (s[i] == '+' || s[i] == '-') {
+			i++
+		}
+		digitsStart := i
+		for i < len(s) && s[i] >= '0' && s[i] <= '9' {
+			i++
+		}
+		if digitsStart == i {
+			return decimal{}, false
+		}
+		if _, ok := exp.SetString(s[expStart:i], 10); !ok {
+			return decimal{}, false
+		}
+	}
+	if i != len(s) {
+		return decimal{}, false
+	}
+	digits := intPart + fracPart
+	exp.Sub(exp, big.NewInt(int64(len(fracPart))))
+	digits = trimLeftZeros(digits)
+	for len(digits) > 0 && digits[len(digits)-1] == '0' {
+		digits = digits[:len(digits)-1]
+		exp.Add(exp, big.NewInt(1))
+	}
+	if digits == "" {
+		return decimal{exp: new(big.Int)}, true
+	}
+	return decimal{neg: neg, digits: digits, exp: exp}, true
+}
+
+func trimLeftZeros(s string) string {
+	for len(s) > 0 && s[0] == '0' {
+		s = s[1:]
+	}
+	return s
 }
 
 // legacyVersion reports whether the negotiated version is known to
@@ -223,6 +326,12 @@ func (p *Proxy) inspectRequestID(direction string, id json.RawMessage, method st
 		p.dupDropKey, p.dupDropDir = key, direction
 		p.mu.Unlock()
 		return p.Guard.DecideExternal("request id", method, findings), true
+	}
+	if p.dupDropDir == direction && p.dupDropKey == key {
+		// A fresh issuance of this id supersedes an earlier dropped
+		// duplicate (benchmark order has no Forward wrapper to clear
+		// it); the dropped duplicate itself returned above.
+		p.dupDropKey, p.dupDropDir = "", ""
 	}
 	token, hasToken := paramsProgressToken(params)
 	if raw, present := paramsProgressTokenRaw(params); present && !validProgressToken(raw) {

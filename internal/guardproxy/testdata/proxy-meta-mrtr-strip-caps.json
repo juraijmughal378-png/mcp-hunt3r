@@ -1,0 +1,38 @@
+{
+  "proxy": {
+    "stripCaps": [
+      "sampling"
+    ],
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "sampling": {}
+            }
+          },
+          "name": "x",
+          "arguments": {}
+        }
+      }
+    ],
+    "serverResults": [
+      {
+        "resultType": "input_required",
+        "inputRequests": {
+          "ask": {
+            "method": "sampling/createMessage",
+            "params": {
+              "messages": [],
+              "maxTokens": 10
+            }
+          }
+        },
+        "requestState": "s1"
+      }
+    ]
+  }
+}

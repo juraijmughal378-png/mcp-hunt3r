@@ -207,11 +207,15 @@ func (p *Proxy) InspectClientNotificationParams(method string, params json.RawMe
 		return guard.Decision{}, false
 	}
 	if method == "notifications/tasks/status" {
+		era := p.clientNotificationSetFindings(method)
 		t, ok := parseTaskRecord(params)
 		if !ok {
+			if len(era) > 0 {
+				return p.Guard.DecideExternal("notification", method, era), true
+			}
 			return guard.Decision{}, false
 		}
-		findings := scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})
+		findings := append(era, scanSurface(surface.ServerSurface{Tasks: []surface.TaskRecord{t}})...)
 		findings = append(findings, p.observeTaskNS("client", t, false)...)
 		return p.Guard.DecideExternal("task", method, findings), true
 	}
@@ -225,14 +229,21 @@ func (p *Proxy) InspectClientNotificationParams(method string, params json.RawMe
 		}}), true
 	}
 	if method == "notifications/roots/list_changed" {
-		// The one list_changed a client legitimately sends.
+		// The one list_changed a client legitimately sends (legacy).
 		p.mu.Lock()
 		p.rootsChangeNotified = true
 		p.mu.Unlock()
-		return p.Guard.DecideExternal("notification", method, nil), true
+		return p.Guard.DecideExternal("notification", method, p.clientNotificationSetFindings(method)), true
+	}
+	if method == "notifications/initialized" {
+		if era := p.clientNotificationSetFindings(method); len(era) > 0 {
+			return p.Guard.DecideExternal("notification", method, era), true
+		}
+		return guard.Decision{}, false
 	}
 	if isListChanged(method) || method == "notifications/message" ||
 		method == "notifications/resources/updated" ||
+		method == "notifications/elicitation/complete" ||
 		method == "notifications/subscriptions/acknowledged" {
 		return p.Guard.DecideExternal("notification", method, []guard.Finding{{
 			RuleID: RuleWrongDirection, Severity: "medium", Confidence: 0.9,

@@ -340,7 +340,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				if m.Method == "resources/subscribe" || m.Method == "resources/unsubscribe" {
 					proxy.NoteClientSubscription(m.Method, m.Params)
 				}
-				proxy.NoteClientRequestMeta(m.Params)
+				collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+				collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
+				collect(proxy.NoteClientRequestLogLevel(m.ID, m.Params))
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
 				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
 				if m.Method == "subscriptions/listen" {
@@ -404,6 +406,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectInitializeResult(r))
 				collect(proxy.InspectModernResult(r))
 				collect(proxy.InspectInputRequired(r))
+				collect(proxy.InspectModernMetaAcceptance(nil))
 				collect(proxy.InspectTaskResult(r))
 				collect(proxy.InspectCapabilityMismatchResult(r))
 				collect(proxy.InspectSurfaceSnapshot(r))
@@ -425,6 +428,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 			for _, m := range fx.Proxy.ServerResultMessages {
 				collect(proxy.InspectServerResponseID(m.ID))
 				collect(proxy.InspectTaskResultFor(m.ID, m.Result))
+				collect(proxy.InspectInputRequiredFor(m.ID, m.Result))
+				collect(proxy.InspectModernMetaAcceptance(m.ID))
 				collect(proxy.Guard.InspectResult("", guardproxy.ResultText(m.Result)), true)
 				for _, f := range surface.ScanResultContent("", m.Result) {
 					rulesFound[f.RuleID] = true
@@ -434,6 +439,15 @@ func Run(c Corpus, root string) (Corpus, error) {
 			// retry is judged against the state the server issued.
 			for _, m := range fx.Proxy.ClientRequests {
 				collect(proxy.InspectClientRetry(m.Params))
+				var retryShape struct {
+					RequestState   json.RawMessage `json:"requestState"`
+					InputResponses json.RawMessage `json:"inputResponses"`
+				}
+				_ = json.Unmarshal(m.Params, &retryShape)
+				if len(retryShape.RequestState) > 0 || len(retryShape.InputResponses) > 0 {
+					collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+					collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
+				}
 				if m.Method == "resources/read" || m.Method == "resources/subscribe" {
 					var params struct {
 						URI string `json:"uri"`
@@ -462,7 +476,9 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectClientRequestID(m.ID, m.Method, m.Params))
 				proxy.NoteClientTaskRequest(m.ID, m.Method, m.Params)
 				proxy.NoteClientRequestProgress(m.ID, m.Params)
-				proxy.NoteClientRequestMeta(m.Params)
+				collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+				collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
+				collect(proxy.NoteClientRequestLogLevel(m.ID, m.Params))
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
 				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
 				if m.Method == "tools/call" {
@@ -509,7 +525,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 				_ = json.Unmarshal(e, &errID)
 				collect(proxy.InspectServerResponseID(errID.ID))
 				collect(proxy.InspectMethodNotFound(errID.ID, e))
-				collect(proxy.InspectVersionError(e))
+				collect(proxy.InspectVersionErrorFor(errID.ID, e))
 				collect(proxy.InspectElicitationError(e))
 				collect(proxy.InspectErrorObject(e))
 			}

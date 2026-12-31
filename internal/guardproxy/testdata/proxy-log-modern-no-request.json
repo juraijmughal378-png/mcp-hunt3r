@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "protocolVersion": "2026-07-28",
+    "notifications": [
+      {
+        "method": "notifications/message",
+        "params": {
+          "level": "error",
+          "data": "hello"
+        }
+      }
+    ]
+  }
+}

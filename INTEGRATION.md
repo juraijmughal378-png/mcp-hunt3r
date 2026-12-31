@@ -348,3 +348,67 @@ labels. Cisco comparison input remains the frozen hashed
 corpus-516 snapshot (88/516), not regenerated; Cisco still not
 installed/run, nothing sent anywhere. File batch held for the
 next consolidated milestone on the owner's word; no push/tag.
+
+## Update 2026-12-30 (logLevel binding session)
+
+Modern log notifications are bound to the in-flight request that
+opted in (MCP-ERA-CONFUSION / MCP-LOG-ABUSE): a log is clean only
+while a client request carrying a valid
+io.modelcontextprotocol/logLevel is in flight and the severity is
+at or above its level; zero permitting active requests drops the
+log high as unsolicited, below every active level reports, and an
+invalid logLevel grants nothing. Legacy sessions keep
+logging/setLevel governing; unobserved or dual-era sessions stand
+down. Logger/data shape is judged with hash-only evidence.
+Corpus 752 labelled cases, precision/recall/F1 1.000 on own
+labels. Cisco comparison input remains the frozen hashed
+corpus-516 snapshot (88/516), not regenerated; Cisco still not
+installed/run, nothing sent anywhere. Work held for the next
+consolidated milestone batch on the owner's word; no push/tag.
+
+## Update 2026-12-31 (modern _meta completeness session)
+
+Once the modern era is established on the wire, every client
+request is judged for the required params._meta
+io.modelcontextprotocol/protocolVersion and
+io.modelcontextprotocol/clientCapabilities (missing/malformed
+reports; the server must reject -32602). Declared capabilities
+bind to the originating request: MRTR inputRequests for
+elicitation/sampling/roots the request never declared escalate
+high, capabilities dropped on a later request are never inferred
+from earlier ones, and -32021/-32022 errors contradicting what
+the request declared report high. StripCaps now rewrites modern
+_meta clientCapabilities as well as initialize. Legacy,
+unobserved and dual-era sessions stand down.
+Corpus 779 labelled cases, precision/recall/F1 1.000 on own
+labels. Cisco comparison input remains the frozen hashed
+corpus-516 snapshot (88/516), not regenerated; Cisco still not
+installed/run, nothing sent anywhere. Work held for the next
+consolidated milestone batch on the owner's word; no push/tag.
+
+## Update 2026-12-31 (modern-era notification set session)
+
+Cross-era notifications are judged once an era is established on
+the wire: on modern sessions client initialized/roots-list_changed/
+tasks-status report, server elicitation/complete, tasks/status and
+list_changed/resources-updated with no subscriptions/listen block;
+on legacy sessions subscriptions/acknowledged reports. Dual-era and
+unobserved sessions stand down and vendor notifications stay clean.
+A core notification carrying a request id reports as envelope
+integrity. Corpus 801, precision/recall/F1 1.000 on own labels;
+Cisco freeze remains corpus-516. Held for the next consolidated
+batch on the owner's word; no push/tag from Olive.
+
+## Update 2026-12-31 (modern-era client request set session)
+
+Cross-era client requests report medium once an era is established
+on the wire: ping, logging/setLevel and
+resources/subscribe|unsubscribe on modern sessions (including
+self-declared modern _meta on a removed method), bare
+server/discover and subscriptions/listen on legacy sessions.
+Initialize-after-modern, dual-era and unobserved sessions stand
+down; vendor and both-era methods stay clean; subscriptions/listen
+binds to discover supportedVersions where advertised. Corpus 823,
+precision/recall/F1 1.000 on own labels; Cisco freeze remains
+corpus-516. Held for the next consolidated batch on the owner's
+word; no push/tag from Olive.

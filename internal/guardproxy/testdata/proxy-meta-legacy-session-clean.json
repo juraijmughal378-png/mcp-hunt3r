@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "capabilities": {
+      "sampling": {}
+    },
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/list",
+        "params": {}
+      }
+    ]
+  }
+}

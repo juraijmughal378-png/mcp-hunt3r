@@ -107,19 +107,8 @@ func (p *Proxy) subscriptionFindings(method string, params json.RawMessage) ([]g
 	}
 	switch method {
 	case "notifications/progress", "notifications/message":
-		if method == "notifications/message" {
-			p.mu.Lock()
-			modern, legacy, logLevel := p.modernSeen, p.legacySeen, p.logLevelSeen
-			p.mu.Unlock()
-			if modern && !legacy && !logLevel {
-				return []guard.Finding{{
-					RuleID: RuleEraConfusion, Severity: "medium", Confidence: 0.8,
-					Surface: "guard", Path: method,
-					Message:  "server sent notifications/message on a modern session where no request declared io.modelcontextprotocol/logLevel; modern logging is opt-in per request, so unsolicited log text reaches the user/model unasked",
-					Evidence: method, Fix: "Send log notifications only for requests carrying logLevel in _meta.",
-				}}, false
-			}
-		}
+		// Modern logLevel request binding lives in logbinding.go;
+		// here only stream placement is judged.
 		if hasID {
 			return []guard.Finding{subFinding("medium", method,
 				method+" carries a subscriptionId; progress/logging are request-scoped and must not ride the subscriptions/listen stream, where they reach clients that never asked for them", id)}, false

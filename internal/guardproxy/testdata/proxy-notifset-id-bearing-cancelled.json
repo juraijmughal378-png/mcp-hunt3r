@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "clientEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": "x",
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 1
+        }
+      }
+    ]
+  }
+}

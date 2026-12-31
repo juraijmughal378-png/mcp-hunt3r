@@ -354,7 +354,11 @@ func (p *Proxy) NoteClientLogLevel(params json.RawMessage) (guard.Decision, bool
 func (p *Proxy) logLevelFinding(level string) []guard.Finding {
 	p.mu.Lock()
 	set := p.logLevelSet
+	modern := p.modernLogBindingLocked()
 	p.mu.Unlock()
+	if modern {
+		return nil // modern binding (logbinding.go) governs, never setLevel
+	}
 	if set == "" || logLevelRank(level) < 0 || logLevelRank(level) >= logLevelRank(set) {
 		return nil
 	}

@@ -2,6 +2,93 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- Modern-era client request set (MCP-ERA-CONFUSION extended, no
+  new rule): cross-era client requests now report medium (never
+  block — fallback probing) once an era is positively established
+  on the wire. Modern sessions: ping, logging/setLevel and
+  resources/subscribe|unsubscribe (removed in 2026-07-28) report,
+  including a request that itself declares modern _meta while
+  using a removed method. Legacy sessions: bare server/discover
+  and subscriptions/listen report; carrying modern _meta is
+  dual-era probing and stands down, as does initialize after
+  modern. subscriptions/listen after a discover result that
+  advertised only pre-modern supportedVersions reports (clean
+  when a modern version was offered, stand down when no discover
+  observed). Dual-era/unobserved stand down, vendor and both-era
+  methods clean, evidence is method + era only. Corpus 801 ->
+  823, precision/recall/F1 1.000 on own labels. Cisco freeze
+  stays corpus-516.
+
+- Modern-era notification set (MCP-ERA-CONFUSION extended, no new
+  rule): cross-era notifications are now judged once an era is
+  positively established on the wire (dual-era/unobserved stand
+  down, vendor notifications clean). Modern sessions: client
+  initialized/roots-list_changed/tasks-status report medium;
+  server elicitation/complete and tasks/status block high;
+  list_changed/resources-updated with no subscriptions/listen at
+  all block high (filter binding still governs once a listen
+  exists). Legacy sessions: subscriptions/acknowledged reports
+  medium. Client elicitation/complete is wrong-direction in every
+  era, and a core notification carrying a request id reports
+  (MCP-ENVELOPE-INTEGRITY). Evidence names method + missing
+  permission, never params. Corpus 779 -> 801,
+  precision/recall/F1 1.000 on own labels. Cisco freeze stays
+  corpus-516.
+
+- Modern per-request _meta completeness + clientCapabilities
+  binding (MCP-ERA-CONFUSION / MCP-CAPABILITY-ESCALATION extended,
+  no new rule): the guard never parsed
+  io.modelcontextprotocol/clientCapabilities, so in a modern
+  session MRTR elicitation/sampling/roots were judged against
+  legacy initialize caps only (never seen, so never escalated),
+  and StripCaps only rewrote initialize, re-declaring stripped
+  capabilities on every modern request. Now, once the modern era
+  is established on the wire, every client request is judged for
+  the required params._meta protocolVersion + clientCapabilities
+  (missing/malformed reports medium, clientInfo SHOULD-only shape
+  low, legacy-version flip and version outside discover
+  supportedVersions report; legacy/unobserved/dual-era stand
+  down), declared caps bind to the originating request (dropped
+  caps are never inferred from earlier requests, missing/malformed
+  caps declare nothing), MRTR inputRequests escalate high when
+  undeclared for that request, -32021 claiming a declared
+  capability missing and -32022 rewriting data.requested report
+  high, and StripCaps rewrites modern _meta too. MRTR entries no
+  longer trip era-confusion. Corpus 752 -> 779,
+  precision/recall/F1 1.000 on own labels. Cisco freeze stays
+  corpus-516.
+
+- Fuzz-found guard DoS fixed same session: request-id/progress
+  canonicalisation used big.Rat, so an 11-byte id 1e10000000
+  expanded into a ten-million-digit integer in the guard itself.
+  Decimal string normalisation now canonicalises in O(input)
+  length (exact equivalence preserved: 1 = 1.0 = 100e-2), and
+  progress magnitudes overflow via ParseFloat instead of
+  expanding. Crash seed kept as a fuzz regression corpus entry.
+
+- notifications/message modern logLevel request binding
+  (MCP-ERA-CONFUSION / MCP-LOG-ABUSE extended): the old check was
+  a session boolean ("some request ever carried logLevel"), so one
+  opted-in request licensed unsolicited logs for the whole session
+  at any severity, after answer/cancel, and an invalid logLevel
+  value licensed them too. Now the permission binds to the
+  in-flight client request carrying a valid
+  io.modelcontextprotocol/logLevel: clean only at/above its level
+  before the final response, clean if any active request permits
+  the severity (no request id on the notification, attribution is
+  ambiguous), zero permitting active requests drops high
+  unsolicited with a count, below every active level reports.
+  Version-gated: legacy sessions keep logging/setLevel governing
+  and modern binding never applies there; unobserved version/
+  session start, dual-era ambiguity and bounded-map reset stand
+  down. A dropped duplicate id cannot grant permission, id reuse
+  inherits none, a subscriptions/listen logLevel permits nothing
+  (logs must never ride the listen stream). Logger (optional
+  string) / data (required) shape judged in every era; evidence
+  is length + salted hash only, raw logger/data/unknown level
+  never echoed. Corpus 728 -> 752, precision/recall/F1 1.000 on
+  own labels. Cisco freeze stays corpus-516.
+
 - Progress-token lifecycle binding (MCP-PROGRESS-ABUSE extended):
   tokens tracked per requestor direction (typed tokens distinct,
   same string both directions independent, evidence hash prefix

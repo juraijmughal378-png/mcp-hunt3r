@@ -1,0 +1,13 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientNotifications": [
+      {
+        "method": "notifications/elicitation/complete",
+        "params": {
+          "elicitationId": "e1"
+        }
+      }
+    ]
+  }
+}

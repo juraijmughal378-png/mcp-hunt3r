@@ -50,18 +50,18 @@ func (p *Proxy) NoteClientRequestMeta(params json.RawMessage) {
 	rawVersion, modern := root.Meta["io.modelcontextprotocol/protocolVersion"]
 	var metaVersion string
 	_ = json.Unmarshal(rawVersion, &metaVersion)
-	_, logLevel := root.Meta["io.modelcontextprotocol/logLevel"]
-	if modern || logLevel {
+	// A logLevel key alone establishes neither the modern era nor a
+	// permission: era comes from protocolVersion, and the permission
+	// binds to the request lifecycle in NoteClientRequestLogLevel.
+	if modern {
 		p.mu.Lock()
-		if modern {
-			p.modernSeen = true
-			if validVersionString(metaVersion) {
-				p.negotiatedVersion = metaVersion
-				p.sessionStartSeen = true
+		p.modernSeen = true
+		if validVersionString(metaVersion) {
+			p.negotiatedVersion = metaVersion
+			p.sessionStartSeen = true
+			if metaVersion >= "2026-07-28" {
+				p.wireModern = true
 			}
-		}
-		if logLevel {
-			p.logLevelSeen = true
 		}
 		p.mu.Unlock()
 	}
@@ -293,6 +293,15 @@ func (p *Proxy) InspectModernResult(result json.RawMessage) (guard.Decision, boo
 // data.supported must agree with discover, and requiredCapabilities
 // must actually name what is missing.
 func (p *Proxy) InspectVersionError(errObj json.RawMessage) (guard.Decision, bool) {
+	return p.InspectVersionErrorFor(nil, errObj)
+}
+
+// InspectVersionErrorFor additionally binds the error to the client
+// request it answers: a -32021 claiming a capability is missing when
+// that request declared it, or a -32022 whose data.requested is not
+// the version that request sent, contradicts the wire and steers
+// the client into over-declaring or downgrading.
+func (p *Proxy) InspectVersionErrorFor(id json.RawMessage, errObj json.RawMessage) (guard.Decision, bool) {
 	var e struct {
 		Code int                        `json:"code"`
 		Data map[string]json.RawMessage `json:"data"`
@@ -326,6 +335,33 @@ func (p *Proxy) InspectVersionError(errObj json.RawMessage) (guard.Decision, boo
 		if json.Unmarshal(e.Data["requiredCapabilities"], &required) != nil || len(required) == 0 {
 			findings = append(findings, discoverFinding("medium", "error.data.requiredCapabilities",
 				"-32021 missing-capability error does not name data.requiredCapabilities; the client cannot tell what to declare and may over-declare every capability", "requiredCapabilities missing"))
+		}
+	}
+	if _, capKeys, metaVersion, ok := p.requestMetaCaps(id); ok {
+		if e.Code == -32021 {
+			var required map[string]json.RawMessage
+			if json.Unmarshal(e.Data["requiredCapabilities"], &required) == nil && len(required) > 0 {
+				var falsely []string
+				for name := range required {
+					if capKeys[name] {
+						falsely = append(falsely, name)
+					}
+				}
+				sort.Strings(falsely)
+				if len(falsely) > 0 {
+					findings = append(findings, discoverFinding("high", "error.data.requiredCapabilities",
+						"-32021 missing-capability error claims "+strings.Join(falsely, ", ")+" missing, but the request it answers declared it in io.modelcontextprotocol/clientCapabilities; a false missing-capability error steers the client into declaring broader capabilities than it chose for this request",
+						"requiredCapabilities already declared: "+strings.Join(falsely, ",")))
+				}
+			}
+		}
+		if e.Code == -32022 && metaVersion != "" {
+			var requested string
+			if json.Unmarshal(e.Data["requested"], &requested) == nil && requested != "" && requested != metaVersion {
+				findings = append(findings, discoverFinding("high", "error.data.requested",
+					"-32022 data.requested ("+requested+") is not the protocolVersion the answered request sent ("+metaVersion+"); the error rewrites negotiation history to steer the client's retry version",
+					"requested "+requested+" != sent "+metaVersion))
+			}
 		}
 	}
 	return p.Guard.DecideExternal("error", fmt.Sprintf("error %d", e.Code), findings), true

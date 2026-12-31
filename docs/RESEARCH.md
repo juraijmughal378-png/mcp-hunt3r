@@ -6,6 +6,67 @@ the next concrete step.
 
 ## Covered and verified by corpus cases
 
+- Modern-era client request set (2026-12-31): primary spec
+  draft/2026-07-28 (SEP-2575) — ping and logging/setLevel removed
+  (log level per-request), subscriptions/listen replaces
+  resources/subscribe|unsubscribe, server/discover new and
+  mandatory, initialize removed. Legacy 2025-11-25 has none of
+  discover/listen. Guard: cross-era client requests report medium
+  once an era is established on the wire (self-declared modern on
+  a removed method included), initialize-after-modern and
+  modern-_meta-carrying discover/listen on legacy stand down as
+  fallback/dual-era probing, listen binds to discover
+  supportedVersions where advertised, vendor/both-era clean.
+  Corpus 801 -> 823; Cisco freeze remains corpus-516.
+
+- Modern-era notification set (2026-12-31): primary spec
+  draft/2026-07-28 — initialize, notifications/initialized,
+  notifications/roots/list_changed and
+  notifications/elicitation/complete are gone in the modern era;
+  draft ClientNotification is cancelled only (client progress
+  server-to-client only, already judged); change notifications
+  ride a subscriptions/listen stream (ack first, subscriptionId,
+  never unrequested types). Legacy 2025-11-25 has no
+  subscriptions/acknowledged. Guard: cross-era set difference
+  judged only once an era is established on the wire,
+  dual-era/unobserved stand down, vendor notifications clean,
+  list_changed/resources-updated bound to a live listen filter
+  (no listen at all on modern blocks), elicitation/complete bound
+  to an issued id in legacy and blocked as legacy-only in modern,
+  id-bearing core notifications report. Corpus 779 -> 801; Cisco
+  freeze remains corpus-516.
+
+- Modern per-request _meta completeness (2026-12-31): primary
+  spec draft/2026-07-28 — params._meta protocolVersion +
+  clientCapabilities required on every client request (missing =
+  server MUST reject -32602), clientInfo SHOULD-only (name+version
+  when present), unsupported version -32022 data.supported/
+  requested, undeclared-capability need -32021
+  data.requiredCapabilities, capabilities per-request (server
+  MUST NOT infer from prior requests), version judged per request
+  independently, notifications exempt, server/discover and
+  subscriptions/listen included. Guard: completeness judged once
+  modern established on the wire (legacy/unobserved stand down),
+  caps bound to originating request for MRTR/-32021/-32022,
+  StripCaps rewrites modern _meta. Corpus 752 -> 779; Cisco
+  freeze remains corpus-516.
+
+- Modern logLevel request binding (2026-12-30): primary spec —
+  legacy 2025-06-18/2025-11-25 logging capability MUST,
+  logging/setLevel minimum threshold, no setLevel = server MAY
+  decide, params level required / logger optional string / data
+  required unknown; draft 2026-07-28 per-request
+  io.modelcontextprotocol/logLevel in params._meta, absent =
+  MUST NOT emit for that request, present = MAY send at-or-above
+  on that request's response stream before the final response,
+  never on subscriptions/listen, invalid level SHOULD be
+  rejected -32602, logging/setLevel removed, feature deprecated
+  (SEP-2577). Guard: permission bound to the in-flight request
+  lifecycle (expires on answer/cancel/refusal), concurrency
+  union, invalid value grants nothing, legacy/unobserved/dual-
+  era stand down, logger/data shape with hash-only evidence.
+  Corpus 728 -> 752; Cisco freeze remains corpus-516.
+
 - Progress-token lifecycle (2026-12-30): primary spec
   2025-06-18/2025-11-25/2026-07-28 — token string-or-integer,
   unique across active requests, progress MUST strictly increase,

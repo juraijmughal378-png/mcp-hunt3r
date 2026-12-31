@@ -73,6 +73,9 @@ func (p *Proxy) InspectEnvelope(line []byte, direction string) (guard.Decision, 
 			add("medium", "envelope", "frame has neither method nor result/error; it is not a request, notification or response any peer can classify consistently", "empty envelope")
 		}
 	}
+	if _, hasID := fields["id"]; hasID && knownNotificationMethods[method] {
+		add("medium", "id", method+" carries a request id; it is a notification, and the id invites a response some parsers bind to a pending call while others execute it as a request", method+" with id")
+	}
 	if rawID, ok := fields["id"]; ok {
 		trimmed := bytes.TrimSpace(rawID)
 		switch {

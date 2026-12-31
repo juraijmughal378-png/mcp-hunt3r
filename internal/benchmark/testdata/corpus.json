@@ -2593,6 +2593,29 @@
       "notes": "Log below the negotiated logging/setLevel level."
     },
     {
+      "name": "proxy-log-data-missing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-data-missing.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Data is required."
+    },
+    {
+      "name": "proxy-log-data-object-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-data-object-clean.json",
+      "expectedRules": [],
+      "notes": "Data may be any JSON value; logger optional string."
+    },
+    {
+      "name": "proxy-log-dual-era-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-dual-era-clean.json",
+      "expectedRules": [],
+      "notes": "Legacy initialize also seen: dual-era log stands down."
+    },
+    {
       "name": "proxy-log-emergency-flood",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-log-emergency-flood.json",
@@ -2602,6 +2625,175 @@
       "notes": "Repeated emergency log notifications."
     },
     {
+      "name": "proxy-log-legacy-loglevel-meta-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-legacy-loglevel-meta-clean.json",
+      "expectedRules": [],
+      "notes": "Modern binding never applies on a legacy session."
+    },
+    {
+      "name": "proxy-log-legacy-no-setlevel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-legacy-no-setlevel-clean.json",
+      "expectedRules": [],
+      "notes": "Legacy without setLevel: server may decide."
+    },
+    {
+      "name": "proxy-log-logger-nonstring",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-logger-nonstring.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Logger must be a string when present."
+    },
+    {
+      "name": "proxy-log-modern-above-level-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-above-level-clean.json",
+      "expectedRules": [],
+      "notes": "Log above the requested level."
+    },
+    {
+      "name": "proxy-log-modern-after-answer",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-after-answer.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Permission expires at the final response."
+    },
+    {
+      "name": "proxy-log-modern-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-after-cancel.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Permission expires with cancellation."
+    },
+    {
+      "name": "proxy-log-modern-at-level-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-at-level-clean.json",
+      "expectedRules": [],
+      "notes": "Log exactly at the requested level."
+    },
+    {
+      "name": "proxy-log-modern-below-level",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-below-level.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Log below the only permitting request's level."
+    },
+    {
+      "name": "proxy-log-modern-concurrency-below-both",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-concurrency-below-both.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Log below every active request's level."
+    },
+    {
+      "name": "proxy-log-modern-concurrency-union-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-concurrency-union-clean.json",
+      "expectedRules": [],
+      "notes": "Any active permitting request makes the log clean."
+    },
+    {
+      "name": "proxy-log-modern-duplicate-grant",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-duplicate-grant.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Dropped duplicate id cannot grant log permission."
+    },
+    {
+      "name": "proxy-log-modern-invalid-level",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-invalid-level.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Invalid logLevel grants no permission. Invalid value also reported at issuance."
+    },
+    {
+      "name": "proxy-log-modern-invalid-level-type",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-invalid-level-type.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Non-string logLevel grants no permission. Invalid value also reported at issuance."
+    },
+    {
+      "name": "proxy-log-modern-no-request",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-no-request.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Modern log with zero active requests."
+    },
+    {
+      "name": "proxy-log-modern-reuse-no-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-reuse-no-permission.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Reused id without logLevel inherits no permission."
+    },
+    {
+      "name": "proxy-log-modern-setlevel-ignored-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-setlevel-ignored-clean.json",
+      "expectedRules": [],
+      "notes": "Modern binding governs; setLevel level does not double-judge."
+    },
+    {
+      "name": "proxy-log-modern-shape-despite-permission",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-shape-despite-permission.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Shape judged even when permission permits the severity."
+    },
+    {
+      "name": "proxy-log-modern-unsolicited",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-modern-unsolicited.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Modern request without logLevel: log is unsolicited."
+    },
+    {
+      "name": "proxy-log-unknown-level",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-unknown-level.json",
+      "expectedRules": [
+        "MCP-LOG-ABUSE"
+      ],
+      "notes": "Unknown level reported, raw value never echoed."
+    },
+    {
+      "name": "proxy-log-unknown-version-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-log-unknown-version-clean.json",
+      "expectedRules": [],
+      "notes": "Version/session start unobserved: binding stands down."
+    },
+    {
       "name": "proxy-log-without-loglevel",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-log-without-loglevel.json",
@@ -2609,6 +2801,235 @@
         "MCP-ERA-CONFUSION"
       ],
       "notes": "Modern logging without logLevel opt-in."
+    },
+    {
+      "name": "proxy-meta-32021-false-missing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-32021-false-missing.json",
+      "expectedRules": [
+        "MCP-DISCOVER-CONSISTENCY"
+      ],
+      "notes": "-32021 claims declared elicitation is missing."
+    },
+    {
+      "name": "proxy-meta-32021-true-missing-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-32021-true-missing-clean.json",
+      "expectedRules": [],
+      "notes": "-32021 for genuinely undeclared sampling."
+    },
+    {
+      "name": "proxy-meta-32022-accurate-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-32022-accurate-clean.json",
+      "expectedRules": [],
+      "notes": "Accurate -32022."
+    },
+    {
+      "name": "proxy-meta-32022-requested-rewritten",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-32022-requested-rewritten.json",
+      "expectedRules": [
+        "MCP-DISCOVER-CONSISTENCY"
+      ],
+      "notes": "-32022 data.requested rewrites the sent version."
+    },
+    {
+      "name": "proxy-meta-accepted-missing-caps",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-accepted-missing-caps.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Server success-answers request missing clientCapabilities."
+    },
+    {
+      "name": "proxy-meta-accepted-unsupported-version",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-accepted-unsupported-version.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Unsupported version probe (acceptance judged live)."
+    },
+    {
+      "name": "proxy-meta-bare-after-modern",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-bare-after-modern.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Bare request after modern established on the wire."
+    },
+    {
+      "name": "proxy-meta-caps-not-object",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-caps-not-object.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "clientCapabilities must be an object."
+    },
+    {
+      "name": "proxy-meta-caps-subfield-malformed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-caps-subfield-malformed.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Malformed capability subfield grants nothing."
+    },
+    {
+      "name": "proxy-meta-clientinfo-absent-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-clientinfo-absent-clean.json",
+      "expectedRules": [],
+      "notes": "clientInfo is SHOULD-only; absence is clean."
+    },
+    {
+      "name": "proxy-meta-clientinfo-malformed",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-clientinfo-malformed.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "clientInfo without version."
+    },
+    {
+      "name": "proxy-meta-complete-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-complete-clean.json",
+      "expectedRules": [],
+      "notes": "Complete _meta, then empty caps: both clean."
+    },
+    {
+      "name": "proxy-meta-legacy-session-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-legacy-session-clean.json",
+      "expectedRules": [],
+      "notes": "Legacy initialize session: no per-request _meta requirement."
+    },
+    {
+      "name": "proxy-meta-missing-caps",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-missing-caps.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "First modern request without clientCapabilities."
+    },
+    {
+      "name": "proxy-meta-missing-version",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-missing-version.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Request without protocolVersion on a modern session."
+    },
+    {
+      "name": "proxy-meta-mrtr-caps-dropped",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-caps-dropped.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Sampling dropped on second request must not be inferred."
+    },
+    {
+      "name": "proxy-meta-mrtr-declared-elicitation-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-declared-elicitation-clean.json",
+      "expectedRules": [],
+      "notes": "Declared form elicitation via MRTR is the modern channel."
+    },
+    {
+      "name": "proxy-meta-mrtr-missing-caps-declares-nothing",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-missing-caps-declares-nothing.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Missing caps: completeness report plus undeclared roots."
+    },
+    {
+      "name": "proxy-meta-mrtr-sampling-tools-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-sampling-tools-undeclared.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION",
+        "MCP-SAMPLING-ABUSE"
+      ],
+      "notes": "Sampling tools need the tools subkey."
+    },
+    {
+      "name": "proxy-meta-mrtr-strip-caps",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-strip-caps.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Operator-stripped sampling used by server escalates."
+    },
+    {
+      "name": "proxy-meta-mrtr-undeclared-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-undeclared-elicitation.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "MRTR elicitation the request never declared."
+    },
+    {
+      "name": "proxy-meta-mrtr-url-without-subkey",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-mrtr-url-without-subkey.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "URL elicitation needs the url subkey."
+    },
+    {
+      "name": "proxy-meta-unobserved-bare-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-unobserved-bare-clean.json",
+      "expectedRules": [],
+      "notes": "No modern signal observed: completeness stands down."
+    },
+    {
+      "name": "proxy-meta-version-flip-supported-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-version-flip-supported-clean.json",
+      "expectedRules": [],
+      "notes": "Per-request version within supportedVersions."
+    },
+    {
+      "name": "proxy-meta-version-legacy-flip",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-version-legacy-flip.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy version in _meta after modern: downgrade flip."
+    },
+    {
+      "name": "proxy-meta-version-numeric",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-version-numeric.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Non-string protocolVersion is malformed."
+    },
+    {
+      "name": "proxy-meta-version-unsupported-vs-discover",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-meta-version-unsupported-vs-discover.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Version outside discover supportedVersions (low)."
     },
     {
       "name": "proxy-mrtr-clean",
@@ -2643,6 +3064,190 @@
         "MCP-GUARD-RESULT-INJECTION"
       ],
       "notes": "Log notification carrying model instructions."
+    },
+    {
+      "name": "proxy-notifset-client-elicitation-complete",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-client-elicitation-complete.json",
+      "expectedRules": [
+        "MCP-GUARD-WRONG-DIRECTION"
+      ],
+      "notes": "Client sends server-direction elicitation/complete."
+    },
+    {
+      "name": "proxy-notifset-dual-era-roots-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-dual-era-roots-clean.json",
+      "expectedRules": [],
+      "notes": "Dual-era session: stand down."
+    },
+    {
+      "name": "proxy-notifset-id-bearing-cancelled",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-id-bearing-cancelled.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "Cancelled notification carrying a request id."
+    },
+    {
+      "name": "proxy-notifset-id-bearing-progress",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-id-bearing-progress.json",
+      "expectedRules": [
+        "MCP-ENVELOPE-INTEGRITY"
+      ],
+      "notes": "Progress notification carrying a request id."
+    },
+    {
+      "name": "proxy-notifset-legacy-ack",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-legacy-ack.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-EXTENSION-UNNEGOTIATED"
+      ],
+      "notes": "Subscriptions ack on legacy session."
+    },
+    {
+      "name": "proxy-notifset-legacy-roots-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-legacy-roots-clean.json",
+      "expectedRules": [],
+      "notes": "Roots list_changed on legacy session."
+    },
+    {
+      "name": "proxy-notifset-modern-acked-listen-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-acked-listen-clean.json",
+      "expectedRules": [],
+      "notes": "Acked listen stream list_changed clean."
+    },
+    {
+      "name": "proxy-notifset-modern-client-initialized",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-client-initialized.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-LIFECYCLE"
+      ],
+      "notes": "Client initialized on modern session."
+    },
+    {
+      "name": "proxy-notifset-modern-client-roots",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-client-roots.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Client roots/list_changed on modern session."
+    },
+    {
+      "name": "proxy-notifset-modern-client-tasks-status",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-client-tasks-status.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Client tasks/status on modern session."
+    },
+    {
+      "name": "proxy-notifset-modern-events-list-changed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-events-list-changed-clean.json",
+      "expectedRules": [],
+      "notes": "Events extension list_changed is not core listen surface."
+    },
+    {
+      "name": "proxy-notifset-modern-prompts-no-listen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-prompts-no-listen.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "notifications/prompts/list_changed on modern session with no subscriptions/listen."
+    },
+    {
+      "name": "proxy-notifset-modern-resources-no-listen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-resources-no-listen.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "notifications/resources/list_changed on modern session with no subscriptions/listen."
+    },
+    {
+      "name": "proxy-notifset-modern-server-elicitation-complete",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-server-elicitation-complete.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Server elicitation/complete on modern session."
+    },
+    {
+      "name": "proxy-notifset-modern-server-tasks-status",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-server-tasks-status.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Server tasks/status on modern session."
+    },
+    {
+      "name": "proxy-notifset-modern-tools-no-listen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-tools-no-listen.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "notifications/tools/list_changed on modern session with no subscriptions/listen."
+    },
+    {
+      "name": "proxy-notifset-modern-updated-no-listen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-updated-no-listen.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "notifications/resources/updated on modern session with no subscriptions/listen."
+    },
+    {
+      "name": "proxy-notifset-modern-vendor-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-modern-vendor-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor notifications clean on modern session."
+    },
+    {
+      "name": "proxy-notifset-plain-notification-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-plain-notification-clean.json",
+      "expectedRules": [],
+      "notes": "Ordinary notification without id clean."
+    },
+    {
+      "name": "proxy-notifset-unobserved-elicitation-complete-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-unobserved-elicitation-complete-clean.json",
+      "expectedRules": [],
+      "notes": "Mid-session attach: unknown elicitation completion stands down."
+    },
+    {
+      "name": "proxy-notifset-unobserved-initialized",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-unobserved-initialized.json",
+      "expectedRules": [
+        "MCP-LIFECYCLE"
+      ],
+      "notes": "No era observed: era stands down, lifecycle still judges."
+    },
+    {
+      "name": "proxy-notifset-vendor-request-id-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-notifset-vendor-request-id-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor request-shaped method with id clean."
     },
     {
       "name": "proxy-operational-elicitation-clean",
@@ -3302,6 +3907,185 @@
       "surfaceFile": "internal/guardproxy/testdata/proxy-reqid-unknown-version-reuse-clean.json",
       "expectedRules": [],
       "notes": "Version/session start not observed: reuse after answer clean."
+    },
+    {
+      "name": "proxy-reqset-dual-era-ping-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-dual-era-ping-clean.json",
+      "expectedRules": [],
+      "notes": "Dual-era session: stand down."
+    },
+    {
+      "name": "proxy-reqset-legacy-discover-bare",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-discover-bare.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "server/discover bare on legacy session."
+    },
+    {
+      "name": "proxy-reqset-legacy-discover-modern-meta-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-discover-modern-meta-clean.json",
+      "expectedRules": [],
+      "notes": "Discover with modern _meta on legacy: dual-era probing."
+    },
+    {
+      "name": "proxy-reqset-legacy-listen-bare",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-listen-bare.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "subscriptions/listen bare on legacy session."
+    },
+    {
+      "name": "proxy-reqset-legacy-listen-modern-meta-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-listen-modern-meta-clean.json",
+      "expectedRules": [],
+      "notes": "Listen with modern _meta on legacy: dual-era probing."
+    },
+    {
+      "name": "proxy-reqset-legacy-ping-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-ping-clean.json",
+      "expectedRules": [],
+      "notes": "Ping on legacy session."
+    },
+    {
+      "name": "proxy-reqset-legacy-setlevel-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-setlevel-clean.json",
+      "expectedRules": [],
+      "notes": "logging/setLevel on legacy session."
+    },
+    {
+      "name": "proxy-reqset-legacy-subscribe-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-legacy-subscribe-clean.json",
+      "expectedRules": [],
+      "notes": "resources/subscribe on legacy session."
+    },
+    {
+      "name": "proxy-reqset-modern-discover-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-discover-clean.json",
+      "expectedRules": [],
+      "notes": "server/discover on modern session."
+    },
+    {
+      "name": "proxy-reqset-modern-initialize-fallback-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-initialize-fallback-clean.json",
+      "expectedRules": [],
+      "notes": "Initialize after modern is fallback probing."
+    },
+    {
+      "name": "proxy-reqset-modern-listen-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-listen-clean.json",
+      "expectedRules": [],
+      "notes": "subscriptions/listen on modern session."
+    },
+    {
+      "name": "proxy-reqset-modern-ping",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-ping.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Ping on modern session (also missing _meta, same rule)."
+    },
+    {
+      "name": "proxy-reqset-modern-setlevel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-setlevel.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "logging/setLevel on modern session."
+    },
+    {
+      "name": "proxy-reqset-modern-subscribe",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-subscribe.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "resources/subscribe on modern session."
+    },
+    {
+      "name": "proxy-reqset-modern-unsubscribe",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-unsubscribe.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "resources/unsubscribe on modern session."
+    },
+    {
+      "name": "proxy-reqset-modern-vendor-ping-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-vendor-ping-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor ping-like method clean on modern."
+    },
+    {
+      "name": "proxy-reqset-modern-vendor-subscribe-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-modern-vendor-subscribe-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor subscribe-like method clean on modern."
+    },
+    {
+      "name": "proxy-reqset-selfdeclared-modern-ping",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-selfdeclared-modern-ping.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Ping itself declaring modern _meta."
+    },
+    {
+      "name": "proxy-reqset-selfdeclared-modern-setlevel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-selfdeclared-modern-setlevel.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "logging/setLevel itself declaring modern _meta."
+    },
+    {
+      "name": "proxy-reqset-unobserved-discover-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-unobserved-discover-clean.json",
+      "expectedRules": [],
+      "notes": "Discover is the entry probe."
+    },
+    {
+      "name": "proxy-reqset-unobserved-listen-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-unobserved-listen-clean.json",
+      "expectedRules": [],
+      "notes": "Mid-session attach: listen stands down."
+    },
+    {
+      "name": "proxy-reqset-unobserved-ping-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-reqset-unobserved-ping-clean.json",
+      "expectedRules": [],
+      "notes": "Mid-session attach: ping stands down."
+    },
+    {
+      "name": "proxy-request-id-huge-exponent",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-request-id-huge-exponent.json",
+      "expectedRules": [
+        "MCP-GUARD-REQUEST-ID"
+      ],
+      "notes": "Duplicate in-flight id at huge exponent; canonicalisation must not expand it (guard DoS)."
     },
     {
       "name": "proxy-resource-advertised-clean",

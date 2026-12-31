@@ -1,0 +1,50 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "sampling": {}
+            }
+          },
+          "name": "x",
+          "arguments": {}
+        }
+      },
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          },
+          "name": "x",
+          "arguments": {}
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "input_required",
+          "inputRequests": {
+            "ask": {
+              "method": "sampling/createMessage",
+              "params": {
+                "messages": [],
+                "maxTokens": 10
+              }
+            }
+          },
+          "requestState": "s1"
+        }
+      }
+    ]
+  }
+}

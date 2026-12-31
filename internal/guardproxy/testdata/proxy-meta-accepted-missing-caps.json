@@ -1,0 +1,23 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 1,
+        "result": {
+          "tools": []
+        }
+      }
+    ]
+  }
+}

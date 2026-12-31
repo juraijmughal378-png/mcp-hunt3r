@@ -1,0 +1,44 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "elicitation": {
+                "form": {}
+              }
+            }
+          },
+          "name": "x",
+          "arguments": {}
+        }
+      }
+    ],
+    "serverResults": [
+      {
+        "resultType": "input_required",
+        "inputRequests": {
+          "ask": {
+            "method": "elicitation/create",
+            "params": {
+              "message": "Name?",
+              "requestedSchema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestState": "s1"
+      }
+    ]
+  }
+}
