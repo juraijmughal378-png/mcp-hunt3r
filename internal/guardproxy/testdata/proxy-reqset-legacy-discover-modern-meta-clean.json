@@ -1,0 +1,17 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "server/discover",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ]
+  }
+}

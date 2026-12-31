@@ -1,0 +1,15 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "subscriptions/listen",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true
+          }
+        }
+      }
+    ]
+  }
+}

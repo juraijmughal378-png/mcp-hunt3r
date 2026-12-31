@@ -1,0 +1,25 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/tasks/status",
+        "params": {
+          "taskId": "9f2c1a7b4e5d608193a2b3c4d5e6f708",
+          "status": "working"
+        }
+      }
+    ]
+  }
+}

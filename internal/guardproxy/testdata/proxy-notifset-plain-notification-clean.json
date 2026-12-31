@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "method": "notifications/progress",
+        "params": {
+          "progressToken": 1,
+          "progress": 1
+        }
+      }
+    ]
+  }
+}

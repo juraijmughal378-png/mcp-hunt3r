@@ -1,0 +1,9 @@
+{
+  "proxy": {
+    "protocolVersion": "2025-11-25",
+    "clientRequests": [
+      {"id": 1e10000000, "method": "tools/list", "params": {}},
+      {"id": 10e9999999, "method": "tools/list", "params": {}}
+    ]
+  }
+}

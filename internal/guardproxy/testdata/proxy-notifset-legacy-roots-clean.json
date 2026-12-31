@@ -1,0 +1,11 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientNotifications": [
+      {
+        "method": "notifications/roots/list_changed",
+        "params": {}
+      }
+    ]
+  }
+}

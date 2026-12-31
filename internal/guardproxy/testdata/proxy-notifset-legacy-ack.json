@@ -1,0 +1,18 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "notifications": [
+      {
+        "method": "notifications/subscriptions/acknowledged",
+        "params": {
+          "notifications": {
+            "toolsListChanged": true
+          },
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 9
+          }
+        }
+      }
+    ]
+  }
+}

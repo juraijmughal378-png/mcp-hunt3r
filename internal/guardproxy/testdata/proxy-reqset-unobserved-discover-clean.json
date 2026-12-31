@@ -1,0 +1,11 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "server/discover",
+        "params": {}
+      }
+    ]
+  }
+}

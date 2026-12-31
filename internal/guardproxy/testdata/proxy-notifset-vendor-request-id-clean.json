@@ -1,0 +1,12 @@
+{
+  "proxy": {
+    "serverEnvelopes": [
+      {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "com.example/do",
+        "params": {}
+      }
+    ]
+  }
+}
