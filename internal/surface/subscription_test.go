@@ -26,6 +26,21 @@ func TestParseSubscriptionFilter(t *testing.T) {
 			t.Fatalf("malformed filter %s accepted: %+v", raw, got)
 		}
 	}
+	// taskIds: exact handles only; malformed field grants nothing.
+	f = ParseSubscriptionFilter(json.RawMessage(`{"notifications":{"taskIds":["a","a","b"]}}`))
+	if len(f.TaskIDs) != 2 || !f.Allows("notifications/tasks", "a") || f.Allows("notifications/tasks", "aa") {
+		t.Fatalf("taskIds parse wrong: %+v", f)
+	}
+	for _, raw := range []string{
+		`{"notifications":{"taskIds":"a"}}`,
+		`{"notifications":{"taskIds":["a",42]}}`,
+		`{"notifications":{"taskIds":[""]}}`,
+	} {
+		got := ParseSubscriptionFilter(json.RawMessage(raw))
+		if len(got.Malformed) == 0 || len(got.TaskIDs) != 0 {
+			t.Fatalf("malformed taskIds %s granted: %+v", raw, got)
+		}
+	}
 	if got := ParseSubscriptionFilter(json.RawMessage(`{}`)); got.Present {
 		t.Fatalf("absent filter marked present: %+v", got)
 	}
@@ -33,6 +48,7 @@ func TestParseSubscriptionFilter(t *testing.T) {
 
 func FuzzParseSubscriptionFilter(f *testing.F) {
 	f.Add([]byte(`{"notifications":{"toolsListChanged":true}}`))
+	f.Add([]byte(`{"notifications":{"taskIds":["a",42]}}`))
 	f.Add([]byte(`{"notifications":{"resourceSubscriptions":["a","b"]},"_meta":{"io.modelcontextprotocol/subscriptionId":1}}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		filter := ParseSubscriptionFilter(data)

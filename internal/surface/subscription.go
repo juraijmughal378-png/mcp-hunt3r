@@ -24,6 +24,13 @@ type SubscriptionFilter struct {
 	Prompts   bool
 	Resources bool
 	URIs      []string
+	// TaskIDs is notifications.taskIds (tasks extension,
+	// SEP-2663): the exact task handles whose notifications/tasks
+	// DetailedTask pushes this filter opts into. Empty when the
+	// field is absent or malformed — a malformed taskIds field
+	// grants nothing at all, because taskIds are bearer handles
+	// and a lenient partial read is how filter checks get bypassed.
+	TaskIDs   []string
 	Malformed []string
 }
 
@@ -61,6 +68,33 @@ func ParseSubscriptionFilter(params json.RawMessage) SubscriptionFilter {
 	boolField("toolsListChanged", &f.Tools)
 	boolField("promptsListChanged", &f.Prompts)
 	boolField("resourcesListChanged", &f.Resources)
+	if v, ok := fields["taskIds"]; ok {
+		var ids []json.RawMessage
+		if json.Unmarshal(v, &ids) != nil {
+			f.Malformed = append(f.Malformed, "taskIds is not an array")
+		} else {
+			seen := map[string]bool{}
+			malformed := false
+			for _, rawID := range ids {
+				var id string
+				if json.Unmarshal(rawID, &id) != nil || id == "" || len(id) > 1024 {
+					malformed = true
+					continue
+				}
+				if !seen[id] {
+					seen[id] = true
+					f.TaskIDs = append(f.TaskIDs, id)
+				}
+			}
+			if malformed {
+				f.Malformed = append(f.Malformed, "taskIds entry is not a non-empty string")
+				f.TaskIDs = nil // malformed field grants nothing
+			} else if len(f.TaskIDs) > 512 {
+				f.Malformed = append(f.Malformed, "taskIds exceeds the tracked bound")
+				f.TaskIDs = f.TaskIDs[:512]
+			}
+		}
+	}
 	if v, ok := fields["resourceSubscriptions"]; ok {
 		var uris []json.RawMessage
 		if json.Unmarshal(v, &uris) != nil {
@@ -80,7 +114,9 @@ func ParseSubscriptionFilter(params json.RawMessage) SubscriptionFilter {
 }
 
 // Allows reports whether this filter opts in to a notification type.
-// uri is only consulted for notifications/resources/updated.
+// uri is consulted for notifications/resources/updated (the updated
+// URI, sub-resources allowed) and for notifications/tasks (the exact
+// taskId; handles match exactly, never by prefix).
 func (f SubscriptionFilter) Allows(method, uri string) bool {
 	switch method {
 	case "notifications/tools/list_changed":
@@ -89,6 +125,12 @@ func (f SubscriptionFilter) Allows(method, uri string) bool {
 		return f.Prompts
 	case "notifications/resources/list_changed":
 		return f.Resources
+	case "notifications/tasks":
+		for _, id := range f.TaskIDs {
+			if uri == id {
+				return true
+			}
+		}
 	case "notifications/resources/updated":
 		for _, sub := range f.URIs {
 			if uri == sub || isSubResource(sub, uri) {
@@ -117,7 +159,10 @@ func isSubResource(sub, uri string) bool {
 }
 
 // SupersetOf returns human-readable entries this filter (an ack)
-// honours that the requested filter never asked for.
+// honours that the requested filter never asked for. TaskIDs are
+// deliberately excluded: they are bearer handles and must never
+// appear in finding evidence; the guard judges acked-but-unrequested
+// taskIds separately with salted hash prefixes.
 func (f SubscriptionFilter) SupersetOf(req SubscriptionFilter) []string {
 	var out []string
 	if f.Tools && !req.Tools {
