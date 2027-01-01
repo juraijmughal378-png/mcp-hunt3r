@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "arguments": {},
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "complete",
+          "content": [
+            {
+              "type": "text",
+              "text": "done"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

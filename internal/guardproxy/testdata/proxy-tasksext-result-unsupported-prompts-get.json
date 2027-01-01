@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "prompts/get",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "task",
+          "taskId": "1eaf8abe-b071-439d-870e-f4333cfa2150",
+          "status": "working",
+          "ttlMs": 3600000,
+          "pollIntervalMs": 1000
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "arguments": {},
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "task",
+          "taskId": "d1334d12-9b2a-4a0a-8749-12dd7a2b1d36",
+          "status": "working",
+          "ttlMs": 3600000,
+          "pollIntervalMs": 1000
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "arguments": {},
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "elicitation": {},
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": 3,
+        "method": "tasks/get",
+        "params": {
+          "taskId": "6b515673-9e13-49c7-b0e5-7df71c068504",
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "task",
+          "taskId": "6b515673-9e13-49c7-b0e5-7df71c068504",
+          "status": "working",
+          "ttlMs": 3600000
+        }
+      },
+      {
+        "id": 3,
+        "result": {
+          "resultType": "complete",
+          "taskId": "6b515673-9e13-49c7-b0e5-7df71c068504",
+          "status": "completed",
+          "ttlMs": 3600000,
+          "inputRequests": {
+            "name": {
+              "method": "elicitation/create",
+              "params": {
+                "mode": "form",
+                "message": "Name?",
+                "requestedSchema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

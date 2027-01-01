@@ -1,0 +1,16 @@
+{
+  "proxy": {
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "task",
+          "taskId": "cf94f26b-020f-4193-99d4-e8f69b452f5f",
+          "status": "working",
+          "ttlMs": 3600000,
+          "pollIntervalMs": 1000
+        }
+      }
+    ]
+  }
+}

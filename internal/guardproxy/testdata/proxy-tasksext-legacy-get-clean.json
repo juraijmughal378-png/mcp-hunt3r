@@ -1,0 +1,14 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tasks/get",
+        "params": {
+          "taskId": "t1"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "tools/call",
+        "params": {
+          "name": "x",
+          "arguments": {},
+          "task": {
+            "ttl": 60000
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "task": {
+            "taskId": "e037d223-d2c2-4a8f-885a-d037841434f1",
+            "status": "working",
+            "ttl": 3600000
+          }
+        }
+      }
+    ]
+  }
+}

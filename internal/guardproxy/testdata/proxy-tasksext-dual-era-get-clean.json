@@ -1,0 +1,28 @@
+{
+  "proxy": {
+    "capabilities": {},
+    "clientRequests": [
+      {
+        "id": 1,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      },
+      {
+        "id": 2,
+        "method": "tasks/get",
+        "params": {
+          "taskId": "t1",
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    ]
+  }
+}

@@ -108,6 +108,24 @@ func Replay(rec Recorded) ReplayResult {
 						id, "Acknowledge each subscription exactly once, first.")
 				}
 				ackFilters[id] = surface.ParseSubscriptionFilter(msg.Params)
+			case "notifications/tasks":
+				if id, ok := surface.SubscriptionID(msg.Params); ok {
+					var n struct {
+						TaskID string `json:"taskId"`
+					}
+					_ = json.Unmarshal(msg.Params, &n)
+					hash := sha256.Sum256([]byte(n.TaskID))
+					evidence := "notifications/tasks taskId " + hex.EncodeToString(hash[:6])
+					if filter, acked := ackFilters[id]; !acked {
+						add(surface.RuleSubscriptionFilter, "high", msg.Method,
+							msg.Method+" arrived before any subscriptions/acknowledged for subscription "+id+"; the server must ack the honoured taskIds subset first",
+							evidence, "Ack first, then push only acknowledged taskIds.")
+					} else if !filter.Allows(msg.Method, n.TaskID) {
+						add(surface.RuleSubscriptionFilter, "high", msg.Method,
+							msg.Method+" is for a taskId outside the acknowledged notifications.taskIds subset; a complete DetailedTask push for an unsubscribed handle discloses task state nobody opted into",
+							evidence, "Push notifications/tasks only for taskIds in the acknowledged subset.")
+					}
+				}
 			case "notifications/tools/list_changed", "notifications/prompts/list_changed",
 				"notifications/resources/list_changed", "notifications/resources/updated":
 				if id, ok := surface.SubscriptionID(msg.Params); ok {

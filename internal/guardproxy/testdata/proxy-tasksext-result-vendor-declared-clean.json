@@ -1,0 +1,32 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 2,
+        "method": "com.example/long-job",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "serverResultMessages": [
+      {
+        "id": 2,
+        "result": {
+          "resultType": "task",
+          "taskId": "eebab37e-65b4-47ae-bf01-1258c630652a",
+          "status": "working",
+          "ttlMs": 3600000,
+          "pollIntervalMs": 1000
+        }
+      }
+    ]
+  }
+}

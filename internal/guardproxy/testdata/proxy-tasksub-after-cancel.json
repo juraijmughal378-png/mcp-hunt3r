@@ -1,0 +1,61 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 10,
+        "method": "subscriptions/listen",
+        "params": {
+          "notifications": {
+            "taskIds": [
+              "53bf2198-a3bb-4bf5-8df4-8e984c32c8cc"
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/subscriptions/acknowledged",
+        "params": {
+          "notifications": {
+            "taskIds": [
+              "53bf2198-a3bb-4bf5-8df4-8e984c32c8cc"
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 10
+          }
+        }
+      }
+    ],
+    "clientNotifications": [
+      {
+        "method": "notifications/cancelled",
+        "params": {
+          "requestId": 10
+        }
+      }
+    ],
+    "notificationsAfterResults": [
+      {
+        "method": "notifications/tasks",
+        "params": {
+          "taskId": "53bf2198-a3bb-4bf5-8df4-8e984c32c8cc",
+          "status": "working",
+          "ttlMs": 3600000,
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 10
+          }
+        }
+      }
+    ]
+  }
+}

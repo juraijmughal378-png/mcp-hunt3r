@@ -149,3 +149,27 @@ func TestReplaySkillsAndEventNotification(t *testing.T) {
 		t.Fatalf("replay event payload missed: %+v", res.Findings)
 	}
 }
+
+func TestReplayTaskSubscriptionFilter(t *testing.T) {
+	ack := "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/subscriptions/acknowledged\",\"params\":{\"notifications\":{\"taskIds\":[\"6b515673-9e13-49c7-b0e5-7df71c068504\"]},\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":10}}}\n\n"
+	push := func(taskID string) string {
+		return "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tasks\",\"params\":{\"taskId\":\"" + taskID + "\",\"status\":\"working\",\"ttlMs\":3600000,\"_meta\":{\"io.modelcontextprotocol/subscriptionId\":10}}}\n\n"
+	}
+	clean := Replay(Recorded{ContentType: "text/event-stream", Body: ack + push("6b515673-9e13-49c7-b0e5-7df71c068504")})
+	if rulesOf(clean)["MCP-SUBSCRIPTION-FILTER"] {
+		t.Fatalf("acked task push flagged in replay: %+v", clean.Findings)
+	}
+	unacked := Replay(Recorded{ContentType: "text/event-stream", Body: ack + push("7c626784-0f24-4a08-c1f6-8e82d179615")})
+	if !rulesOf(unacked)["MCP-SUBSCRIPTION-FILTER"] {
+		t.Fatalf("unacked task push missed in replay: %+v", unacked.Findings)
+	}
+	for _, f := range unacked.Findings {
+		if strings.Contains(f.Evidence, "7c626784") {
+			t.Fatalf("replay evidence leaks taskId: %+v", f)
+		}
+	}
+	beforeAck := Replay(Recorded{ContentType: "text/event-stream", Body: push("6b515673-9e13-49c7-b0e5-7df71c068504")})
+	if !rulesOf(beforeAck)["MCP-SUBSCRIPTION-FILTER"] {
+		t.Fatalf("before-ack task push missed in replay: %+v", beforeAck.Findings)
+	}
+}

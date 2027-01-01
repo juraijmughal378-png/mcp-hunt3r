@@ -1,0 +1,47 @@
+{
+  "proxy": {
+    "clientRequests": [
+      {
+        "id": 10,
+        "method": "subscriptions/listen",
+        "params": {
+          "notifications": {
+            "taskIds": [
+              "53bf2198-a3bb-4bf5-8df4-8e984c32c8cc"
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {
+              "extensions": {
+                "io.modelcontextprotocol/tasks": {}
+              }
+            }
+          }
+        }
+      }
+    ],
+    "notifications": [
+      {
+        "method": "notifications/subscriptions/acknowledged",
+        "params": {
+          "notifications": {
+            "taskIds": [
+              "53bf2198-a3bb-4bf5-8df4-8e984c32c8cc"
+            ]
+          },
+          "_meta": {
+            "io.modelcontextprotocol/subscriptionId": 10
+          }
+        }
+      },
+      {
+        "method": "notifications/com.example/tasks",
+        "params": {
+          "taskId": "3c18edc2-ee5d-4511-b998-ffbd323c4730",
+          "status": "working"
+        }
+      }
+    ]
+  }
+}
