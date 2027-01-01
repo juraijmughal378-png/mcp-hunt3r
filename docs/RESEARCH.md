@@ -6,6 +6,69 @@ the next concrete step.
 
 ## Covered and verified by corpus cases
 
+- subscriptions/listen taskIds filter (2027-01-01): primary spec
+  2026-07-28 (SEP-2575 + SEP-2663) — client opts into task pushes
+  per handle via notifications.taskIds on subscriptions/listen,
+  declaring io.modelcontextprotocol/tasks on that request (server
+  must error -32003 rather than stream to a non-declaring
+  client); ack echoes the honoured taskIds subset and comes
+  first; every stream notification carries the listen id as
+  subscriptionId; server must not send unrequested types; each
+  notifications/tasks carries the complete DetailedTask, so an
+  unsubscribed push discloses full task state/results. Guard
+  binds pushes to the acked subset of an active declaring
+  listen, ack superset/duplicate-ack widening grant nothing,
+  ended streams grant nothing, repeated terminal reports;
+  resumed-handle subscribes and partial acks clean (no
+  known-handle requirement; subset ack is the spec mechanism,
+  not judged as an existence leak). Corpus 887 -> 910; Cisco
+  freeze remains corpus-516.
+
+- Task-state inputRequests (2027-01-01): primary spec
+  2026-07-28 (SEP-2663) — only the input_required DetailedTask
+  carries inputRequests (tasks/get and notifications/tasks carry
+  the same DetailedTask; working/completed/failed/cancelled
+  carry none or result/error), inputRequests MUST contain all
+  outstanding server-to-client requests, keys unique over the
+  task's lifetime and never reused after a response (same
+  outstanding request repeats across polls, clients deduplicate),
+  entries get the standalone-request trust model, tasks/update
+  inputResponses keys MUST be currently outstanding (partial
+  allowed, server SHOULD ignore unmatched), cancellation is
+  cooperative/eventually consistent. Guard binds entries to the
+  originating + polling declarations, judges state/key lifecycle
+  and update answers; legacy/dual-era/unobserved stand down.
+  Corpus 863 -> 887; Cisco freeze remains corpus-516.
+
+- Server-side tasks-extension results (2027-01-01): primary
+  spec draft/2026-07-28 (SEP-2663) — server MUST NOT return
+  CreateTaskResult to a request that did not declare
+  io.modelcontextprotocol/tasks on that request regardless of
+  prior declarations (-32021 naming the extension, or core
+  fallback); CreateTaskResult answering an unsupported request
+  type is invalid, extension currently supports tools/call
+  only; modern shape flattened resultType "task". Guard binds
+  handle to originating request's meta-judged caps (StripCaps-
+  effective), undeclared/unsupported block high, nested legacy
+  shape medium when declared, unobserved/legacy/dual-era stand
+  down. Corpus 849 -> 863; Cisco freeze remains corpus-516.
+
+- Modern tasks-extension client requests (2026-12-31): primary
+  spec draft/2026-07-28 (SEP-2663) — tasks left core for the
+  io.modelcontextprotocol/tasks extension; client declares it
+  per request in clientCapabilities.extensions (settings object,
+  {} = supported), server advertises it in server/discover,
+  creation is server-directed (no task handle to a request that
+  did not declare it, -32021 when it cannot serve without one),
+  extension methods are tasks/get|update|cancel, legacy
+  tasks/result|list and params.task opt-in removed/ignored.
+  Guard: established-modern only, per-request declaration (never
+  latch/inferred), malformed extension value grants nothing,
+  missing caps no double-report, legacy methods on modern and
+  undeclared params.task augmentation report medium, legacy/
+  dual-era/unobserved/vendor stand down. Corpus 823 -> 849;
+  Cisco freeze remains corpus-516.
+
 - Modern-era client request set (2026-12-31): primary spec
   draft/2026-07-28 (SEP-2575) — ping and logging/setLevel removed
   (log level per-request), subscriptions/listen replaces

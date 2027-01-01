@@ -81,6 +81,18 @@ type taskState struct {
 	backwardsFor     string
 	beforeCreatedFor string
 	createdReported  bool
+	// Task-state input binding (taskinput.go): originating
+	// declaration recorded at creation, outstanding/answered
+	// inputRequests keys with request fingerprints, cancel intent.
+	originCaps       *ClientCaps
+	inputOutstanding map[string]string
+	inputAnswered    map[string]string
+	inputOverflow    bool
+	cancelRequested  bool
+	// observed marks a real task-record observation; state created
+	// only to bind input/cancel/origin must not read as a prior
+	// observation (creation reuse) in observeTaskNS.
+	observed bool
 }
 
 type pendingTaskRequest struct {
@@ -122,7 +134,7 @@ func (p *Proxy) NoteClientTaskRequest(id json.RawMessage, method string, params 
 		return
 	}
 	switch method {
-	case "tasks/get", "tasks/result", "tasks/cancel":
+	case "tasks/get", "tasks/result", "tasks/cancel", "tasks/update":
 	default:
 		// Request-id reuse for a non-task method retires any
 		// stale pending task binding for that id, so an unrelated
@@ -149,6 +161,11 @@ func (p *Proxy) NoteClientTaskRequest(id json.RawMessage, method string, params 
 		p.pendingTaskRequests = map[string]pendingTaskRequest{}
 	}
 	p.pendingTaskRequests[string(id)] = pendingTaskRequest{method: method, taskID: req.TaskID}
+	if method == "tasks/cancel" {
+		if st, tracked, _ := p.taskInputStateLocked(req.TaskID); tracked {
+			st.cancelRequested = true
+		}
+	}
 }
 
 // observeTask folds one task observation into the lifecycle state
@@ -218,8 +235,9 @@ func (p *Proxy) observeTaskNS(ns string, t surface.TaskRecord, creation bool) []
 
 	// Creation reuse: a fresh CreateTaskResult handing back a handle
 	// this session already knows. First observation via creation is
-	// the normal path and stays clean.
-	if creation && known {
+	// the normal path and stays clean; state pre-created only for
+	// input/cancel binding is not a prior observation.
+	if creation && known && st.observed {
 		if st.terminal != "" {
 			add("high", "a new task creation returned a taskId already observed in terminal state "+st.terminal+"; the new work inherits the old task's handle and stored result", "reuse-after-terminal="+st.terminal)
 		} else {
@@ -299,6 +317,7 @@ func (p *Proxy) observeTaskNS(ns string, t surface.TaskRecord, creation bool) []
 		}
 	}
 
+	st.observed = true
 	if t.Status != "" && isKnownTaskStatus(t.Status) {
 		// A stale snapshot must not overwrite the terminal status.
 		if st.terminal == "" || t.Status == st.terminal {

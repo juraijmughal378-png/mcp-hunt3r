@@ -412,3 +412,51 @@ binds to discover supportedVersions where advertised. Corpus 823,
 precision/recall/F1 1.000 on own labels; Cisco freeze remains
 corpus-516. Held for the next consolidated batch on the owner's
 word; no push/tag from Olive.
+
+## Update 2026-12-31 (modern tasks-extension client requests session)
+
+tasks/get|update|cancel on an established modern session report
+medium unless that request declares io.modelcontextprotocol/tasks
+in clientCapabilities.extensions (per-request, malformed values
+grant nothing, missing clientCapabilities does not double-report).
+Legacy tasks/result|list report on modern; undeclared legacy
+params.task augmentation reports. Legacy, dual-era and unobserved
+sessions stand down; vendor task-like methods stay clean. Corpus
+849, precision/recall/F1 1.000 on own labels; Cisco freeze remains
+corpus-516. Held for the next consolidated batch on the owner's
+word; no push/tag from Olive.
+
+## Update 2027-01-01 (server-side tasks-extension results session)
+
+Guard: CreateTaskResult handles (resultType "task") are bound to
+the originating request's per-request io.modelcontextprotocol/tasks
+declaration; undeclared handles and handles answering core methods
+other than tools/call block high, legacy nested shape reports
+medium when declared, unobserved/legacy/dual-era stand down.
+Corpus 863, precision/recall/F1 1.000 on own labels; Cisco freeze
+remains corpus-516, not regenerated.
+
+## Update 2027-01-01 (task-state inputRequests session)
+
+Guard: DetailedTask inputRequests (tasks/get result and
+notifications/tasks) are judged against the originating and
+polling requests' declared clientCapabilities; undeclared
+elicitation/sampling/roots input blocks, only input_required may
+carry inputRequests, lifetime key reuse blocks, and tasks/update
+answers bind to outstanding keys (unmatched/malformed report,
+well-formed answers retire). Legacy/dual-era/unobserved stand
+down. Corpus 887, precision/recall/F1 1.000 on own labels; Cisco
+freeze remains corpus-516, not regenerated. Held for the next
+consolidated batch on the owner's word; no push/tag from Olive.
+
+## Update 2027-01-01 (subscriptions/listen taskIds session)
+
+Guard: notifications/tasks pushes are bound to the acknowledged
+notifications.taskIds subset of an active listen that declared
+io.modelcontextprotocol/tasks on its own request; unacked,
+before-ack, untagged/unknown-tag and after-ended pushes block,
+ack-superset taskIds grant nothing, repeated terminal pushes
+report. Legacy/dual-era/unobserved stand down. Corpus 910,
+precision/recall/F1 1.000 on own labels; Cisco freeze remains
+corpus-516, not regenerated. Held for the next consolidated
+batch on the owner's word; no push/tag from Olive.

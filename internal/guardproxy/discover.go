@@ -157,12 +157,12 @@ func (p *Proxy) InspectModernResult(result json.RawMessage) (guard.Decision, boo
 	_, isDiscover := shape["supportedVersions"]
 	if !isDiscover {
 		var findings []guard.Finding
-		if hasResultType && resultType != "complete" && resultType != "input_required" {
+		if hasResultType && resultType != "complete" && resultType != "input_required" && resultType != "task" {
 			findings = append(findings, guard.Finding{
 				RuleID: RuleResultType, Severity: "medium", Confidence: 0.85,
 				Surface: "guard", Path: "result.resultType",
-				Message:  fmt.Sprintf("resultType %q is neither complete nor input_required; clients disagree on whether this result is final, a retry prompt, or an error", resultType),
-				Evidence: resultType, Fix: "Send resultType complete or input_required exactly.",
+				Message:  fmt.Sprintf("resultType %q is neither complete, input_required nor task; clients disagree on whether this result is final, a retry prompt, or an error", resultType),
+				Evidence: resultType, Fix: "Send resultType complete, input_required, or task (tasks extension, declared requests only) exactly.",
 			})
 		}
 		p.mu.Lock()

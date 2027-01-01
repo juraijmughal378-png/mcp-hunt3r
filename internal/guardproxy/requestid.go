@@ -516,6 +516,11 @@ func (p *Proxy) markAnswered(direction string, id json.RawMessage) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if direction == "client" {
+		if rec := p.requestMapLocked(direction)[key]; rec == nil || rec.method == "subscriptions/listen" {
+			p.markSubscriptionEndedLocked(id)
+		}
+	}
 	if rec := p.requestMapLocked(direction)[key]; rec != nil && rec.state == reqInFlight {
 		rec.state = reqAnswered
 		p.freeProgressLocked(direction, key, rec)
@@ -614,6 +619,10 @@ func (p *Proxy) inspectCancellation(sender string, params json.RawMessage) (guar
 			// Unknown id: mid-session attach or already forgotten.
 			// Spec lets receivers ignore it; stay clean.
 		}
+		// A subscriptions/listen stream ends by cancellation from
+		// either side (client closes it, or the modern server
+		// teardown): its subscription permission dies here.
+		p.markSubscriptionEndedLocked(n.RequestID)
 		p.mu.Unlock()
 	}
 	if n.Reason != "" {

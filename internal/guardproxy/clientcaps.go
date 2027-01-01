@@ -255,6 +255,7 @@ func (p *Proxy) InspectNotification(method string, params json.RawMessage) (guar
 	extra = append(extra, p.capabilityMismatchNotification(method)...)
 	extra = append(extra, p.serverNotificationSetFindings(method)...)
 	extra = append(extra, p.extensionMetaFindings(method, params)...)
+	extra = append(extra, p.taskInputNotificationFindings(method, params)...)
 	subFindings, subHandled := p.subscriptionFindings(method, params)
 	extra = append(extra, subFindings...)
 	if len(extra) > 0 {
@@ -477,8 +478,12 @@ func (p *Proxy) NoteInitialize(line []byte) []byte {
 		var exts map[string]json.RawMessage
 		if json.Unmarshal(raw, &exts) == nil {
 			cc.Extensions = map[string]bool{}
-			for id := range exts {
-				cc.Extensions[id] = true
+			for id, rawVal := range exts {
+				// Settings-object values only; malformed grants nothing.
+				var settings map[string]json.RawMessage
+				if json.Unmarshal(rawVal, &settings) == nil && settings != nil {
+					cc.Extensions[id] = true
+				}
 			}
 		}
 	}

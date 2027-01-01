@@ -2,6 +2,102 @@
 
 ## Unreleased (post-v1.0.0 extra work)
 
+- subscriptions/listen taskIds filter enforcement
+  (MCP-SUBSCRIPTION-FILTER extended, no new rule):
+  ParseSubscriptionFilter now parses notifications.taskIds
+  (malformed field grants nothing, exact handle matching), the
+  ack-superset check judges acked-but-unrequested taskIds with
+  salted hash evidence, and the stored honoured subset is the
+  ack intersected with the request so excess entries grant
+  nothing; a duplicate ack never replaces the first. On an
+  established modern session with an observed listen,
+  notifications/tasks is bound to live permission: clean only
+  while the tagged subscription is active, acked, declared
+  io.modelcontextprotocol/tasks on its listen request, and its
+  acknowledged taskIds name that exact handle. Missing/unknown
+  subscriptionId, before-ack, after-ended (cancel either
+  direction, graceful closure result, guard-refused listen) and
+  unacked-handle pushes block high; repeated terminal pushes on
+  one subscription report medium. Concurrent listens are
+  independent (wrong tag is not rescued by another listen).
+  Requesting side: subscribing to a never-observed durable
+  handle and partial acks stay clean (resumed tasks; ack subset
+  is the spec mechanism), bulk/duplicate taskIds report.
+  Legacy/dual-era/unobserved/ack-only and bounded-map overflow
+  stand down; vendor notifications clean; evidence is method +
+  missing permission + salted taskId hash only. Offline replay
+  binds recorded notifications/tasks to the acked subset the
+  same way. Corpus 887 -> 910, precision/recall/F1 1.000 on own
+  labels. Cisco freeze stays corpus-516.
+
+- Task-state inputRequests and tasks/update answers
+  (MCP-ERA-CONFUSION / MCP-CAPABILITY-ESCALATION /
+  MCP-GUARD-TASK-LIFECYCLE extended, no new rule): a DetailedTask
+  in status input_required carries server-to-client requests in
+  inputRequests on the tasks/get result or notifications/tasks —
+  previously unjudged, unlike MRTR input_required. Each core
+  entry (elicitation/sampling/roots) is now inspected by the
+  existing server-request rules against the union of the
+  originating request's declaration (recorded on the handle at
+  CreateTaskResult) and the polling request's own declaration;
+  undeclared input and input under no tasks-extension declaration
+  block high, malformed/operator-stripped declarations grant
+  nothing, vendor entries stay clean. State binding: only
+  input_required may carry inputRequests (terminal blocks,
+  wrong-state and post-cancel report, unknown unsolicited handles
+  report, missing/empty/malformed containers report). Keys are
+  tracked for the task's lifetime: reuse for a distinct request
+  blocks, re-asking an answered key reports, repeated polls of
+  the same outstanding request deduplicate clean. tasks/update
+  answers report medium (never block) for never-issued,
+  already-answered or terminal-handle keys and malformed answer
+  shapes (which do not retire the key); well-formed answers to
+  outstanding keys are clean and retire them, partial answers
+  leave the rest outstanding, unknown handles stand down.
+  Legacy/dual-era/unobserved stand down; evidence is method,
+  state and salted key-hash prefixes only. Corpus 863 -> 887,
+  precision/recall/F1 1.000 on own labels. Cisco freeze stays
+  corpus-516.
+
+- Server-side tasks-extension results (MCP-ERA-CONFUSION
+  extended, no new rule): a CreateTaskResult task handle
+  (resultType "task", now a known discriminator instead of an
+  unknown-resultType medium) is bound to the originating
+  request's per-request declaration. A handle answering a
+  request that did not declare io.modelcontextprotocol/tasks
+  for that request (malformed/missing caps and operator-stripped
+  declarations declare nothing; earlier declarations never
+  carry) blocks high — the server must fall back to a core
+  result or answer -32021 naming the extension. A handle
+  answering a core method other than tools/call (the only
+  supported request type) blocks high even when declared;
+  vendor methods with the extension declared stay clean. The
+  legacy nested {"task":{...}} shape on a modern request blocks
+  high undeclared and reports medium declared (modern shape is
+  flattened). Unobserved origin, legacy and dual-era stand
+  down; evidence is method + missing extension only. Corpus
+  849 -> 863, precision/recall/F1 1.000 on own labels. Cisco
+  freeze stays corpus-516.
+
+- Modern tasks-extension client requests (MCP-ERA-CONFUSION
+  extended, no new rule): tasks/get|update|cancel on an
+  established modern session now report medium (never block)
+  unless that request declares io.modelcontextprotocol/tasks
+  under clientCapabilities.extensions — per-request, never a
+  session latch, malformed (non-object) extension values grant
+  nothing anywhere (capability parsing fixed), missing/malformed
+  clientCapabilities stands down here so the _meta completeness
+  finding stands alone, operator-stripped declarations are not
+  effective. Legacy tasks/result|list report on modern whether
+  or not the extension is declared; legacy params.task
+  augmentation on tools/call|prompts/get|resources/read without
+  the extension declared reports (creation is server-directed),
+as does subscriptions/listen taskIds without the extension.
+  Legacy/dual-era/unobserved stand down, vendor task-like methods
+  clean, evidence is method + missing extension only. Corpus
+  823 -> 849, precision/recall/F1 1.000 on own labels. Cisco
+  freeze stays corpus-516.
+
 - Modern-era client request set (MCP-ERA-CONFUSION extended, no
   new rule): cross-era client requests now report medium (never
   block — fallback probing) once an era is positively established

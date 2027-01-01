@@ -40,6 +40,10 @@ func (p *Proxy) InspectServerResponseID(id json.RawMessage) (guard.Decision, boo
 		return guard.Decision{}, false
 	}
 	p.mu.Lock()
+	// A result/error answering a subscriptions/listen request is
+	// its graceful closure (or rejection): the stream and its
+	// subscription permission end with this response.
+	p.markSubscriptionEndedLocked(id)
 	if len(p.clientIDs) == 0 && len(p.answeredClientIDs) == 0 {
 		p.mu.Unlock()
 		return guard.Decision{}, false

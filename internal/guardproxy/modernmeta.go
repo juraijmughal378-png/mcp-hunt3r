@@ -155,8 +155,13 @@ func parseClientCapabilities(raw json.RawMessage, strip []string) (ClientCaps, m
 	}
 	if m, present := sub("extensions"); present && m != nil {
 		cc.Extensions = map[string]bool{}
-		for id := range m {
-			cc.Extensions[id] = true
+		for id, raw := range m {
+			// An extension value is a settings object ({} =
+			// supported); a malformed value grants nothing.
+			var settings map[string]json.RawMessage
+			if json.Unmarshal(raw, &settings) == nil && settings != nil {
+				cc.Extensions[id] = true
+			}
 		}
 	}
 	// Legacy core tasks (2025-11-25) parse here too; modern clients

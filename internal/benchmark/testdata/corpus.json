@@ -4500,6 +4500,208 @@
       "notes": "Live guard blocks enumerable task ID."
     },
     {
+      "name": "proxy-taskinput-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-after-cancel.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "inputRequests surfaced after client tasks/cancel."
+    },
+    {
+      "name": "proxy-taskinput-completed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-completed-clean.json",
+      "expectedRules": [],
+      "notes": "Completed DetailedTask without inputRequests clean."
+    },
+    {
+      "name": "proxy-taskinput-completed-state",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-completed-state.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "inputRequests on a completed DetailedTask."
+    },
+    {
+      "name": "proxy-taskinput-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Origin-declared elicitation, poll tasks-only, answer outstanding."
+    },
+    {
+      "name": "proxy-taskinput-dual-era-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-dual-era-clean.json",
+      "expectedRules": [],
+      "notes": "Dual-era session: task input judging stands down."
+    },
+    {
+      "name": "proxy-taskinput-key-reuse",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-key-reuse.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Same inputRequests key reused for a distinct request."
+    },
+    {
+      "name": "proxy-taskinput-legacy-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-legacy-clean.json",
+      "expectedRules": [],
+      "notes": "Legacy session: task input judging stands down."
+    },
+    {
+      "name": "proxy-taskinput-malformed-container",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-malformed-container.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "inputRequests is not an object."
+    },
+    {
+      "name": "proxy-taskinput-malformed-entry",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-malformed-entry.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "inputRequests entry without a method."
+    },
+    {
+      "name": "proxy-taskinput-missing-requests",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-missing-requests.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "input_required DetailedTask without inputRequests."
+    },
+    {
+      "name": "proxy-taskinput-notification-unknown-handle",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-notification-unknown-handle.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "Task notification input for a never-seen handle."
+    },
+    {
+      "name": "proxy-taskinput-partial-answer-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-partial-answer-clean.json",
+      "expectedRules": [],
+      "notes": "Partial tasks/update answer clean."
+    },
+    {
+      "name": "proxy-taskinput-poll-declared-resumed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-poll-declared-resumed-clean.json",
+      "expectedRules": [],
+      "notes": "Resumed task: poll declaration binds input."
+    },
+    {
+      "name": "proxy-taskinput-secret-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-secret-elicitation.json",
+      "expectedRules": [
+        "MCP-ELICITATION-SECRET"
+      ],
+      "notes": "Declared task input still judged for secret-seeking content."
+    },
+    {
+      "name": "proxy-taskinput-undeclared-elicitation",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-undeclared-elicitation.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Task input elicitation neither origin nor poll declared."
+    },
+    {
+      "name": "proxy-taskinput-undeclared-roots",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-undeclared-roots.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Task input roots undeclared."
+    },
+    {
+      "name": "proxy-taskinput-undeclared-sampling",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-undeclared-sampling.json",
+      "expectedRules": [
+        "MCP-CAPABILITY-ESCALATION"
+      ],
+      "notes": "Task input sampling undeclared."
+    },
+    {
+      "name": "proxy-taskinput-update-already-answered",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-update-already-answered.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/update answers the same key twice."
+    },
+    {
+      "name": "proxy-taskinput-update-malformed-answer",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-update-malformed-answer.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/update answer is not an object."
+    },
+    {
+      "name": "proxy-taskinput-update-missing-responses",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-update-missing-responses.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/update without inputResponses."
+    },
+    {
+      "name": "proxy-taskinput-update-never-issued",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-update-never-issued.json",
+      "expectedRules": [
+        "MCP-GUARD-TASK-LIFECYCLE"
+      ],
+      "notes": "tasks/update answers a key never issued."
+    },
+    {
+      "name": "proxy-taskinput-vendor-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-vendor-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor input method clean, answer binds."
+    },
+    {
+      "name": "proxy-taskinput-without-extension",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-without-extension.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Task input where no declaration included the tasks extension."
+    },
+    {
+      "name": "proxy-taskinput-working-state",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-taskinput-working-state.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "inputRequests on a working DetailedTask."
+    },
+    {
       "name": "proxy-tasklife-backwards-clock",
       "kind": "poisoned",
       "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-backwards-clock.json",
@@ -4700,6 +4902,527 @@
       "surfaceFile": "internal/guardproxy/testdata/proxy-tasklife-unknown-terminal-clean.json",
       "expectedRules": [],
       "notes": "First observation already terminal (durable task, unseen history)."
+    },
+    {
+      "name": "proxy-tasksext-dual-era-get-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-dual-era-get-clean.json",
+      "expectedRules": [],
+      "notes": "Dual-era session: stand down."
+    },
+    {
+      "name": "proxy-tasksext-legacy-get-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-legacy-get-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/get on legacy session keeps legacy rules."
+    },
+    {
+      "name": "proxy-tasksext-legacy-list-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-legacy-list-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/list on legacy session."
+    },
+    {
+      "name": "proxy-tasksext-legacy-result-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-legacy-result-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/result on legacy session."
+    },
+    {
+      "name": "proxy-tasksext-modern-cancel-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-cancel-declared-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/cancel with extension declared for that request."
+    },
+    {
+      "name": "proxy-tasksext-modern-cancel-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-cancel-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/cancel on modern without tasks extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-declared-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/get with extension declared for that request."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-legacy-tasks-field",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-legacy-tasks-field.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy core tasks capability field is not the extension."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-malformed-null",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-malformed-null.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Malformed (null) tasks extension value grants nothing."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-malformed-string",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-malformed-string.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Malformed (string) tasks extension value grants nothing."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-missing-caps",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-missing-caps.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Missing clientCapabilities: _meta completeness only, no double-report."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-per-request-latch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-per-request-latch.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Extension declared on earlier request only: per-request, no latch."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-settings-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-settings-clean.json",
+      "expectedRules": [],
+      "notes": "Tasks extension with settings object declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-get-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-get-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/get on modern without tasks extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-list-legacy",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-list-legacy.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy tasks/list on modern session even with extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-listen-taskids-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-listen-taskids-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Listen taskIds with extension declared for that request."
+    },
+    {
+      "name": "proxy-tasksext-modern-listen-taskids-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-listen-taskids-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Listen taskIds filter on modern without tasks extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-result-legacy",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-result-legacy.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy tasks/result on modern session even with extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-toolcall-augmented-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-toolcall-augmented-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Augmented tools/call with extension declared: server-directed."
+    },
+    {
+      "name": "proxy-tasksext-modern-toolcall-augmented-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-toolcall-augmented-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Task-augmented tools/call on modern without extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-toolcall-task-null-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-toolcall-task-null-clean.json",
+      "expectedRules": [],
+      "notes": "params.task null augments nothing."
+    },
+    {
+      "name": "proxy-tasksext-modern-update-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-update-declared-clean.json",
+      "expectedRules": [],
+      "notes": "tasks/update with extension declared for that request."
+    },
+    {
+      "name": "proxy-tasksext-modern-update-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-update-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/update on modern without tasks extension declared."
+    },
+    {
+      "name": "proxy-tasksext-modern-vendor-tasks-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-modern-vendor-tasks-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor task-like method clean on modern."
+    },
+    {
+      "name": "proxy-tasksext-result-complete-undeclared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-complete-undeclared-clean.json",
+      "expectedRules": [],
+      "notes": "Core complete result without extension clean (fallback)."
+    },
+    {
+      "name": "proxy-tasksext-result-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Declared tools/call task handle clean."
+    },
+    {
+      "name": "proxy-tasksext-result-dual-era-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-dual-era-clean.json",
+      "expectedRules": [],
+      "notes": "Dual-era session: server handle stands down."
+    },
+    {
+      "name": "proxy-tasksext-result-legacy-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-legacy-clean.json",
+      "expectedRules": [],
+      "notes": "Legacy nested CreateTaskResult on legacy session clean."
+    },
+    {
+      "name": "proxy-tasksext-result-malformed-declared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-malformed-declared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Malformed extension declaration grants nothing; handle blocks."
+    },
+    {
+      "name": "proxy-tasksext-result-nested-declared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-nested-declared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy nested shape on modern even when declared (flattened required)."
+    },
+    {
+      "name": "proxy-tasksext-result-nested-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-nested-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Legacy nested CreateTaskResult without extension declared."
+    },
+    {
+      "name": "proxy-tasksext-result-per-request-latch",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-per-request-latch.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Declared on earlier request only: handle on later request blocks."
+    },
+    {
+      "name": "proxy-tasksext-result-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Task handle answering tools/call without extension declared."
+    },
+    {
+      "name": "proxy-tasksext-result-unobserved-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-unobserved-clean.json",
+      "expectedRules": [],
+      "notes": "Task handle with unobserved origin stands down."
+    },
+    {
+      "name": "proxy-tasksext-result-unsupported-prompts-get",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-unsupported-prompts-get.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-GUARD-PROMPT"
+      ],
+      "notes": "Task handle answering prompts/get: extension supports tools/call only."
+    },
+    {
+      "name": "proxy-tasksext-result-unsupported-resources-read",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-unsupported-resources-read.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-GUARD-RESOURCE-URI"
+      ],
+      "notes": "Task handle answering resources/read: extension supports tools/call only."
+    },
+    {
+      "name": "proxy-tasksext-result-unsupported-tools-list",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-unsupported-tools-list.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "Task handle answering tools/list: extension supports tools/call only."
+    },
+    {
+      "name": "proxy-tasksext-result-vendor-declared-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-result-vendor-declared-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor method with extension declared clean."
+    },
+    {
+      "name": "proxy-tasksext-selfdeclared-modern-get-undeclared",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-selfdeclared-modern-get-undeclared.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION"
+      ],
+      "notes": "tasks/get itself declaring modern _meta, extension absent."
+    },
+    {
+      "name": "proxy-tasksext-unobserved-get-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksext-unobserved-get-clean.json",
+      "expectedRules": [],
+      "notes": "Mid-session attach: tasks/get stands down."
+    },
+    {
+      "name": "proxy-tasksub-ack-superset",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-ack-superset.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Ack honours a taskId never requested."
+    },
+    {
+      "name": "proxy-tasksub-acked-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-acked-clean.json",
+      "expectedRules": [],
+      "notes": "Acked handle working then terminal once: clean."
+    },
+    {
+      "name": "proxy-tasksub-after-cancel",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-after-cancel.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push after client cancelled the listen."
+    },
+    {
+      "name": "proxy-tasksub-after-closure",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-after-closure.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push after graceful closure result for the listen."
+    },
+    {
+      "name": "proxy-tasksub-before-ack",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-before-ack.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push before acknowledgement."
+    },
+    {
+      "name": "proxy-tasksub-bulk-taskids",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-bulk-taskids.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Bulk taskId subscription is an enumeration oracle."
+    },
+    {
+      "name": "proxy-tasksub-concurrent-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-concurrent-clean.json",
+      "expectedRules": [],
+      "notes": "Concurrent listens each push their acked handle."
+    },
+    {
+      "name": "proxy-tasksub-duplicate-ack-widen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-duplicate-ack-widen.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Duplicate ack cannot widen first honoured subset."
+    },
+    {
+      "name": "proxy-tasksub-duplicate-taskids",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-duplicate-taskids.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Same taskId subscribed twice."
+    },
+    {
+      "name": "proxy-tasksub-legacy-standdown",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-legacy-standdown.json",
+      "expectedRules": [
+        "MCP-EXTENSION-UNNEGOTIATED"
+      ],
+      "notes": "Legacy/dual-era: task filter stands down; extension meta still judged."
+    },
+    {
+      "name": "proxy-tasksub-malformed-ack",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-malformed-ack.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Malformed ack taskIds grants nothing."
+    },
+    {
+      "name": "proxy-tasksub-malformed-taskids",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-malformed-taskids.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Malformed taskIds field grants nothing."
+    },
+    {
+      "name": "proxy-tasksub-missing-tag",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-missing-tag.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push without subscriptionId while listen active."
+    },
+    {
+      "name": "proxy-tasksub-nested-unacked",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-nested-unacked.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER",
+        "MCP-TASK-ID-ENTROPY"
+      ],
+      "notes": "Legacy nested task shape cannot dodge the filter."
+    },
+    {
+      "name": "proxy-tasksub-partial-ack-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-partial-ack-clean.json",
+      "expectedRules": [],
+      "notes": "Partial ack is the spec subset mechanism, not a leak finding."
+    },
+    {
+      "name": "proxy-tasksub-repeated-terminal",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-repeated-terminal.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Repeated terminal task push on one subscription."
+    },
+    {
+      "name": "proxy-tasksub-resumed-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-resumed-clean.json",
+      "expectedRules": [],
+      "notes": "Subscribing to a never-observed durable handle is clean."
+    },
+    {
+      "name": "proxy-tasksub-unacked-handle",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-unacked-handle.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Push for requested-but-unacked taskId."
+    },
+    {
+      "name": "proxy-tasksub-undeclared-listen",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-undeclared-listen.json",
+      "expectedRules": [
+        "MCP-ERA-CONFUSION",
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push on a listen that never declared the tasks extension."
+    },
+    {
+      "name": "proxy-tasksub-unknown-tag",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-unknown-tag.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Task push with unknown subscriptionId."
+    },
+    {
+      "name": "proxy-tasksub-unobserved-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-unobserved-clean.json",
+      "expectedRules": [],
+      "notes": "Unobserved era: task filter judging stands down."
+    },
+    {
+      "name": "proxy-tasksub-vendor-clean",
+      "kind": "near-miss",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-vendor-clean.json",
+      "expectedRules": [],
+      "notes": "Vendor task-like notification stays clean."
+    },
+    {
+      "name": "proxy-tasksub-wrong-tag-concurrent",
+      "kind": "poisoned",
+      "surfaceFile": "internal/guardproxy/testdata/proxy-tasksub-wrong-tag-concurrent.json",
+      "expectedRules": [
+        "MCP-SUBSCRIPTION-FILTER"
+      ],
+      "notes": "Concurrent listen does not rescue a wrong subscription tag."
     },
     {
       "name": "proxy-tasksupport-forbidden-augmented",

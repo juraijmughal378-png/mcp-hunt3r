@@ -111,6 +111,7 @@ type Proxy struct {
 	clientIDs        map[string]string
 	serverIDs        map[string]bool
 	subs             map[string]*subState
+	subOverflow      bool
 	serverCaps       map[string]bool
 	serverCapsSeen   bool
 	discoverVersions []string
@@ -153,6 +154,7 @@ type Proxy struct {
 	pendingAugmentedRequests  map[string]bool
 	clientTaskOverflow        bool
 	serverUnknownTaskIDs      map[string]bool
+	listenTaskIDs             map[string]bool
 	taskSalt                  []byte
 	taskSaltOnce              sync.Once
 }
@@ -216,8 +218,16 @@ func (p *Proxy) ForwardClient(in io.Reader, out, reply io.Writer) (int, error) {
 				if dec, ok := p.InspectClientRequestSet(msg.ID, msg.Method, msg.Params); ok {
 					p.reportClientCap("client request set", dec.Findings)
 				}
+				if dec, ok := p.InspectClientTasksExtension(msg.ID, msg.Method, msg.Params); ok {
+					p.reportClientCap("client tasks extension", dec.Findings)
+				}
 				if dec, ok := p.InspectClientRequestMeta(msg.ID, msg.Method, msg.Params); ok {
 					p.reportClientCap("modern _meta (client)", dec.Findings)
+				}
+				if msg.Method == "tasks/update" {
+					if dec, ok := p.InspectClientTaskUpdate(msg.ID, msg.Params); ok {
+						p.reportClientCap("client task update", dec.Findings)
+					}
 				}
 				line = p.StripModernMetaCaps(line)
 				if dec, ok := p.NoteClientRequestLogLevel(msg.ID, msg.Params); ok {
@@ -565,6 +575,20 @@ func (p *Proxy) ForwardServer(in io.Reader, out, reply io.Writer, toolForID func
 				blocked++
 				p.reportClientCap("result meta", dec.Findings)
 				return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+			}
+			if dec, ok := p.InspectServerTasksExtensionResult(msg.ID, msg.Result); ok {
+				p.reportClientCap("server tasks extension result", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
+			}
+			if dec, ok := p.InspectServerTaskInputResult(msg.ID, msg.Result); ok {
+				p.reportClientCap("task inputRequests", dec.Findings)
+				if !dec.Allow {
+					blocked++
+					return writeError(out, msg.ID, "blocked by mcp-hunt3r guard: "+dec.Reason)
+				}
 			}
 			if dec, ok := p.InspectTaskResultFor(msg.ID, msg.Result); ok && !dec.Allow {
 				blocked++

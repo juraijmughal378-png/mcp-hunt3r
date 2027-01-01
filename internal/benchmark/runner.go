@@ -341,6 +341,7 @@ func Run(c Corpus, root string) (Corpus, error) {
 					proxy.NoteClientSubscription(m.Method, m.Params)
 				}
 				collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+				collect(proxy.InspectClientTasksExtension(m.ID, m.Method, m.Params))
 				collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
 				collect(proxy.NoteClientRequestLogLevel(m.ID, m.Params))
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
@@ -407,6 +408,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 				collect(proxy.InspectModernResult(r))
 				collect(proxy.InspectInputRequired(r))
 				collect(proxy.InspectModernMetaAcceptance(nil))
+				collect(proxy.InspectServerTasksExtensionResult(nil, r))
+				collect(proxy.InspectServerTaskInputResult(nil, r))
 				collect(proxy.InspectTaskResult(r))
 				collect(proxy.InspectCapabilityMismatchResult(r))
 				collect(proxy.InspectSurfaceSnapshot(r))
@@ -427,6 +430,8 @@ func Run(c Corpus, root string) (Corpus, error) {
 			}
 			for _, m := range fx.Proxy.ServerResultMessages {
 				collect(proxy.InspectServerResponseID(m.ID))
+				collect(proxy.InspectServerTasksExtensionResult(m.ID, m.Result))
+				collect(proxy.InspectServerTaskInputResult(m.ID, m.Result))
 				collect(proxy.InspectTaskResultFor(m.ID, m.Result))
 				collect(proxy.InspectInputRequiredFor(m.ID, m.Result))
 				collect(proxy.InspectModernMetaAcceptance(m.ID))
@@ -446,7 +451,11 @@ func Run(c Corpus, root string) (Corpus, error) {
 				_ = json.Unmarshal(m.Params, &retryShape)
 				if len(retryShape.RequestState) > 0 || len(retryShape.InputResponses) > 0 {
 					collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+					collect(proxy.InspectClientTasksExtension(m.ID, m.Method, m.Params))
 					collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
+					if m.Method == "tasks/update" {
+						collect(proxy.InspectClientTaskUpdate(m.ID, m.Params))
+					}
 				}
 				if m.Method == "resources/read" || m.Method == "resources/subscribe" {
 					var params struct {
@@ -477,7 +486,11 @@ func Run(c Corpus, root string) (Corpus, error) {
 				proxy.NoteClientTaskRequest(m.ID, m.Method, m.Params)
 				proxy.NoteClientRequestProgress(m.ID, m.Params)
 				collect(proxy.InspectClientRequestSet(m.ID, m.Method, m.Params))
+				collect(proxy.InspectClientTasksExtension(m.ID, m.Method, m.Params))
 				collect(proxy.InspectClientRequestMeta(m.ID, m.Method, m.Params))
+				if m.Method == "tasks/update" {
+					collect(proxy.InspectClientTaskUpdate(m.ID, m.Params))
+				}
 				collect(proxy.NoteClientRequestLogLevel(m.ID, m.Params))
 				collect(proxy.InspectClientLifecycle(m.Method, len(m.ID) > 0))
 				collect(proxy.InspectClientWrongDirectionRequest(m.Method))
